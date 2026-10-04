@@ -7,6 +7,8 @@ export class Transport {
   private source: AudioBufferSourceNode | null = null;
   private rangeStart = 0;
   private rangeEnd = Infinity;
+  private starting = false;
+  private cancelStart = false;
 
   load(buffer: AudioBuffer) {
     this.stopSource();
@@ -19,14 +21,31 @@ export class Transport {
   setRange(start: number, end: number) { this.rangeStart = start; this.rangeEnd = end; }
 
   async play() {
-    if (!this.clock || !this.buffer || this.clock.isPlaying) return;
-    await this.ctx.resume();
+    // Guard against re-entrancy: reject if already starting, not ready, or already playing
+    if (this.starting || !this.clock || !this.buffer || this.clock.isPlaying) return;
+    this.starting = true;
+    try {
+      await this.ctx.resume();
+    } finally {
+      this.starting = false;
+    }
+    // If pause() was called during the await, bail out and clear the cancel flag
+    if (this.cancelStart) {
+      this.cancelStart = false;
+      return;
+    }
     const t = this.clock.time();
     if (t < this.rangeStart || t >= this.rangeEnd - 0.05) this.clock.seek(this.rangeStart);
     this.clock.play();
     this.startSource(this.clock.time());
   }
-  pause() { if (!this.clock) return; this.clock.pause(); this.stopSource(); }
+  pause() {
+    if (!this.clock) return;
+    // If play() is currently awaiting resume, mark the start as cancelled
+    if (this.starting) this.cancelStart = true;
+    this.clock.pause();
+    this.stopSource();
+  }
   seek(t: number) {
     if (!this.clock) return;
     const was = this.clock.isPlaying;
