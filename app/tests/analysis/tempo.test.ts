@@ -38,6 +38,13 @@ describe('estimateTempo on synthetic drum loops', () => {
     expect(estimate(noise).confidence).toBeLessThanOrEqual(0.5);
   });
 
+  it('is more confident on a clean loop than on noise', () => {
+    const rnd = mulberry32(7);
+    const noise = Float32Array.from({ length: sr * 20 }, () => (rnd() * 2 - 1) * 0.3);
+    const clean = estimate(drumPattern({ bpm: 128, offset: 0.2, seconds: 40, snare: true, hat: true }));
+    expect(clean.confidence).toBeGreaterThan(estimate(noise).confidence + 0.1);
+  });
+
   it('lists alternative tempos below the best score', () => {
     const e = estimate(drumPattern({ bpm: 128, offset: 0.2, seconds: 40, snare: true, hat: true }));
     expect(e.alternatives.length).toBeGreaterThan(0);

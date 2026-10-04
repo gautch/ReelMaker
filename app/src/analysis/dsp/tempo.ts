@@ -61,7 +61,7 @@ function pickPeaks(bpms: number[], scores: number[], minSep = 4): { bpm: number;
   return kept;
 }
 
-const RELATED = [0.5, 2, 1 / 3, 3, 2 / 3, 1.5];
+const RELATED = [1, 0.5, 2, 1 / 3, 3, 2 / 3, 1.5];
 const related = (a: number, b: number) => RELATED.some((r) => Math.abs(a / b - r) / r < 0.04);
 
 function gridFit(odf: Float32Array, frameRate: number, bpm: number): { score: number; phase: number } {
