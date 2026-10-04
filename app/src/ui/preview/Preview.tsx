@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import './preview.css';
 import { transport } from '../../audio/transport';
-import { clipPeaks } from '../../audio/peaks';
+import { clipPeaks, type Peaks } from '../../audio/peaks';
 import { frameState } from '../../engine/frameState';
 import { getTypeface, loadTypeface } from '../../layouts/typefaces';
 import { panFocus } from '../../media/crop';
@@ -24,7 +24,7 @@ export function Preview() {
 
   useEffect(() => {
     let raf = 0;
-    let cache: { key: string; cols: Float32Array } | null = null;
+    let cache: { peaks: Peaks; clipStart: number; clipDur: number; cols: Float32Array } | null = null;
     const loop = () => {
       const { project, audio, media, ratio: r } = useStore.getState();
       const canvas = ref.current;
@@ -35,8 +35,9 @@ export function Preview() {
         const fs = frameState(t, project, r, duration);
         let cols: Float32Array;
         if (audio) {
-          const key = `${fs.clipStart}|${fs.clipDur}|${audio.fileName}`;
-          if (!cache || cache.key !== key) cache = { key, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+          if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur) {
+            cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+          }
           cols = cache.cols;
         } else {
           cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
