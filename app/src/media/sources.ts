@@ -8,12 +8,25 @@ const previewBitmaps = new Map<string, ImageBitmap>();
 const exportBitmaps = new Map<string, ImageBitmap>();
 const pending = new Set<string>();
 const videoSources = new Map<string, VideoSource>();
+const failedImages = new Set<string>();
+const released = new Set<string>();
 
-function seekTo(el: HTMLVideoElement, t: number): Promise<void> {
-  return new Promise((resolve) => {
+function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000): Promise<void> {
+  return new Promise((resolve, reject) => {
     if (Math.abs(el.currentTime - t) < 0.001 && el.readyState >= 2) return resolve();
-    const done = () => { el.removeEventListener('seeked', done); resolve(); };
-    el.addEventListener('seeked', done);
+    let timer = 0;
+    const cleanup = () => {
+      el.removeEventListener('seeked', onSeeked);
+      el.removeEventListener('error', onError);
+      clearTimeout(timer);
+    };
+    const onSeeked = () => {
+      if (Math.abs(el.currentTime - t) < 0.1) { cleanup(); resolve(); }
+    };
+    const onError = () => { cleanup(); reject(new Error('Video seek failed')); };
+    el.addEventListener('seeked', onSeeked);
+    el.addEventListener('error', onError);
+    timer = window.setTimeout(onError, timeoutMs);
     el.currentTime = t;
   });
 }
@@ -47,6 +60,7 @@ class VideoSource {
     }
   }
   async frameAt(layers: LoopLayer[]): Promise<void> {
+    this.elements.forEach((el) => el.pause());
     for (const l of layers) await seekTo(this.elements[l.slot], this.mediaTime(l));
   }
   dispose() { this.elements.forEach((el) => { el.pause(); el.removeAttribute('src'); el.load(); }); }
@@ -60,17 +74,22 @@ function videoSource(item: MediaItem): VideoSource {
 
 /** Images get a lighter preview bitmap (long edge 1920). Videos play from the original file; see the spec's open items. */
 export function preloadImage(item: MediaItem): void {
-  if (item.kind !== 'image' || previewBitmaps.has(item.id) || pending.has(item.id)) return;
+  if (item.kind !== 'image' || previewBitmaps.has(item.id) || pending.has(item.id) || failedImages.has(item.id)) return;
   pending.add(item.id);
   const scale = Math.min(1, 1920 / Math.max(item.width, item.height));
   createImageBitmap(item.file, { resizeWidth: Math.round(item.width * scale), resizeHeight: Math.round(item.height * scale), resizeQuality: 'high' })
-    .then((bm) => { previewBitmaps.set(item.id, bm); })
+    .then((bm) => {
+      if (released.has(item.id)) bm.close();
+      else previewBitmaps.set(item.id, bm);
+    })
+    .catch(() => { failedImages.add(item.id); })
     .finally(() => pending.delete(item.id));
 }
 
 export function previewLayers(item: MediaItem | null, clipT: number, playing: boolean): BackgroundLayer[] {
   if (!item) return [];
   if (item.kind === 'image') {
+    if (failedImages.has(item.id)) return [];
     const bm = previewBitmaps.get(item.id);
     if (!bm) { preloadImage(item); return []; }
     return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
@@ -85,7 +104,11 @@ export async function exportLayers(item: MediaItem | null, clipT: number): Promi
   if (!item) return [];
   if (item.kind === 'image') {
     let bm = exportBitmaps.get(item.id);
-    if (!bm) { bm = await createImageBitmap(item.file); exportBitmaps.set(item.id, bm); }
+    if (!bm) {
+      bm = await createImageBitmap(item.file);
+      if (released.has(item.id)) { bm.close(); throw new Error('Media was removed during export'); }
+      exportBitmaps.set(item.id, bm);
+    }
     return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
   }
   const src = videoSource(item);
@@ -94,7 +117,10 @@ export async function exportLayers(item: MediaItem | null, clipT: number): Promi
   return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
 }
 
+export function hasImageFailed(id: string): boolean { return failedImages.has(id); }
+
 export function releaseMedia(id: string): void {
+  released.add(id); failedImages.delete(id); pending.delete(id);
   previewBitmaps.get(id)?.close(); previewBitmaps.delete(id);
   exportBitmaps.get(id)?.close(); exportBitmaps.delete(id);
   videoSources.get(id)?.dispose(); videoSources.delete(id);
