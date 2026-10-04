@@ -3000,7 +3000,7 @@ Note: `releaseMedia` touches DOM-free maps only when empty in tests, so the stor
 .empty h3 { margin: 0; font: 700 var(--text-heading) var(--font-display); text-transform: uppercase; }
 .empty p { margin: 0; color: var(--color-grey-400); }
 input[type='text'], input[type='number'] { font: 400 var(--text-body) var(--font-body); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-grey-200); border-radius: var(--radius-sm); background: var(--color-white); width: 100%; }
-input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow: 0 0 0 3px rgba(0, 79, 226, 0.25); border-color: var(--color-blue); }
+input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); border-color: var(--color-blue); }
 ```
 Note: the segmented control uses `background: transparent` on inactive segment buttons inside a solid grey track; this is the kit's "Tabs, segmented" pattern, not a button at rest. Keep it.
 
