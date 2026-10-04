@@ -11,6 +11,13 @@ const KICK_LEAK_RATIO = 0.4;
 // leakage (hats in a kick-only loop) is not normalised up to full strength.
 const MID_ABS_FLOOR = 0.8;
 const HIGH_ABS_FLOOR = 0.3;
+// Spectral balance: every band flux is normalised by its own p95 and compared at the hit frame
+// (max over +-BALANCE_FRAMES). A snare needs mid >= SNARE_MID_OVER_HIGH x high (a hat that also
+// lifts mid is not a snare); a hat needs high >= HAT_HIGH_OVER_MID x mid (a snare's noisy top end
+// is not a hat). Measured on the synth: snare mid/high 1.2-1.6, hat mid/high 0.5-0.8.
+const BALANCE_FRAMES = 2;
+const SNARE_MID_OVER_HIGH = 1.0;
+const HAT_HIGH_OVER_MID = 1.0;
 
 interface Peak { frame: number; strength: number; value: number }
 
@@ -42,19 +49,32 @@ function pickPeaks(env: Float32Array, frameRate: number, k: number, absFloor = 0
   return kept;
 }
 
+function nearMax(env: Float32Array, frame: number, norm: number): number {
+  let m = 0;
+  for (let i = Math.max(0, frame - BALANCE_FRAMES); i <= Math.min(env.length - 1, frame + BALANCE_FRAMES); i++) m = Math.max(m, env[i]);
+  return norm > 1e-9 ? m / norm : 0;
+}
+
 export function pickHits(spec: Spectrum): Record<DrumLane, Hit[]> {
   const toHits = (peaks: Peak[]): Hit[] => peaks.map((p) => ({ t: onsetTime(spec, p.frame), strength: p.strength }));
   const scale = Math.max(percentile(spec.flux.low, 0.95), percentile(spec.flux.mid, 0.95), percentile(spec.flux.high, 0.95));
+  const p95Mid = percentile(spec.flux.mid, 0.95), p95High = percentile(spec.flux.high, 0.95);
   const kickPeaks = pickPeaks(spec.flux.low, spec.frameRate, 1.0);
   const kick = toHits(kickPeaks);
   const guardFrames = Math.max(1, Math.round(KICK_SNARE_GUARD_SEC * spec.frameRate));
   const snarePeaks = pickPeaks(spec.flux.mid, spec.frameRate, 1.0, MID_ABS_FLOOR * scale).filter((s) => {
+    const midN = nearMax(spec.flux.mid, s.frame, p95Mid);
+    const highN = nearMax(spec.flux.high, s.frame, p95High);
+    if (midN < SNARE_MID_OVER_HIGH * highN) return false;
     const near = kickPeaks.filter((kp) => Math.abs(kp.frame - s.frame) <= guardFrames);
     if (near.length === 0) return true;
     const kickValue = Math.max(...near.map((kp) => kp.value));
     return s.value >= KICK_LEAK_RATIO * kickValue;
   });
   const snare = toHits(snarePeaks);
-  const hat = toHits(pickPeaks(spec.flux.high, spec.frameRate, 0.8, HIGH_ABS_FLOOR * scale));
+  const hatPeaks = pickPeaks(spec.flux.high, spec.frameRate, 0.8, HIGH_ABS_FLOOR * scale).filter(
+    (h) => nearMax(spec.flux.high, h.frame, p95High) >= HAT_HIGH_OVER_MID * nearMax(spec.flux.mid, h.frame, p95Mid),
+  );
+  const hat = toHits(hatPeaks);
   return { kick, snare, hat };
 }

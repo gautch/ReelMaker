@@ -16,6 +16,10 @@ const beats = (pred: (k: number) => boolean, shift = 0, end = 28) => {
   return out;
 };
 
+function precision(hits: Hit[], times: number[], tol = 0.04) {
+  return hits.filter((h) => times.some((t) => Math.abs(h.t - t) <= tol)).length / hits.length;
+}
+
 describe('pickHits', () => {
   const full = pickHits(computeSpectrum(drumPattern({ bpm, offset, seconds: 30, snare: true, hat: true }), sr));
 
@@ -28,6 +32,17 @@ describe('pickHits', () => {
   it('finds hats on the off-eighths', () => {
     expect(recall(full.hat, beats(() => true, beat / 2))).toBeGreaterThanOrEqual(0.7);
   });
+  it('has good precision per lane on the full pattern', () => {
+    const snareTimes = beats((k) => k % 4 === 1 || k % 4 === 3);
+    const hatTimes = beats(() => true, beat / 2);
+    const inRange = (hs: Hit[]) => hs.filter((h) => h.t < 28);
+    expect(precision(inRange(full.kick), beats(() => true))).toBeGreaterThanOrEqual(0.9);
+    expect(precision(inRange(full.snare), snareTimes)).toBeGreaterThanOrEqual(0.7);
+    expect(precision(inRange(full.hat), hatTimes)).toBeGreaterThanOrEqual(0.6);
+    expect(inRange(full.snare).length).toBeLessThanOrEqual(1.6 * snareTimes.length);
+    expect(inRange(full.hat).length).toBeLessThanOrEqual(1.6 * hatTimes.length);
+  });
+
   it('returns sorted hits with strengths in 0..1', () => {
     for (const lane of [full.kick, full.snare, full.hat]) {
       lane.forEach((h, i) => {
