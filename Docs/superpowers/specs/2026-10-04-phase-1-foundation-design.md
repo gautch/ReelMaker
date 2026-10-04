@@ -107,3 +107,16 @@ app/
 - Final video typefaces from the user (stand-ins until then).
 - Final data-visualization token values, to be proposed in the implementation plan and added to the user's style guide.
 - Confirmation of the render-time target after the spike.
+
+## Spike result (2026-10-04)
+
+Measured with `app/spike.html`: a placeholder layout (64 animated bars plus a text line) and synthetic stereo audio, 60 s clip, H.264 + AAC, written to memory. Machine: AMD Radeon RX 6600 (8 GB), Windows, Chromium-based browser. Output played with picture and audio in sync (confirmed by the user).
+
+| Ratio | FPS | Time | Multiple of clip length | File size |
+| --- | --- | --- | --- | --- |
+| 16:9 | 30 | 12.9 s | 0.21x | 20.4 MB |
+| 9:16 | 30 | 12.5 s | 0.21x | 17.1 MB |
+| 16:9 | 60 | 27.3 s | 0.46x | 38.6 MB |
+| 9:16 | 60 | 25.3 s | 0.42x | 32.0 MB |
+
+H.264 and AAC encoding are both supported. The PRD target (about 2x clip length or less) holds with a large margin. Caveat: the placeholder draws far less than the real layouts, and video backgrounds add one seek per frame, so the real numbers will be higher. Re-measure once Task 15 (export) is in.
