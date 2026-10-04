@@ -21,6 +21,7 @@ document.getElementById('run')!.addEventListener('click', async () => {
   const [width, height] = ratio === '9:16' ? [1080, 1920] : [1920, 1080];
   log(`Running ${secs}s @ ${fps}fps ${width}x${height}`);
   const t0 = performance.now();
+  try {
   const blob = await encodeClip({
     width, height, fps, durationSec: secs,
     audio: { buffer: syntheticAudio(secs), startSec: 0, fadeOutSec: 0.5 },
@@ -38,4 +39,7 @@ document.getElementById('run')!.addEventListener('click', async () => {
   const ms = performance.now() - t0;
   log(`Done in ${(ms / 1000).toFixed(1)}s = ${(ms / 1000 / secs).toFixed(2)}x clip length. Output ${(blob!.size / 1e6).toFixed(1)} MB`);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob!); a.download = 'spike.mp4'; a.textContent = 'Download spike.mp4'; out.append(a);
+  } catch (e) {
+    log('ERROR: ' + (e as Error).message);
+  }
 });

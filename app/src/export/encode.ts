@@ -51,6 +51,7 @@ export async function encodeClip(o: EncodeOptions): Promise<Blob | null> {
   videoEncoder.configure(videoConfig);
 
   let audioEncoder: AudioEncoder | null = null;
+  try {
   if (audioConfig) {
     audioEncoder = new AudioEncoder({
       output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
@@ -91,7 +92,6 @@ export async function encodeClip(o: EncodeOptions): Promise<Blob | null> {
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d')!;
   const total = Math.max(1, Math.round(durationSec * fps));
-  try {
     for (let i = 0; i < total; i++) {
       if (o.signal?.aborted) throw abortError();
       if (encoderError) throw encoderError;
