@@ -31,7 +31,7 @@ export const defaultProject: Project = {
   typefaceId: 'grotesk',
   waveformStyle: 'dots',
   accent: '#8C8CFF',
-  dials: { darken: 0.35, textScale: 1, position: 'center' },
+  dials: { darken: 0.35, textScale: 1, position: 'top' },
   overrides: {},
   clip: { start: 0, length: 30 },
   background: { mediaId: null, focus: { x: 0.5, y: 0.5 } },
