@@ -2,10 +2,9 @@ import { describe, it, expect } from 'vitest';
 import type { DrawCmd } from '../src/renderer/commands';
 import type { LayoutDef } from '../src/layouts/types';
 import { specSheet } from '../src/layouts/specSheet';
-import { minimal } from '../src/layouts/minimal';
 import { plainCaption } from '../src/layouts/plainCaption';
-import { headline } from '../src/layouts/headline';
 import { poster } from '../src/layouts/poster';
+import { layouts } from '../src/layouts/registry';
 import { makeInput } from './fixtures';
 import type { Position, Ratio } from '../src/model/types';
 
@@ -36,8 +35,8 @@ export function checkInvariants(def: LayoutDef) {
   }
 }
 
-describe('layouts part 1', () => {
-  for (const def of [specSheet, minimal, plainCaption, headline, poster]) {
+describe('layouts', () => {
+  for (const def of layouts) {
     describe(def.id, () => {
       checkInvariants(def);
       it('has a label and default position', () => {
@@ -51,6 +50,10 @@ describe('layouts part 1', () => {
       const i = makeInput({ position: 'bottom', text: { ...makeInput().text, title } }, '16:9');
       for (const c of poster.render(i)) if (c.op === 'text') expect(c.y).toBeGreaterThanOrEqual(0);
     }
+  });
+  it('registers all ten layouts with unique ids', () => {
+    expect(layouts).toHaveLength(10);
+    expect(new Set(layouts.map((l) => l.id)).size).toBe(10);
   });
   it('plain caption never draws a waveform', () => {
     expect(plainCaption.render(makeInput()).some((c) => c.op === 'circle' || c.op === 'path')).toBe(false);
