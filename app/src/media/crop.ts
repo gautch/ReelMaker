@@ -13,3 +13,9 @@ export function cropTightness(srcW: number, srcH: number, dstW: number, dstH: nu
   const { sw, sh } = coverRect(srcW, srcH, dstW, dstH, { x: 0.5, y: 0.5 });
   return (sw * sh) / (srcW * srcH);
 }
+
+export function panFocus(focus: Focus, dxFrac: number, dyFrac: number, srcW: number, srcH: number, dstW: number, dstH: number): Focus {
+  const { sw, sh } = coverRect(srcW, srcH, dstW, dstH, { x: 0.5, y: 0.5 });
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  return { x: clamp(focus.x - dxFrac * (sw / srcW)), y: clamp(focus.y - dyFrac * (sh / srcH)) };
+}

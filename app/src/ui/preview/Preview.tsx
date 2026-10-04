@@ -1,0 +1,77 @@
+import { useEffect, useRef } from 'react';
+import './preview.css';
+import { transport } from '../../audio/transport';
+import { clipPeaks } from '../../audio/peaks';
+import { frameState } from '../../engine/frameState';
+import { getTypeface, loadTypeface } from '../../layouts/typefaces';
+import { panFocus } from '../../media/crop';
+import { previewLayers } from '../../media/sources';
+import { previewSize } from '../../model/ratio';
+import { resolveDials } from '../../model/resolve';
+import { renderFrame } from '../../renderer/renderFrame';
+import { buildLayoutCommands, WAVE_COLUMNS } from '../../renderer/scene';
+import { useStore } from '../../state/store';
+
+const PLACEHOLDER_DURATION = 30;
+
+export function Preview() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const ratio = useStore((s) => s.ratio);
+  const typefaceId = useStore((s) => s.project.typefaceId);
+  const { width, height } = previewSize(ratio);
+
+  useEffect(() => { void loadTypeface(getTypeface(typefaceId)); }, [typefaceId]);
+
+  useEffect(() => {
+    let raf = 0;
+    let cache: { key: string; cols: Float32Array } | null = null;
+    const loop = () => {
+      const { project, audio, media, ratio: r } = useStore.getState();
+      const canvas = ref.current;
+      if (canvas) {
+        const size = previewSize(r);
+        const duration = audio?.duration ?? PLACEHOLDER_DURATION;
+        const t = audio ? transport.tick() : 0;
+        const fs = frameState(t, project, r, duration);
+        let cols: Float32Array;
+        if (audio) {
+          const key = `${fs.clipStart}|${fs.clipDur}|${audio.fileName}`;
+          if (!cache || cache.key !== key) cache = { key, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+          cols = cache.cols;
+        } else {
+          cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
+        }
+        const item = media.find((m) => m.id === project.background.mediaId) ?? null;
+        const layers = previewLayers(item, fs.clipT, transport.isPlaying);
+        const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
+        renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const drag = useRef<{ x: number; y: number; focus: { x: number; y: number } } | null>(null);
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { project, media, ratio: r } = useStore.getState();
+    if (!media.some((m) => m.id === project.background.mediaId)) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, focus: resolveDials(project, r).focus };
+  };
+  const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drag.current) return;
+    const { project, media, ratio: r, setOverride } = useStore.getState();
+    const item = media.find((m) => m.id === project.background.mediaId);
+    if (!item) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const size = previewSize(r);
+    setOverride(r, { focus: panFocus(drag.current.focus, (e.clientX - drag.current.x) / rect.width, (e.clientY - drag.current.y) / rect.height, item.width, item.height, size.width, size.height) });
+  };
+
+  return (
+    <div className="stage">
+      <canvas ref={ref} width={width} height={height} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} aria-label="Video preview" />
+    </div>
+  );
+}
