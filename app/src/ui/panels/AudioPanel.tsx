@@ -35,7 +35,7 @@ export function AudioPanel() {
       });
       setNotice(null);
     } catch {
-      setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`);
+      setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`, 'error');
     } finally {
       setBusy(false);
     }
