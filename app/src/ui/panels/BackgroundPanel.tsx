@@ -22,6 +22,7 @@ export function BackgroundPanel() {
   const [over, setOver] = useState(false);
   const selected = media.find((m) => m.id === selectedId) ?? null;
   const allTags = useMemo(() => Array.from(new Set(media.flatMap((m) => m.tags))).sort(), [media]);
+  const activeTag = tag && allTags.includes(tag) ? tag : null;
 
   async function ingest(files: File[]) {
     const { items, rejected } = await importFiles(files);
@@ -57,12 +58,12 @@ export function BackgroundPanel() {
         </div>
         {allTags.length > 0 && (
           <div className="chips" style={{ marginTop: 'var(--space-3)' }}>
-            <button className="chip" aria-pressed={tag === null} onClick={() => setTag(null)}>All</button>
-            {allTags.map((t) => <button key={t} className="chip" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>{t}</button>)}
+            <button className="chip" aria-pressed={activeTag === null} onClick={() => setTag(null)}>All</button>
+            {allTags.map((t) => <button key={t} className="chip" aria-pressed={activeTag === t} onClick={() => setTag(activeTag === t ? null : t)}>{t}</button>)}
           </div>
         )}
         <div className="bin">
-          {filterByTag(media, tag).map((m) => (
+          {filterByTag(media, activeTag).map((m) => (
             <button key={m.id} aria-pressed={m.id === selectedId} onClick={() => select(m.id)} title={m.name}><img src={m.thumb} alt={m.name} /></button>
           ))}
         </div>
