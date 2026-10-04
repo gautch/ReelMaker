@@ -11,9 +11,11 @@ export const poster: LayoutDef = {
     const c: DrawCmd[] = [];
     let y = 0;
     const title = fitTitle(i.text.title.toUpperCase(), 230 * U * s, B.w, i.typeface.charW, 4);
+    const meta = metaText(i);
+    const other = 28 * U + (meta ? 30 * U * s * 1.6 : 0) + (i.waveform.style !== 'none' ? 80 * U : 0);
+    if (title.lines.length * title.size * 1.05 + other > B.h) title.size = Math.max(1, (B.h - other) / (title.lines.length * 1.05));
     c.push(...drawLines(i, title.lines, B.x, y, title.size, { bold: true }));
     y += title.lines.length * title.size * 1.05 + 28 * U;
-    const meta = metaText(i);
     if (meta) {
       const sz = 30 * U * s;
       c.push(T(i, meta, B.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.85 }));

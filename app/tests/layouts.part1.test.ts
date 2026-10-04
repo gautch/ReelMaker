@@ -14,7 +14,7 @@ const LONG = 'A Very Long Track Title That Needs Wrapping Across Several Lines';
 export function checkInvariants(def: LayoutDef) {
   for (const ratio of ['9:16', '16:9'] as Ratio[]) {
     for (const position of ['top', 'center', 'bottom'] as Position[]) {
-      for (const title of ['Your Track', LONG]) {
+      for (const title of ['Your Track', LONG, 'Midnight City Lights Tonight']) {
         const i = makeInput({ position, text: { ...makeInput().text, title } }, ratio);
         const cmds = def.render(i);
         it(`${def.id} ${ratio} ${position} "${title.slice(0, 8)}" stays on canvas and is finite`, () => {
@@ -46,6 +46,12 @@ describe('layouts part 1', () => {
       });
     });
   }
+  it('poster 16:9 bottom keeps mid-length titles on canvas (y >= 0)', () => {
+    for (const title of ['Midnight City Lights Tonight', 'Midnight Cities Tonight Forever']) {
+      const i = makeInput({ position: 'bottom', text: { ...makeInput().text, title } }, '16:9');
+      for (const c of poster.render(i)) if (c.op === 'text') expect(c.y).toBeGreaterThanOrEqual(0);
+    }
+  });
   it('plain caption never draws a waveform', () => {
     expect(plainCaption.render(makeInput()).some((c) => c.op === 'circle' || c.op === 'path')).toBe(false);
   });
