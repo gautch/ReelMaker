@@ -19,6 +19,10 @@ interface AppState {
   tab: TabId; setTab: (t: TabId) => void;
   notice: string | null; setNotice: (n: string | null) => void;
   exporting: boolean; setExporting: (v: boolean) => void;
+  exportProgress: { overall: number; label: string; remaining: number | null } | null;
+  setExportProgress: (p: { overall: number; label: string; remaining: number | null } | null) => void;
+  exportAbort: AbortController | null; setExportAbort: (a: AbortController | null) => void;
+  exportNames: Partial<Record<Ratio, string>>; setExportNames: (n: Partial<Record<Ratio, string>>) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -47,4 +51,7 @@ export const useStore = create<AppState>((set) => ({
   tab: 'audio', setTab: (tab) => set({ tab }),
   notice: null, setNotice: (notice) => set({ notice }),
   exporting: false, setExporting: (exporting) => set({ exporting }),
+  exportProgress: null, setExportProgress: (exportProgress) => set({ exportProgress }),
+  exportAbort: null, setExportAbort: (exportAbort) => set({ exportAbort }),
+  exportNames: {}, setExportNames: (exportNames) => set({ exportNames }),
 }));

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from '../src/state/store';
 import { defaultProject } from '../src/model/types';
 
-beforeEach(() => useStore.setState({ project: defaultProject, media: [], ratio: '9:16', tab: 'audio', notice: null }));
+beforeEach(() => useStore.setState({ project: defaultProject, media: [], ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {} }));
 
 describe('store', () => {
   it('toggles the exporting flag', () => {
@@ -32,5 +32,18 @@ describe('store', () => {
     useStore.getState().removeMedia('a');
     expect(useStore.getState().media).toHaveLength(0);
     expect(useStore.getState().project.background.mediaId).toBeNull();
+  });
+  it('keeps the export session fields', () => {
+    const s = useStore.getState();
+    expect(s.exportProgress).toBeNull();
+    expect(s.exportAbort).toBeNull();
+    expect(s.exportNames).toEqual({});
+    const ac = new AbortController();
+    s.setExportProgress({ overall: 0.5, label: '9:16 · 50%', remaining: 3 });
+    s.setExportAbort(ac);
+    s.setExportNames({ '9:16': 'a.mp4' });
+    expect(useStore.getState().exportProgress).toEqual({ overall: 0.5, label: '9:16 · 50%', remaining: 3 });
+    expect(useStore.getState().exportAbort).toBe(ac);
+    expect(useStore.getState().exportNames).toEqual({ '9:16': 'a.mp4' });
   });
 });

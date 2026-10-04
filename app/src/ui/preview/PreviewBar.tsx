@@ -28,6 +28,7 @@ export function PreviewBar() {
       <div className="seg" role="group" aria-label="Clip length">
         {lengths.map((l) => <button key={l} aria-pressed={clip.length === l} onClick={() => setLength(l)}>{l === 'full' ? 'Full' : `${l}s`}</button>)}
       </div>
+      {audio && lengths.length < 4 && <span className="info">Track is {formatTime(audio.duration)}; longer clips hidden.</span>}
       {audio && <span className="info">CLIP {formatTime(start)} → {formatTime(start + dur)}</span>}
       <button className="btn outlined grow" onClick={() => setTab('export')}>Export</button>
     </div>

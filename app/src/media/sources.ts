@@ -31,9 +31,14 @@ function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000): Promise<void
   });
 }
 
+/** Maps layer time to media time, honouring the in point and staying just inside the out point. */
+export function mediaTimeFor(item: { inPoint: number; outPoint: number }, layerTime: number): number {
+  return Math.min(item.outPoint - 0.001, item.inPoint + layerTime);
+}
+
 class VideoSource {
   readonly elements: [HTMLVideoElement, HTMLVideoElement];
-  constructor(private item: MediaItem) {
+  constructor(public item: MediaItem) {
     const make = () => {
       const v = document.createElement('video');
       v.src = item.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
@@ -42,7 +47,7 @@ class VideoSource {
     this.elements = [make(), make()];
   }
   private mediaTime(l: LoopLayer) {
-    return Math.min(this.item.outPoint - 0.001, this.item.inPoint + l.time);
+    return mediaTimeFor(this.item, l.time);
   }
   syncPreview(layers: LoopLayer[], playing: boolean) {
     const used = new Set(layers.map((l) => l.slot));
@@ -68,7 +73,7 @@ class VideoSource {
 
 function videoSource(item: MediaItem): VideoSource {
   let s = videoSources.get(item.id);
-  if (!s) { s = new VideoSource(item); videoSources.set(item.id, s); }
+  if (!s) { s = new VideoSource(item); videoSources.set(item.id, s); } else s.item = item;
   return s;
 }
 

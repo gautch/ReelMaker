@@ -26,28 +26,33 @@ export function Preview() {
     let raf = 0;
     let cache: { peaks: Peaks; clipStart: number; clipDur: number; cols: Float32Array } | null = null;
     const loop = () => {
-      const { project, audio, media, ratio: r, exporting } = useStore.getState();
-      const canvas = ref.current;
-      if (canvas && !exporting) {
-        const size = previewSize(r);
-        const duration = audio?.duration ?? PLACEHOLDER_DURATION;
-        const t = audio ? transport.tick() : 0;
-        const fs = frameState(t, project, r, duration);
-        let cols: Float32Array;
-        if (audio) {
-          if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur) {
-            cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+      try {
+        const { project, audio, media, ratio: r, exporting } = useStore.getState();
+        const canvas = ref.current;
+        if (canvas && !exporting) {
+          const size = previewSize(r);
+          const duration = audio?.duration ?? PLACEHOLDER_DURATION;
+          const t = audio ? transport.tick() : 0;
+          const fs = frameState(t, project, r, duration);
+          let cols: Float32Array;
+          if (audio) {
+            if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur) {
+              cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+            }
+            cols = cache.cols;
+          } else {
+            cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
           }
-          cols = cache.cols;
-        } else {
-          cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
+          const item = media.find((m) => m.id === project.background.mediaId) ?? null;
+          const layers = previewLayers(item, fs.clipT, transport.isPlaying);
+          const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
+          renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds);
         }
-        const item = media.find((m) => m.id === project.background.mediaId) ?? null;
-        const layers = previewLayers(item, fs.clipT, transport.isPlaying);
-        const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
-        renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        raf = requestAnimationFrame(loop);
       }
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);

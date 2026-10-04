@@ -9,6 +9,7 @@ import { useStore } from '../../state/store';
 
 export function TransportBar() {
   const audio = useStore((s) => s.audio);
+  const exporting = useStore((s) => s.exporting);
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState({ cur: 0, total: 0 });
   const ratio = useStore((s) => s.ratio);
@@ -31,7 +32,7 @@ export function TransportBar() {
 
   return (
     <div className="transport-bar">
-      <button className="btn" disabled={!audio} onClick={() => (transport.isPlaying ? transport.pause() : void transport.play())}>{playing ? 'Pause' : 'Play'}</button>
+      <button className="btn" disabled={!audio || exporting} onClick={() => (transport.isPlaying ? transport.pause() : void transport.play())}>{playing ? 'Pause' : 'Play'}</button>
       {tight && <span className="warn">Tight crop: drag the preview to reposition</span>}
       <span className="time">{formatTime(now.cur)} / {formatTime(now.total)}</span>
     </div>

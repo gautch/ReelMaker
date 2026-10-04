@@ -132,6 +132,7 @@ export function Timeline() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el.closest('input, select, textarea, button, [role="slider"]')) return;
+      if (useStore.getState().exporting) return;
       if (e.code === 'Space') { e.preventDefault(); if (transport.isPlaying) transport.pause(); else void transport.play(); }
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
@@ -168,9 +169,9 @@ export function Timeline() {
       <div className="tl-head">
         <span>MIX</span>
         <span>Click or drag to scrub · Ctrl + wheel to zoom · Space to play</span>
-        <button className="btn ghost grow" onClick={() => setVp((v) => zoomViewport(v, 0.5, v.start + v.span / 2, total))}>Zoom in</button>
-        <button className="btn ghost" onClick={() => setVp((v) => zoomViewport(v, 2, v.start + v.span / 2, total))}>Zoom out</button>
-        <button className="btn ghost" onClick={() => setVp(fitViewport(total))}>Fit</button>
+        <button className="btn ghost grow" onClick={(e) => { setVp((v) => zoomViewport(v, 0.5, v.start + v.span / 2, total)); e.currentTarget.blur(); }}>Zoom in</button>
+        <button className="btn ghost" onClick={(e) => { setVp((v) => zoomViewport(v, 2, v.start + v.span / 2, total)); e.currentTarget.blur(); }}>Zoom out</button>
+        <button className="btn ghost" onClick={(e) => { setVp(fitViewport(total)); e.currentTarget.blur(); }}>Fit</button>
       </div>
       <div
         ref={area} className="tl-area"

@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import './panels.css';
 import { transport } from '../../audio/transport';
-import { defaultFileNames, estimateRemainingSec, overallFraction } from '../../export/plan';
+import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
 import { clipDuration } from '../../model/clip';
 import { formatTime } from '../../model/format';
@@ -15,13 +15,16 @@ export function ExportPanel() {
   const media = useStore((s) => s.media);
   const setNotice = useStore((s) => s.setNotice);
   const setExporting = useStore((s) => s.setExporting);
+  const busy = useStore((s) => s.exporting);
+  const progress = useStore((s) => s.exportProgress);
+  const setProgress = useStore((s) => s.setExportProgress);
+  const exportAbort = useStore((s) => s.exportAbort);
+  const setAbort = useStore((s) => s.setExportAbort);
+  const names = useStore((s) => s.exportNames);
+  const setNames = useStore((s) => s.setExportNames);
   const [ratios, setRatios] = useState<Ratio[]>(['9:16']);
   const [fps, setFps] = useState<30 | 60>(30);
   const [fade, setFade] = useState(true);
-  const [names, setNames] = useState<Partial<Record<Ratio, string>>>({});
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<{ overall: number; label: string; remaining: number | null } | null>(null);
-  const abort = useRef<AbortController | null>(null);
 
   if (!audio) {
     return <div className="group"><div className="empty"><h3>Nothing to export</h3><p>Load your final mix first.</p></div></div>;
@@ -36,14 +39,13 @@ export function ExportPanel() {
     let dir: FileSystemDirectoryHandle;
     try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch { return; } // user cancelled the picker
     const controller = new AbortController();
-    abort.current = controller;
-    transport.pause(); setExporting(true);
-    setBusy(true); setNotice(null);
+    setAbort(controller);
+    transport.pause(); setExporting(true); setNotice(null);
     const t0 = performance.now();
     try {
       const written = await exportProject({
         project, audio: audio!, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
-        fileNames: { '9:16': nameFor('9:16'), '16:9': nameFor('16:9') }, signal: controller.signal,
+        fileNames: sanitizeFileNames(names, ratios, defaults), signal: controller.signal,
         onProgress: ({ ratioIndex, ratio, fraction }) => {
           const overall = overallFraction(ratioIndex, ratios.length, fraction);
           setProgress({ overall, label: `${ratio} · ${Math.round(fraction * 100)}%`, remaining: estimateRemainingSec(performance.now() - t0, overall) });
@@ -54,7 +56,7 @@ export function ExportPanel() {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`);
       else setNotice('Export cancelled. No file was kept.');
     } finally {
-      setExporting(false); setBusy(false); setProgress(null); abort.current = null;
+      setExporting(false); setProgress(null); setAbort(null);
     }
   }
 
@@ -71,7 +73,7 @@ export function ExportPanel() {
         </div>
         {ratios.map((r) => (
           <label className="field" key={r} style={{ marginTop: 'var(--space-3)' }}>File name {r}
-            <input type="text" value={nameFor(r)} onChange={(e) => setNames((n) => ({ ...n, [r]: e.target.value }))} />
+            <input type="text" value={nameFor(r)} onChange={(e) => setNames({ ...names, [r]: e.target.value })} />
           </label>
         ))}
       </div>
@@ -91,8 +93,8 @@ export function ExportPanel() {
           </div>
         )}
         {busy
-          ? <button className="btn ghost" onClick={() => abort.current?.abort()}>Cancel</button>
-          : <button className="btn" disabled={ratios.length === 0} onClick={() => void start()}>Export</button>}
+          ? <button className="btn ghost" onClick={() => exportAbort?.abort()}>Cancel</button>
+          : <button className="btn" disabled={ratios.length === 0 || busy} onClick={() => void start()}>Export</button>}
       </div>
     </div>
   );
