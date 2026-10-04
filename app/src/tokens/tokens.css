@@ -1,0 +1,111 @@
+:root {
+  /* Brand Colors */
+  --color-red:        #E40F00;
+  --color-blue:       #004FE2;
+  --color-gold:       #FFCF40;
+  --color-white:      #FFFFFF;
+  --color-black:      #0A0A0A;
+
+  /* Grey Scale */
+  --color-grey-800:   #1C1C1C;
+  --color-grey-700:   #2A2A2A;
+  --color-grey-600:   #3D3D3D;
+  --color-grey-400:   #666666;
+  --color-grey-200:   #C4C4C4;
+  --color-grey-100:   #E8E8E8;
+  --color-grey-50:    #F5F5F5;
+
+  /* Semantic */
+  --color-success:    #1A8A3A;
+  --color-warning:    #FFCF40;
+  --color-error:      #E40F00;
+  --color-info:       #004FE2;
+
+  /* Surface */
+  --surface-page:     #F0F0EE;
+  --surface-card:     #FFFFFF;
+  --surface-raised:   #FFFFFF;
+  --surface-sunken:   #F5F5F5;
+  --surface-dark:     #0A0A0A;
+  --surface-dark-mid: #1C1C1C;
+
+  /* Typography */
+  --font-display:     'Barlow Condensed', Arial Narrow, sans-serif;
+  --font-body:        'Barlow', Arial, sans-serif;
+  --font-mono:        'Share Tech Mono', monospace;
+
+  /* Font Sizes */
+  --text-display-xl:  48px;
+  --text-display-lg:  36px;
+  --text-display-md:  24px;
+  --text-heading:     18px;
+  --text-body:        16px;
+  --text-label:       14px;
+  --text-caption:     11px;
+
+  /* Font Weights — max 700 */
+  --weight-regular:   400;
+  --weight-medium:    500;
+  --weight-semibold:  600;
+  --weight-bold:      700;
+
+  /* Spacing */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Border Radius — Braun-inspired: sharp with minimal rounding */
+  --radius-none: 0px;
+  --radius-sm:   2px;
+  --radius-md:   4px;
+  --radius-pill: 40px;
+
+  /* Borders */
+  --border-default: 1px solid var(--color-grey-100);
+  --border-strong:  1.5px solid var(--color-grey-200);
+  --border-bold:    2px solid var(--color-black);
+
+  /* Shadows */
+  --shadow-sm:  0 1px 3px rgba(0,0,0,0.08);
+  --shadow-md:  0 2px 8px rgba(0,0,0,0.10);
+  --shadow-lg:  0 4px 16px rgba(0,0,0,0.12);
+
+  /* Transitions */
+  --transition-fast:   0.10s ease;
+  --transition-normal: 0.15s ease;
+}
+
+:root {
+  /* data-viz tokens (documented in Docs/Design/data-viz-tokens.md) */
+  --viz-playhead:      var(--color-red);
+  --viz-clip-fill:     rgba(0, 79, 226, 0.12);
+  --viz-clip-edge:     var(--color-blue);
+  --viz-wave:          var(--color-black);
+  --viz-wave-dim:      var(--color-grey-200);
+  --viz-grid-beat:     var(--color-grey-100);
+  --viz-grid-bar:      var(--color-grey-200);
+  --viz-lane-kick:     var(--color-red);
+  --viz-lane-snare:    var(--color-blue);
+  --viz-lane-hat:      var(--color-grey-400);
+  --viz-section-intro: var(--color-grey-100);
+  --viz-section-build: var(--color-grey-200);
+  --viz-section-drop:  var(--color-gold);
+  --viz-marker-section: var(--color-black);
+  --viz-marker-point:  var(--color-red);
+  --viz-marker-range:  var(--color-blue);
+  --viz-stem-drums:    var(--color-red);
+  --viz-stem-bass:     var(--color-blue);
+  --viz-stem-vocals:   var(--color-gold);
+  --viz-stem-other:    #6B4FD8; /* new hue: violet */
+  --viz-stem-extra:    #0E8F8F; /* new hue: teal */
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--surface-page); color: var(--color-black); font-family: var(--font-body); font-size: var(--text-body); }
