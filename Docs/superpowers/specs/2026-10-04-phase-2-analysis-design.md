@@ -121,3 +121,14 @@ Analysis never blocks the app.
 - Whether the library decision holds after the spike (own detection versus Essentia.js).
 - Exact section label heuristics and thresholds will be tuned on the two reference tracks; the user reviews the results and may adjust.
 - Which beat is "beat 1" is a guess; nudge is the correction. Revisit if the guess is wrong often.
+
+## Spike result (2026-10-04, first measurement, no tuning)
+
+`npm run analyze:samples` on the full mixes in `Docs/Sample Tracks` (22,050 Hz mono, own detector).
+
+| Track | Detected BPM | Expected | Confidence | Analysis time | Hits (kick / snare / hat) | Kicks within 40 ms of the grid |
+| --- | --- | --- | --- | --- | --- | --- |
+| Untitled-441 - Get Weird (137 s) | 140.0 | 140 | 76% | 1.3 s | 879 / 268 / 329 | 23% (median 102 ms) |
+| Untitled-455 - Shut The Whole World Out (172 s) | 146.8 | 148 | 85% | 1.6 s | 1338 / 238 / 370 | 20% (median 102 ms) |
+
+Reading: analysis time is far under the 10 s target. Get Weird's BPM is right; Shut The Whole World Out is 1.2 BPM low (a 0.8% error drifts the grid by about 1.4 s over the track). The kick lane has about 2.7 hits per beat (879 kicks against roughly 320 beats), and its alignment to the grid equals random (a quarter-beat median is about 107 ms), so on real music the low band fires on bass notes and sub-bass movement as well as kicks. Sections: 11 for Get Weird and 10 for Shut The Whole World Out, plausible but not yet checked against the user's knowledge of the tracks.
