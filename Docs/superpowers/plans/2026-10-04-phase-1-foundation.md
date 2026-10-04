@@ -82,12 +82,14 @@ app/
 
 - [ ] **Step 1: Create the project and install dependencies**
 
+Node on the target machine is v20.10, so Vite, Vitest and the React plugin are pinned to versions that support it (newer majors need Node 20.19+ or 22.12+).
+
 Run from the repo root:
 ```bash
 mkdir -p app && cd app
 npm init -y
 npm install react react-dom zustand mp4-muxer @fontsource/barlow @fontsource/barlow-condensed @fontsource/share-tech-mono @fontsource/space-grotesk @fontsource/oswald @fontsource/playfair-display @fontsource/jetbrains-mono @fontsource/inter @fontsource/montserrat
-npm install -D vite @vitejs/plugin-react typescript vitest @types/react @types/react-dom @types/wicg-file-system-access
+npm install -D vite@^5 @vitejs/plugin-react@^4 typescript@^5 vitest@^2 @types/react @types/react-dom @types/wicg-file-system-access
 ```
 
 - [ ] **Step 2: Write config files**
@@ -2998,7 +3000,7 @@ Note: `releaseMedia` touches DOM-free maps only when empty in tests, so the stor
 .empty h3 { margin: 0; font: 700 var(--text-heading) var(--font-display); text-transform: uppercase; }
 .empty p { margin: 0; color: var(--color-grey-400); }
 input[type='text'], input[type='number'] { font: 400 var(--text-body) var(--font-body); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-grey-200); border-radius: var(--radius-sm); background: var(--color-white); width: 100%; }
-input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow: 0 0 0 3px rgba(0, 79, 226, 0.25); border-color: var(--color-blue); }
+input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); border-color: var(--color-blue); }
 ```
 Note: the segmented control uses `background: transparent` on inactive segment buttons inside a solid grey track; this is the kit's "Tabs, segmented" pattern, not a button at rest. Keep it.
 

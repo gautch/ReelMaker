@@ -1,0 +1,11 @@
+.tl { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--space-3) var(--space-4); gap: var(--space-2); min-height: 0; }
+.tl-head { display: flex; align-items: center; gap: var(--space-2); font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); }
+.tl-head .grow { margin-left: auto; }
+.tl-area { position: relative; min-height: 0; border: var(--border-default); background: var(--surface-sunken); cursor: text; touch-action: none; overflow: hidden; }
+.tl-area canvas, .tl-mini canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tl-clip { position: absolute; top: 0; bottom: 0; background: var(--viz-clip-fill); border-left: 2px solid var(--viz-clip-edge); border-right: 2px solid var(--viz-clip-edge); pointer-events: none; }
+.tl-clip .grip { position: absolute; left: 0; right: 0; top: 0; height: 24px; background: var(--viz-clip-edge); color: var(--color-white); font: 600 var(--text-label) var(--font-body); text-align: center; line-height: 24px; cursor: grab; pointer-events: auto; user-select: none; }
+.tl-head-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--viz-playhead); pointer-events: none; }
+.tl-mini { position: relative; height: 28px; border: var(--border-default); background: var(--surface-sunken); cursor: pointer; }
+.tl-mini .view { position: absolute; top: 0; bottom: 0; border: 2px solid var(--viz-clip-edge); background: var(--viz-clip-fill); pointer-events: none; }
+.tl-empty { height: 100%; display: grid; place-items: center; padding: var(--space-4); }

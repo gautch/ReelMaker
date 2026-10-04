@@ -1,0 +1,132 @@
+import type { BackgroundLayer } from '../renderer/renderFrame';
+import { loopLayers, type LoopLayer } from './loop';
+import type { MediaItem } from './mediaTypes';
+
+const LOOP_FADE = 0.5;
+
+const previewBitmaps = new Map<string, ImageBitmap>();
+const exportBitmaps = new Map<string, ImageBitmap>();
+const pending = new Set<string>();
+const videoSources = new Map<string, VideoSource>();
+const failedImages = new Set<string>();
+const released = new Set<string>();
+
+function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (Math.abs(el.currentTime - t) < 0.001 && el.readyState >= 2) return resolve();
+    let timer = 0;
+    const cleanup = () => {
+      el.removeEventListener('seeked', onSeeked);
+      el.removeEventListener('error', onError);
+      clearTimeout(timer);
+    };
+    const onSeeked = () => {
+      if (Math.abs(el.currentTime - t) < 0.1) { cleanup(); resolve(); }
+    };
+    const onError = () => { cleanup(); reject(new Error('Video seek failed')); };
+    el.addEventListener('seeked', onSeeked);
+    el.addEventListener('error', onError);
+    timer = window.setTimeout(onError, timeoutMs);
+    el.currentTime = t;
+  });
+}
+
+/** Maps layer time to media time, honouring the in point and staying just inside the out point. */
+export function mediaTimeFor(item: { inPoint: number; outPoint: number }, layerTime: number): number {
+  return Math.min(item.outPoint - 0.001, item.inPoint + layerTime);
+}
+
+class VideoSource {
+  readonly elements: [HTMLVideoElement, HTMLVideoElement];
+  constructor(public item: MediaItem) {
+    const make = () => {
+      const v = document.createElement('video');
+      v.src = item.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+      return v;
+    };
+    this.elements = [make(), make()];
+  }
+  private mediaTime(l: LoopLayer) {
+    return mediaTimeFor(this.item, l.time);
+  }
+  syncPreview(layers: LoopLayer[], playing: boolean) {
+    const used = new Set(layers.map((l) => l.slot));
+    this.elements.forEach((el, slot) => { if (!used.has(slot as 0 | 1) && !el.paused) el.pause(); });
+    for (const l of layers) {
+      const el = this.elements[l.slot];
+      const want = this.mediaTime(l);
+      if (playing) {
+        if (Math.abs(el.currentTime - want) > 0.3) el.currentTime = want;
+        if (el.paused) void el.play().catch(() => undefined);
+      } else {
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - want) > 0.03) el.currentTime = want;
+      }
+    }
+  }
+  async frameAt(layers: LoopLayer[]): Promise<void> {
+    this.elements.forEach((el) => el.pause());
+    for (const l of layers) await seekTo(this.elements[l.slot], this.mediaTime(l));
+  }
+  dispose() { this.elements.forEach((el) => { el.pause(); el.removeAttribute('src'); el.load(); }); }
+}
+
+function videoSource(item: MediaItem): VideoSource {
+  let s = videoSources.get(item.id);
+  if (!s) { s = new VideoSource(item); videoSources.set(item.id, s); } else s.item = item;
+  return s;
+}
+
+/** Images get a lighter preview bitmap (long edge 1920). Videos play from the original file; see the spec's open items. */
+export function preloadImage(item: MediaItem): void {
+  if (item.kind !== 'image' || previewBitmaps.has(item.id) || pending.has(item.id) || failedImages.has(item.id)) return;
+  pending.add(item.id);
+  const scale = Math.min(1, 1920 / Math.max(item.width, item.height));
+  createImageBitmap(item.file, { resizeWidth: Math.round(item.width * scale), resizeHeight: Math.round(item.height * scale), resizeQuality: 'high' })
+    .then((bm) => {
+      if (released.has(item.id)) bm.close();
+      else previewBitmaps.set(item.id, bm);
+    })
+    .catch(() => { failedImages.add(item.id); })
+    .finally(() => pending.delete(item.id));
+}
+
+export function previewLayers(item: MediaItem | null, clipT: number, playing: boolean): BackgroundLayer[] {
+  if (!item) return [];
+  if (item.kind === 'image') {
+    if (failedImages.has(item.id)) return [];
+    const bm = previewBitmaps.get(item.id);
+    if (!bm) { preloadImage(item); return []; }
+    return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
+  }
+  const src = videoSource(item);
+  const layers = loopLayers(clipT, item.outPoint - item.inPoint, LOOP_FADE);
+  src.syncPreview(layers, playing);
+  return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
+}
+
+export async function exportLayers(item: MediaItem | null, clipT: number): Promise<BackgroundLayer[]> {
+  if (!item) return [];
+  if (item.kind === 'image') {
+    let bm = exportBitmaps.get(item.id);
+    if (!bm) {
+      bm = await createImageBitmap(item.file);
+      if (released.has(item.id)) { bm.close(); throw new Error('Media was removed during export'); }
+      exportBitmaps.set(item.id, bm);
+    }
+    return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
+  }
+  const src = videoSource(item);
+  const layers = loopLayers(clipT, item.outPoint - item.inPoint, LOOP_FADE);
+  await src.frameAt(layers);
+  return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
+}
+
+export function hasImageFailed(id: string): boolean { return failedImages.has(id); }
+
+export function releaseMedia(id: string): void {
+  released.add(id); failedImages.delete(id); pending.delete(id);
+  previewBitmaps.get(id)?.close(); previewBitmaps.delete(id);
+  exportBitmaps.get(id)?.close(); exportBitmaps.delete(id);
+  videoSources.get(id)?.dispose(); videoSources.delete(id);
+}

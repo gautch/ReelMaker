@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Render spike</title></head>
+  <body style="font-family: monospace; padding: 24px">
+    <h1>Render-time spike</h1>
+    <p>Renders a placeholder layout with synthetic audio. Open in Chrome or Edge on the target machine.</p>
+    <label>Seconds <input id="secs" type="number" value="60" /></label>
+    <label>FPS <select id="fps"><option>30</option><option>60</option></select></label>
+    <label>Ratio <select id="ratio"><option>9:16</option><option>16:9</option></select></label>
+    <button id="run">Run</button>
+    <pre id="out"></pre>
+    <script type="module" src="/src/spike/main.ts"></script>
+  </body>
+</html>

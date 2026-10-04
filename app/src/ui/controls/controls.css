@@ -1,0 +1,17 @@
+.ctl-row { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; font: 600 var(--text-label) var(--font-body); }
+.rail { position: relative; height: 4px; background: var(--color-grey-200); cursor: pointer; touch-action: none; }
+.rail:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 8px; }
+.rail-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--color-black); }
+.rail-thumb { position: absolute; top: -8px; width: 10px; height: 20px; margin-left: -5px; background: var(--color-black); border-radius: var(--radius-sm); }
+.rail-thumb::after { content: ''; position: absolute; left: 4px; top: 4px; width: 2px; height: 12px; background: var(--color-white); }
+.readout { font: 400 var(--text-label) var(--font-mono); background: var(--color-grey-50); border: var(--border-default); padding: 2px var(--space-2); text-align: right; border-radius: var(--radius-sm); }
+.seg-bar { display: flex; gap: 2px; }
+.seg-bar i { flex: 1; height: 16px; background: var(--color-grey-100); }
+.seg-bar i.on { background: var(--color-blue); }
+.dial { text-align: center; font: 600 var(--text-label) var(--font-body); user-select: none; }
+.dial-face { position: relative; width: 64px; height: 64px; margin: 0 auto var(--space-1); border-radius: 50%; border: 2px solid var(--color-black); background: var(--color-white); cursor: ns-resize; touch-action: none; }
+.dial-face:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 3px; }
+.dial-needle { position: absolute; left: 50%; top: 6px; width: 3px; height: 26px; margin-left: -1.5px; background: var(--color-red); transform-origin: 50% 26px; }
+.dial-hub { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--color-black); }
+.dial-tick { position: absolute; left: 50%; top: 2px; width: 1px; height: 5px; margin-left: -0.5px; background: var(--color-grey-400); transform-origin: 50% 30px; }
+.gallery { padding: var(--space-8); display: grid; gap: var(--space-8); max-width: 640px; }

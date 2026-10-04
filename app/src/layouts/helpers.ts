@@ -1,0 +1,81 @@
+import type { Position } from '../model/types';
+import type { DrawCmd } from '../renderer/commands';
+import { fontString, META_FAMILY } from './typefaces';
+import type { LayoutInput } from './types';
+
+export const WHITE = '#FFFFFF';
+export const INK = '#0A0A0A';
+
+export interface Box { x: number; y: number; w: number; h: number }
+
+export const unit = (w: number, h: number) => Math.min(w, h) / 1080;
+export const contentBox = (w: number, h: number): Box => ({ x: w * 0.08, y: h * 0.08, w: w * 0.84, h: h * 0.84 });
+
+export function positionY(position: Position, box: Box, blockH: number): number {
+  if (position === 'top') return box.y;
+  if (position === 'bottom') return box.y + box.h - blockH;
+  return box.y + (box.h - blockH) / 2;
+}
+
+export function wrapLines(text: string, size: number, maxW: number, charW: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && next.length * size * charW > maxW) { lines.push(cur); cur = w; } else cur = next;
+  }
+  lines.push(cur);
+  return lines;
+}
+
+export function fitTitle(text: string, startSize: number, maxW: number, charW: number, maxLines: number): { size: number; lines: string[] } {
+  let size = startSize;
+  const min = startSize * 0.35;
+  for (;;) {
+    const lines = wrapLines(text, size, maxW, charW);
+    const widest = Math.max(...lines.map((l) => l.length * size * charW));
+    if ((lines.length <= maxLines && widest <= maxW) || size <= min) return { size, lines: lines.slice(0, maxLines) };
+    size *= 0.92;
+  }
+}
+
+export function metaText(i: LayoutInput): string {
+  const t = i.text;
+  return [t.artist, t.showTempo ? t.tempo : '', t.showTempo ? t.key : ''].filter(Boolean).join('  ·  ').toUpperCase();
+}
+
+interface TOpts { bold?: boolean; fill?: string; align?: 'left' | 'center' | 'right'; meta?: boolean; spacing?: number; alpha?: number }
+
+export function T(i: LayoutInput, text: string, x: number, y: number, size: number, o: TOpts = {}): DrawCmd {
+  const font = o.meta ? `400 ${size}px "${META_FAMILY}", monospace` : fontString(i.typeface, o.bold ? 'bold' : 'regular', size);
+  return { op: 'text', text, x, y, font, fill: o.fill ?? WHITE, align: o.align ?? 'left', letterSpacing: o.spacing, alpha: o.alpha };
+}
+
+export function drawLines(i: LayoutInput, lines: string[], x: number, y: number, size: number, o: TOpts = {}): DrawCmd[] {
+  return lines.map((l, k) => T(i, l, x, y + k * size * 1.05, size, o));
+}
+
+export function shiftCmds(cmds: DrawCmd[], dy: number): DrawCmd[] {
+  return cmds.map((c): DrawCmd => {
+    switch (c.op) {
+      case 'rect': return { ...c, y: c.y + dy };
+      case 'line': return { ...c, y1: c.y1 + dy, y2: c.y2 + dy };
+      case 'circle': return { ...c, cy: c.cy + dy };
+      case 'path': return { ...c, points: c.points.map((v, k) => (k % 2 === 1 ? v + dy : v)) };
+      case 'text': return { ...c, y: c.y + dy };
+    }
+  });
+}
+
+export function brackets(b: Box, len: number, lineWidth: number, color: string): DrawCmd[] {
+  const l = (x1: number, y1: number, x2: number, y2: number): DrawCmd => ({ op: 'line', x1, y1, x2, y2, stroke: color, lineWidth, alpha: 0.85 });
+  const x2 = b.x + b.w, y2 = b.y + b.h;
+  return [
+    l(b.x, b.y, b.x + len, b.y), l(b.x, b.y, b.x, b.y + len),
+    l(x2, b.y, x2 - len, b.y), l(x2, b.y, x2, b.y + len),
+    l(b.x, y2, b.x + len, y2), l(b.x, y2, b.x, y2 - len),
+    l(x2, y2, x2 - len, y2), l(x2, y2, x2, y2 - len),
+  ];
+}

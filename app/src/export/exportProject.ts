@@ -1,0 +1,61 @@
+import { clipPeaks } from '../audio/peaks';
+import { frameState } from '../engine/frameState';
+import { getTypeface, loadTypeface } from '../layouts/typefaces';
+import type { MediaItem } from '../media/mediaTypes';
+import { exportLayers } from '../media/sources';
+import { clipDuration } from '../model/clip';
+import { canvasSize } from '../model/ratio';
+import type { Project, Ratio } from '../model/types';
+import { renderFrame } from '../renderer/renderFrame';
+import { buildLayoutCommands, WAVE_COLUMNS } from '../renderer/scene';
+import type { AudioState } from '../state/store';
+import { encodeClip } from './encode';
+
+export interface ExportRequest {
+  project: Project; audio: AudioState; media: MediaItem[];
+  ratios: Ratio[]; fps: 30 | 60; fadeOutSec: number;
+  dir: FileSystemDirectoryHandle; fileNames: Record<Ratio, string>;
+  onProgress: (p: { ratioIndex: number; ratio: Ratio; fraction: number }) => void;
+  signal: AbortSignal;
+}
+
+export async function exportProject(req: ExportRequest): Promise<string[]> {
+  const { project, audio } = req;
+  await loadTypeface(getTypeface(project.typefaceId));
+  const dur = clipDuration(project.clip.length, audio.duration);
+  const clipStart = project.clip.length === 'full' ? 0 : project.clip.start;
+  const columns = clipPeaks(audio.peaks, clipStart, dur, WAVE_COLUMNS);
+  const item = req.media.find((m) => m.id === project.background.mediaId) ?? null;
+  const written: string[] = [];
+
+  for (let ratioIndex = 0; ratioIndex < req.ratios.length; ratioIndex++) {
+    const ratio = req.ratios[ratioIndex];
+    const { width, height } = canvasSize(ratio);
+    const name = req.fileNames[ratio];
+    let existed = true;
+    try { await req.dir.getFileHandle(name); } catch { existed = false; }
+    const handle = await req.dir.getFileHandle(name, { create: true });
+    const stream = await handle.createWritable();
+    try {
+      await encodeClip({
+        width, height, fps: req.fps, durationSec: dur,
+        audio: { buffer: audio.buffer, startSec: clipStart, fadeOutSec: req.fadeOutSec },
+        target: { kind: 'stream', stream },
+        signal: req.signal,
+        onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
+        drawFrame: async (ctx, tSec) => {
+          const fs = frameState(clipStart + tSec, project, ratio, audio.duration);
+          const layers = await exportLayers(item, fs.clipT);
+          renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
+        },
+      });
+      await stream.close();
+      written.push(name);
+    } catch (err) {
+      await stream.abort().catch(() => undefined);
+      if (!existed) await req.dir.removeEntry(name).catch(() => undefined);
+      throw err;
+    }
+  }
+  return written;
+}
