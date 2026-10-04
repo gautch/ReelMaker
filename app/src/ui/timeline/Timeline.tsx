@@ -85,8 +85,14 @@ export function Timeline() {
   useEffect(() => {
     if (!audio) return;
     let raf = 0;
+    // Follow the playhead only when it leaves the view because time advanced. This effect
+    // re-runs when vp changes, so wasInside is re-initialised after a manual pan/zoom and a
+    // pan that puts the playhead out of view does not snap back.
+    const isInside = (t: number) => t >= vp.start && t <= vp.start + vp.span;
+    let wasInside = isInside(transport.time());
     const loop = () => {
       const t = transport.time();
+      const inside = isInside(t);
       const { project } = useStore.getState();
       const dur = clipDuration(project.clip.length, audio.duration);
       const cs = project.clip.length === 'full' ? 0 : project.clip.start;
@@ -99,7 +105,8 @@ export function Timeline() {
         const mw = mini.current.clientWidth;
         viewEl.current.style.left = `${(vp.start / total) * mw}px`; viewEl.current.style.width = `${(vp.span / total) * mw}px`;
       }
-      if (transport.isPlaying && zoomed && (t < vp.start || t > vp.start + vp.span)) setVp((v) => centerOn(v, t, total));
+      if (transport.isPlaying && zoomed && wasInside && !inside) setVp((v) => centerOn(v, t, total));
+      wasInside = inside;
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
