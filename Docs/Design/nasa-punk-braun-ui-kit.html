@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA Punk × Braun — UI Kit v1.0</title>
+<style>
+
+/* ============================================================
+   NASA PUNK × BRAUN — MATERIAL 3 UI KIT
+   Version 1.1 — Oct 2026
+   ============================================================
+   Fonts: Barlow Condensed (display), Barlow (body), Share Tech Mono (mono)
+   Import in your project:
+   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Barlow:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+   ============================================================ */
+
+/* ── TOKENS ── */
+:root {
+  /* Brand Colors */
+  --color-red:        #E40F00;
+  --color-blue:       #004FE2;
+  --color-gold:       #FFCF40;
+  --color-white:      #FFFFFF;
+  --color-black:      #0A0A0A;
+
+  /* Grey Scale */
+  --color-grey-800:   #1C1C1C;
+  --color-grey-700:   #2A2A2A;
+  --color-grey-600:   #3D3D3D;
+  --color-grey-400:   #666666;
+  --color-grey-200:   #C4C4C4;
+  --color-grey-100:   #E8E8E8;
+  --color-grey-50:    #F5F5F5;
+
+  /* Semantic */
+  --color-success:    #1A8A3A;
+  --color-warning:    #FFCF40;
+  --color-error:      #E40F00;
+  --color-info:       #004FE2;
+
+  /* Surface */
+  --surface-page:     #F0F0EE;
+  --surface-card:     #FFFFFF;
+  --surface-raised:   #FFFFFF;
+  --surface-sunken:   #F5F5F5;
+  --surface-dark:     #0A0A0A;
+  --surface-dark-mid: #1C1C1C;
+
+  /* Typography */
+  --font-display:     'Barlow Condensed', Arial Narrow, sans-serif;
+  --font-body:        'Barlow', Arial, sans-serif;
+  --font-mono:        'Share Tech Mono', monospace;
+
+  /* Font Sizes */
+  --text-display-xl:  48px;
+  --text-display-lg:  36px;
+  --text-display-md:  24px;
+  --text-heading:     18px;
+  --text-body:        16px;
+  --text-label:       14px;
+  --text-caption:     11px;
+
+  /* Font Weights — max 700 */
+  --weight-regular:   400;
+  --weight-medium:    500;
+  --weight-semibold:  600;
+  --weight-bold:      700;
+
+  /* Spacing */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Border Radius — Braun-inspired: sharp with minimal rounding */
+  --radius-none: 0px;
+  --radius-sm:   2px;
+  --radius-md:   4px;
+  --radius-pill: 40px;
+
+  /* Borders */
+  --border-default: 1px solid var(--color-grey-100);
+  --border-strong:  1.5px solid var(--color-grey-200);
+  --border-bold:    2px solid var(--color-black);
+
+  /* Shadows */
+  --shadow-sm:  0 1px 3px rgba(0,0,0,0.08);
+  --shadow-md:  0 2px 8px rgba(0,0,0,0.10);
+  --shadow-lg:  0 4px 16px rgba(0,0,0,0.12);
+
+  /* Transitions */
+  --transition-fast:   0.10s ease;
+  --transition-normal: 0.15s ease;
+}
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; }
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  color: var(--color-black);
+  background: var(--surface-page);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--color-blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { cursor: pointer; font-family: var(--font-body); }
+input, select, textarea { font-family: var(--font-body); }
+
+/* ============================================================
+   TYPOGRAPHY
+   ============================================================ */
+.t-display-xl {
+  font-family: var(--font-display);
+  font-size: var(--text-display-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.t-display-lg {
+  font-family: var(--font-display);
+  font-size: var(--text-display-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.t-display-md {
+  font-family: var(--font-display);
+  font-size: var(--text-display-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.t-heading {
+  font-family: var(--font-body);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.2px;
+  line-height: 1.4;
+}
+.t-body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  line-height: 1.6;
+  color: var(--color-grey-600);
+}
+.t-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--color-grey-600);
+}
+.t-caption {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-grey-400);
+  letter-spacing: 0.5px;
+}
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+
+/* Base */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-family: var(--font-body);
+  font-weight: var(--weight-bold);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter var(--transition-fast);
+  text-decoration: none;
+  line-height: 1;
+}
+.btn:hover { filter: brightness(0.88); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; pointer-events: none; }
+
+/* Sizes */
+.btn-sm  { font-size: 11px; padding: 7px 14px; }
+.btn-md  { font-size: var(--text-label); padding: 10px 20px; }
+.btn-lg  { font-size: var(--text-body); padding: 14px 28px; }
+
+/* Filled */
+.btn-filled-red   { background-color: var(--color-red)   !important; color: #FFFFFF !important; }
+.btn-filled-blue  { background-color: var(--color-blue)  !important; color: #FFFFFF !important; }
+.btn-filled-black { background-color: var(--color-black) !important; color: #FFFFFF !important; }
+.btn-filled-gold  { background-color: var(--color-gold)  !important; color: var(--color-black) !important; }
+
+/* Outlined */
+.btn-outline-red   { background-color: #FFFFFF !important; color: var(--color-red)   !important; border: 1.5px solid var(--color-red)   !important; }
+.btn-outline-blue  { background-color: #FFFFFF !important; color: var(--color-blue)  !important; border: 1.5px solid var(--color-blue)  !important; }
+.btn-outline-black { background-color: #FFFFFF !important; color: var(--color-black) !important; border: 1.5px solid var(--color-black) !important; }
+
+/* Tonal */
+.btn-tonal-red  { background-color: #FADADD !important; color: #9B0A00 !important; border: 1px solid rgba(228,15,0,0.2) !important; }
+.btn-tonal-blue { background-color: #D6E4FF !important; color: #003399 !important; border: 1px solid rgba(0,79,226,0.2) !important; }
+.btn-tonal-gold { background-color: #FFF5CC !important; color: #7A5E00 !important; border: 1px solid rgba(255,207,64,0.3) !important; }
+
+/* Ghost */
+.btn-ghost { background-color: #FFFFFF !important; color: var(--color-grey-600) !important; border: 1.5px solid var(--color-grey-400) !important; }
+.btn-ghost:hover { background-color: var(--color-grey-50) !important; color: var(--color-black) !important; border-color: var(--color-black) !important; filter: none; }
+
+/* Ghost Dark (for dark surfaces) */
+.btn-ghost-dark { background-color: transparent !important; color: var(--color-grey-200) !important; border: 1.5px solid var(--color-grey-600) !important; }
+
+/* FAB — Floating Action Button */
+.fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: filter var(--transition-fast);
+  font-size: 20px;
+}
+.fab:hover { filter: brightness(0.88); }
+.fab-sm  { width: 36px; height: 36px; font-size: 16px; }
+.fab-md  { width: 48px; height: 48px; font-size: 20px; }
+.fab-lg  { width: 64px; height: 64px; font-size: 26px; border-radius: var(--radius-md); }
+.fab-red  { background-color: var(--color-red)   !important; color: #FFFFFF !important; }
+.fab-blue { background-color: var(--color-blue)  !important; color: #FFFFFF !important; }
+.fab-dark { background-color: var(--color-black) !important; color: #FFFFFF !important; }
+.fab-gold { background-color: var(--color-gold)  !important; color: var(--color-black) !important; }
+
+/* ============================================================
+   BADGES & PILLS
+   ============================================================ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+}
+.badge-dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
+.badge-red     { background-color: rgba(228,15,0,0.1)  !important; color: var(--color-red)   !important; }
+.badge-blue    { background-color: rgba(0,79,226,0.1)  !important; color: var(--color-blue)  !important; }
+.badge-gold    { background-color: rgba(255,207,64,0.2)!important; color: #7A5E00 !important; }
+.badge-dark    { background-color: var(--color-black)  !important; color: var(--color-gold)  !important; }
+.badge-outline { background-color: transparent !important; border: 1px solid var(--color-grey-400); color: var(--color-grey-600) !important; }
+.badge-success { background-color: rgba(26,138,58,0.1) !important; color: #135C28 !important; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+}
+.pill-active   { background-color: rgba(0,79,226,0.1)  !important; color: var(--color-blue) !important; border-color: rgba(0,79,226,0.25) !important; }
+.pill-nominal  { background-color: rgba(26,138,58,0.1) !important; color: #135C28 !important; border-color: rgba(26,138,58,0.2) !important; }
+.pill-warning  { background-color: rgba(255,207,64,0.15)!important;color: #7A5E00 !important; border-color: rgba(255,207,64,0.3) !important; }
+.pill-critical { background-color: rgba(228,15,0,0.1)  !important; color: var(--color-red) !important; border-color: rgba(228,15,0,0.25) !important; }
+.pill-offline  { background-color: rgba(0,0,0,0.06)    !important; color: var(--color-grey-600) !important; border-color: rgba(0,0,0,0.12) !important; }
+.pill-classified { background-color: var(--color-black) !important; color: var(--color-gold) !important; border-color: var(--color-gold) !important; }
+
+/* ============================================================
+   CHIPS
+   ============================================================ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.chip-default      { background-color: #FFFFFF !important; color: var(--color-grey-600) !important; border: 1px solid var(--color-grey-200) !important; }
+.chip-default:hover{ border-color: var(--color-black) !important; color: var(--color-black) !important; }
+.chip-active-blue  { background-color: var(--color-blue)  !important; color: #FFFFFF !important; border: 1px solid var(--color-blue)  !important; }
+.chip-active-red   { background-color: var(--color-red)   !important; color: #FFFFFF !important; border: 1px solid var(--color-red)   !important; }
+.chip-active-gold  { background-color: var(--color-gold)  !important; color: var(--color-black) !important; border: 1px solid var(--color-gold) !important; }
+.chip-active-black { background-color: var(--color-black) !important; color: #FFFFFF !important; border: 1px solid var(--color-black) !important; }
+.chip-tonal-blue   { background-color: #D6E4FF !important; color: #003399 !important; border: 1px solid rgba(0,79,226,0.2) !important; }
+.chip-tonal-red    { background-color: #FADADD !important; color: #9B0A00 !important; border: 1px solid rgba(228,15,0,0.2)  !important; }
+.chip-tonal-gold   { background-color: #FFF5CC !important; color: #7A5E00 !important; border: 1px solid rgba(255,207,64,0.3) !important; }
+
+/* ============================================================
+   FORM ELEMENTS
+   ============================================================ */
+.form-field { display: flex; flex-direction: column; gap: 6px; }
+
+.form-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--color-grey-600);
+}
+.form-label .required { color: var(--color-red); }
+
+.form-input,
+.form-select,
+.form-textarea {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  padding: 10px 12px;
+  background-color: #FFFFFF !important;
+  color: var(--color-black) !important;
+  border: 1px solid var(--color-grey-200);
+  border-radius: var(--radius-sm);
+  outline: none;
+  width: 100%;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 3px rgba(0,79,226,0.12);
+}
+.form-input.error,
+.form-select.error,
+.form-textarea.error {
+  border-color: var(--color-red);
+}
+.form-input.error:focus { box-shadow: 0 0 0 3px rgba(228,15,0,0.12); }
+
+.form-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+.form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+.form-hint { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-grey-400); }
+.form-hint.error-text { color: var(--color-red); }
+
+/* Checkbox */
+.checkbox { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: var(--text-body); }
+.checkbox-box {
+  width: 18px; height: 18px;
+  border: 1.5px solid var(--color-grey-400);
+  border-radius: var(--radius-sm);
+  background-color: #FFFFFF !important;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: all var(--transition-fast);
+}
+.checkbox-box.checked { background-color: var(--color-blue) !important; border-color: var(--color-blue) !important; color: #FFFFFF; font-size: 10px; }
+
+/* Radio */
+.radio { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: var(--text-body); }
+.radio-box {
+  width: 18px; height: 18px;
+  border: 1.5px solid var(--color-grey-400);
+  border-radius: 50%;
+  background-color: #FFFFFF !important;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: all var(--transition-fast);
+}
+.radio-box.checked { border-color: var(--color-blue) !important; }
+.radio-box.checked::after { content: ''; width: 8px; height: 8px; background-color: var(--color-blue) !important; border-radius: 50%; display: block; }
+
+/* Toggle */
+.toggle-wrap { display: flex; align-items: center; gap: 10px; }
+.toggle {
+  width: 44px; height: 24px;
+  background-color: var(--color-grey-200) !important;
+  border-radius: 12px; position: relative;
+  cursor: pointer; transition: background-color var(--transition-normal);
+  flex-shrink: 0;
+}
+.toggle.on { background-color: var(--color-blue) !important; }
+.toggle::after {
+  content: ''; width: 18px; height: 18px;
+  background-color: #FFFFFF !important; border-radius: 50%;
+  position: absolute; top: 3px; left: 3px;
+  transition: left var(--transition-normal);
+}
+.toggle.on::after { left: 23px; }
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+
+/* Top App Bar */
+.top-bar {
+  background-color: #FFFFFF !important;
+  border-bottom: 1px solid var(--color-grey-100);
+  padding: 0 20px;
+  height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.top-bar-dark {
+  background-color: var(--color-black) !important;
+  border-bottom: 3px solid var(--color-red);
+}
+.top-bar-logo { display: flex; align-items: center; gap: 10px; }
+.top-bar-logo-text {
+  font-family: var(--font-display);
+  font-size: 15px; font-weight: var(--weight-bold);
+  letter-spacing: 2px; text-transform: uppercase;
+}
+.top-bar .top-bar-logo-text { color: var(--color-black); }
+.top-bar-dark .top-bar-logo-text { color: #FFFFFF; }
+
+.top-bar-nav { display: flex; gap: 4px; }
+.top-bar-navitem {
+  font-family: var(--font-body);
+  font-size: var(--text-label); font-weight: var(--weight-bold);
+  letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 6px 14px; cursor: pointer;
+  border-radius: var(--radius-sm); border: 1px solid transparent;
+  transition: all var(--transition-fast);
+}
+.top-bar .top-bar-navitem { color: var(--color-grey-600); }
+.top-bar .top-bar-navitem:hover { background-color: var(--color-grey-50) !important; color: var(--color-black); }
+.top-bar .top-bar-navitem.active { color: var(--color-blue); border-bottom: 2px solid var(--color-blue); border-radius: 0; }
+.top-bar-dark .top-bar-navitem { color: var(--color-grey-400); }
+.top-bar-dark .top-bar-navitem:hover { background-color: var(--color-grey-800) !important; color: #FFFFFF; }
+.top-bar-dark .top-bar-navitem.active { color: var(--color-gold); border-bottom: 2px solid var(--color-gold); border-radius: 0; }
+
+/* Side Nav */
+.sidenav {
+  width: 220px;
+  background-color: #FFFFFF !important;
+  border-right: 2px solid var(--color-grey-100);
+  display: flex; flex-direction: column;
+}
+.sidenav-dark {
+  background-color: var(--color-black) !important;
+  border-right-color: var(--color-grey-800);
+}
+.sidenav-logo {
+  padding: 18px 16px 14px;
+  border-bottom: 2px solid var(--color-black);
+  display: flex; align-items: center; gap: 10px;
+}
+.sidenav-dark .sidenav-logo { border-bottom-color: var(--color-grey-800); }
+.sidenav-logo-text {
+  font-family: var(--font-display);
+  font-size: var(--text-label); font-weight: var(--weight-bold);
+  letter-spacing: 2px; text-transform: uppercase;
+}
+.sidenav .sidenav-logo-text { color: var(--color-black); }
+.sidenav-dark .sidenav-logo-text { color: #FFFFFF; }
+
+.sidenav-section {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption); letter-spacing: 2px; text-transform: uppercase;
+  color: var(--color-grey-200); padding: 12px 16px 4px;
+}
+.sidenav-dark .sidenav-section { color: var(--color-grey-700); }
+
+.sidenav-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 16px; cursor: pointer;
+  font-family: var(--font-body);
+  font-size: var(--text-label); font-weight: var(--weight-bold);
+  letter-spacing: 0.3px; text-transform: uppercase;
+  border-left: 3px solid transparent;
+  transition: all var(--transition-fast);
+}
+.sidenav .sidenav-item { color: var(--color-grey-400) !important; }
+.sidenav .sidenav-item:hover { background-color: var(--color-grey-50) !important; color: var(--color-black) !important; }
+.sidenav .sidenav-item.active { background-color: rgba(0,79,226,0.07) !important; color: var(--color-blue) !important; border-left-color: var(--color-blue) !important; }
+.sidenav-dark .sidenav-item { color: var(--color-grey-400) !important; }
+.sidenav-dark .sidenav-item:hover { background-color: var(--color-grey-800) !important; color: #FFFFFF !important; }
+.sidenav-dark .sidenav-item.active { background-color: rgba(255,207,64,0.1) !important; color: var(--color-gold) !important; border-left-color: var(--color-gold) !important; }
+
+.sidenav-badge {
+  font-family: var(--font-mono); font-size: var(--text-caption);
+  letter-spacing: 1px; padding: 2px 6px; border-radius: var(--radius-sm);
+  background-color: var(--color-red) !important; color: #FFFFFF !important;
+}
+.sidenav-badge-gold {
+  font-family: var(--font-mono); font-size: var(--text-caption);
+  letter-spacing: 1px; padding: 2px 6px; border-radius: var(--radius-sm);
+  background-color: var(--color-gold) !important; color: var(--color-black) !important;
+}
+.sidenav-footer {
+  margin-top: auto; padding: 12px 16px;
+  border-top: 1px solid var(--color-grey-100);
+  display: flex; align-items: center; gap: 10px;
+  background-color: var(--color-grey-50) !important;
+}
+.sidenav-dark .sidenav-footer { border-top-color: var(--color-grey-800); background-color: var(--color-grey-800) !important; }
+
+/* ============================================================
+   TABS
+   ============================================================ */
+
+/* Primary Tabs */
+.tabs-primary {
+  display: flex;
+  border-bottom: 2px solid var(--color-grey-100);
+  background-color: #FFFFFF !important;
+}
+.tabs-primary-dark {
+  background-color: var(--color-black) !important;
+  border-bottom: 2px solid var(--color-grey-800);
+}
+.tab-primary {
+  font-family: var(--font-body);
+  font-size: var(--text-label); font-weight: var(--weight-bold);
+  letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 14px 20px; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -2px;
+  display: flex; align-items: center; gap: 7px;
+  transition: all var(--transition-fast);
+}
+.tabs-primary .tab-primary { color: var(--color-grey-400); }
+.tabs-primary .tab-primary:hover { color: var(--color-grey-800); }
+.tabs-primary .tab-primary.active { color: var(--color-blue); border-bottom-color: var(--color-blue); }
+.tabs-primary-dark .tab-primary { color: var(--color-grey-200); }
+.tabs-primary-dark .tab-primary:hover { color: #FFFFFF; }
+.tabs-primary-dark .tab-primary.active { color: var(--color-gold); border-bottom-color: var(--color-gold); }
+
+.tab-count {
+  font-family: var(--font-mono); font-size: var(--text-caption);
+  padding: 2px 6px; border-radius: var(--radius-sm);
+  background-color: var(--color-grey-100) !important; color: var(--color-grey-400) !important;
+}
+.tab-primary.active .tab-count { background-color: rgba(0,79,226,0.12) !important; color: var(--color-blue) !important; }
+.tabs-primary-dark .tab-primary .tab-count { background-color: var(--color-grey-800) !important; color: var(--color-grey-200) !important; }
+.tabs-primary-dark .tab-primary.active .tab-count { background-color: rgba(255,207,64,0.15) !important; color: var(--color-gold) !important; }
+
+/* Segmented Tabs */
+.tabs-segmented {
+  display: inline-flex; gap: 4px;
+  padding: 4px; background-color: var(--color-grey-100) !important;
+  border-radius: var(--radius-md);
+}
+.tab-seg {
+  font-family: var(--font-body);
+  font-size: var(--text-label); font-weight: var(--weight-bold);
+  letter-spacing: 1px; text-transform: uppercase;
+  padding: 7px 16px; cursor: pointer;
+  border-radius: var(--radius-sm); transition: all var(--transition-fast);
+  color: var(--color-grey-400);
+}
+.tab-seg:hover { color: var(--color-black); background-color: rgba(255,255,255,0.5) !important; }
+.tab-seg.active {
+  background-color: #FFFFFF !important; color: var(--color-black);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+
+/* ============================================================
+   CARDS
+   ============================================================ */
+.card {
+  background-color: #FFFFFF !important;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.card-elevated { box-shadow: var(--shadow-md); }
+.card-outlined { border: 1.5px solid var(--color-grey-200); }
+.card-filled   { background-color: var(--color-grey-50) !important; border: 1px solid var(--color-grey-100); }
+
+.card-header { padding: 16px 16px 0; }
+.card-eyebrow { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px; text-transform: uppercase; color: var(--color-grey-400); margin-bottom: 4px; }
+.card-title   { font-family: var(--font-body); font-size: var(--text-heading); font-weight: var(--weight-bold); letter-spacing: 0.3px; text-transform: uppercase; color: var(--color-black); }
+.card-subtitle{ font-size: var(--text-label); color: var(--color-grey-400); margin-top: 2px; }
+.card-body    { padding: 12px 16px; font-size: var(--text-body); color: var(--color-grey-600); line-height: 1.6; }
+.card-footer  { padding: 12px 16px; border-top: var(--border-default); display: flex; align-items: center; justify-content: space-between; }
+.card-action  { font-family: var(--font-body); font-size: var(--text-caption); font-weight: var(--weight-bold); letter-spacing: 2px; text-transform: uppercase; background: none; border: none; cursor: pointer; color: var(--color-blue); padding: 0; }
+.card-action.red { color: var(--color-red) !important; }
+
+/* Mission Card (dark) */
+.card-mission {
+  background-color: var(--color-black) !important;
+  border: 1px solid var(--color-grey-800);
+  border-radius: var(--radius-sm); overflow: hidden;
+}
+.card-mission-accent { height: 3px; }
+.card-mission-body   { padding: 16px; }
+.card-mission-id     { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px; color: var(--color-grey-400); margin-bottom: 6px; }
+.card-mission-title  { font-family: var(--font-display); font-size: 18px; font-weight: var(--weight-bold); letter-spacing: 1px; text-transform: uppercase; color: #FFFFFF; }
+.card-mission-meta   { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.card-mission-meta-item { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 1px; text-transform: uppercase; color: var(--color-grey-400); }
+.card-mission-meta-item span { color: var(--color-gold) !important; display: block; font-size: var(--text-label); font-weight: var(--weight-bold); margin-top: 2px; }
+.card-mission-footer { padding: 10px 16px; border-top: 1px solid var(--color-grey-800); display: flex; align-items: center; justify-content: space-between; }
+
+/* Stat Card */
+.card-stat { background-color: #FFFFFF !important; border: 1px solid var(--color-grey-100); border-radius: var(--radius-sm); padding: 16px; }
+.card-stat-label { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px; text-transform: uppercase; color: var(--color-grey-400); margin-bottom: 6px; }
+.card-stat-value { font-family: var(--font-display); font-size: 36px; font-weight: var(--weight-bold); color: var(--color-black); letter-spacing: -1px; line-height: 1; }
+.card-stat-delta { font-family: var(--font-mono); font-size: var(--text-caption); margin-top: 6px; }
+.card-stat-accent { height: 3px; margin-top: 12px; border-radius: 1px; }
+.delta-up   { color: #135C28; }
+.delta-down { color: var(--color-red); }
+
+/* ============================================================
+   LISTS
+   ============================================================ */
+.list { background-color: #FFFFFF !important; border: 1px solid var(--color-grey-100); border-radius: var(--radius-sm); overflow: hidden; }
+.list-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px; border-bottom: var(--border-default);
+  cursor: pointer; transition: background var(--transition-fast);
+}
+.list-item:last-child { border-bottom: none; }
+.list-item:hover { background-color: var(--color-grey-50) !important; }
+.list-item-icon { width: 36px; height: 36px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.list-item-icon-red  { background-color: rgba(228,15,0,0.1) !important; color: var(--color-red) !important; }
+.list-item-icon-blue { background-color: rgba(0,79,226,0.1) !important; color: var(--color-blue) !important; }
+.list-item-icon-gold { background-color: rgba(255,207,64,0.2) !important; color: #7A5E00 !important; }
+.list-item-icon-grey { background-color: var(--color-grey-100) !important; color: var(--color-grey-600) !important; }
+.list-item-content { flex: 1; min-width: 0; }
+.list-item-title    { font-size: var(--text-label); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.3px; color: var(--color-black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-item-sub      { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-grey-400); margin-top: 2px; letter-spacing: 0.5px; }
+.list-item-trailing { text-align: right; flex-shrink: 0; }
+.list-item-trailing-label { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 1px; text-transform: uppercase; color: var(--color-grey-400); }
+.list-item-trailing-value { font-size: var(--text-label); font-weight: var(--weight-bold); color: var(--color-black); margin-top: 2px; }
+
+/* ============================================================
+   DATA TABLE
+   ============================================================ */
+.table-wrap { border: 1px solid var(--color-grey-100); border-radius: var(--radius-sm); overflow: hidden; }
+.table-toolbar {
+  background-color: #FFFFFF !important; padding: 12px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: var(--border-default);
+}
+.table-toolbar-title { font-family: var(--font-body); font-size: var(--text-label); font-weight: var(--weight-bold); letter-spacing: 1px; text-transform: uppercase; color: var(--color-black); }
+.table-toolbar-right { display: flex; gap: 8px; align-items: center; }
+.table-search {
+  font-family: var(--font-mono); font-size: var(--text-label); padding: 7px 10px;
+  border: 1px solid var(--color-grey-200); border-radius: var(--radius-sm);
+  outline: none; background-color: var(--color-grey-50) !important; color: var(--color-black) !important;
+}
+.table-search:focus { border-color: var(--color-blue); background-color: #FFFFFF !important; }
+table { width: 100%; border-collapse: collapse; background-color: #FFFFFF !important; }
+thead tr { background-color: var(--color-grey-50) !important; border-bottom: 2px solid var(--color-grey-100); }
+th {
+  font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px;
+  text-transform: uppercase; color: var(--color-grey-400); padding: 10px 16px;
+  text-align: left; font-weight: var(--weight-regular); white-space: nowrap; cursor: pointer;
+}
+th.sort-asc::after  { content: ' ↑'; color: var(--color-blue); font-weight: var(--weight-bold); }
+th.sort-desc::after { content: ' ↓'; color: var(--color-blue); font-weight: var(--weight-bold); }
+td {
+  font-size: var(--text-label); padding: 12px 16px;
+  border-bottom: var(--border-default); color: var(--color-grey-600); vertical-align: middle;
+}
+td.td-primary { font-weight: var(--weight-bold); color: var(--color-black); text-transform: uppercase; letter-spacing: 0.3px; }
+td.td-mono    { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 0.5px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background-color: var(--color-grey-50) !important; }
+tr.row-selected td { background-color: rgba(0,79,226,0.04) !important; }
+tr.row-selected td.td-primary { color: var(--color-blue) !important; }
+.table-footer {
+  background-color: var(--color-grey-50) !important; padding: 10px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: var(--border-default);
+}
+.table-footer-info { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-grey-400); letter-spacing: 1px; }
+.pagination { display: flex; gap: 4px; align-items: center; }
+.page-btn {
+  width: 28px; height: 28px; border-radius: var(--radius-sm);
+  border: 1px solid var(--color-grey-200) !important; background-color: #FFFFFF !important;
+  font-family: var(--font-mono); font-size: var(--text-caption); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: var(--color-grey-600);
+}
+.page-btn.active { background-color: var(--color-blue) !important; border-color: var(--color-blue) !important; color: #FFFFFF !important; font-weight: var(--weight-bold); }
+.page-btn:hover:not(.active) { background-color: var(--color-grey-50) !important; }
+
+/* Row checkbox */
+.row-check {
+  width: 16px; height: 16px; border: 1.5px solid var(--color-grey-400);
+  border-radius: var(--radius-sm); display: inline-flex; align-items: center;
+  justify-content: center; cursor: pointer; background-color: #FFFFFF !important;
+  font-size: 10px;
+}
+.row-check.checked { background-color: var(--color-blue) !important; border-color: var(--color-blue) !important; color: #FFFFFF !important; }
+
+/* Status pills in table */
+.status-pill { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 1.5px; text-transform: uppercase; padding: 3px 8px; border-radius: var(--radius-sm); display: inline-block; }
+.status-ok   { background-color: rgba(26,138,58,0.1) !important;  color: #135C28 !important; }
+.status-warn { background-color: rgba(255,207,64,0.2) !important; color: #7A5E00 !important; }
+.status-err  { background-color: rgba(228,15,0,0.1)  !important;  color: #9B0A00 !important; }
+.status-off  { background-color: var(--color-grey-100) !important; color: var(--color-grey-600) !important; }
+.status-cls  { background-color: var(--color-black) !important; color: var(--color-gold) !important; }
+
+/* ============================================================
+   DIALOGS
+   ============================================================ */
+.dialog-overlay { background-color: rgba(0,0,0,0.45); border-radius: var(--radius-md); padding: 32px; display: flex; align-items: center; justify-content: center; min-height: 260px; }
+.dialog {
+  background-color: #FFFFFF !important; border-radius: var(--radius-sm);
+  width: 100%; max-width: 420px; overflow: hidden;
+  border: 1px solid var(--color-grey-100);
+}
+.dialog-dark { background-color: var(--color-grey-800) !important; border-color: var(--color-grey-700); }
+.dialog-accent { height: 3px; }
+.dialog-header { padding: 20px 24px 0; }
+.dialog-eyebrow { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px; text-transform: uppercase; color: var(--color-grey-400); margin-bottom: 4px; }
+.dialog-title { font-family: var(--font-body); font-size: var(--text-heading); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.3px; color: var(--color-black); }
+.dialog-dark .dialog-title { color: #FFFFFF !important; }
+.dialog-body { padding: 12px 24px 20px; font-size: var(--text-body); color: var(--color-grey-600); line-height: 1.6; }
+.dialog-dark .dialog-body { color: var(--color-grey-200) !important; }
+.dialog-footer { padding: 16px 24px; border-top: var(--border-default); display: flex; justify-content: flex-end; gap: 8px; background-color: #FFFFFF !important; }
+.dialog-dark .dialog-footer { border-top-color: var(--color-grey-700) !important; background-color: var(--color-grey-800) !important; }
+
+/* ============================================================
+   TOASTS / SNACKBARS
+   ============================================================ */
+.toast {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px; border-radius: var(--radius-sm);
+  border-left: 4px solid transparent;
+}
+.toast-content { flex: 1; }
+.toast-title { font-weight: var(--weight-bold); letter-spacing: 0.5px; text-transform: uppercase; font-size: var(--text-label); }
+.toast-msg   { font-family: var(--font-mono); font-size: var(--text-caption); margin-top: 2px; letter-spacing: 0.3px; }
+.toast-action {
+  font-family: var(--font-body); font-size: var(--text-caption) !important; font-weight: var(--weight-bold) !important;
+  letter-spacing: 2px !important; text-transform: uppercase !important;
+  cursor: pointer !important; padding: 4px 10px !important;
+  border-radius: var(--radius-sm) !important; flex-shrink: 0; border: none !important;
+}
+.toast-success { background-color: #F0FBF3 !important; border-left-color: var(--color-success) !important; }
+.toast-success .toast-title { color: #135C28 !important; }
+.toast-success .toast-msg   { color: #2A7A40 !important; }
+.toast-success .toast-action { background-color: var(--color-success) !important; color: #FFFFFF !important; }
+.toast-error   { background-color: #FFF0EF !important; border-left-color: var(--color-error)   !important; }
+.toast-error .toast-title   { color: #9B0A00 !important; }
+.toast-error .toast-msg     { color: var(--color-red) !important; }
+.toast-error .toast-action  { background-color: var(--color-red) !important; color: #FFFFFF !important; }
+.toast-warning { background-color: #FFFBEA !important; border-left-color: var(--color-gold) !important; }
+.toast-warning .toast-title { color: #7A5E00 !important; }
+.toast-warning .toast-msg   { color: #9A7800 !important; }
+.toast-warning .toast-action{ background-color: var(--color-black) !important; color: var(--color-gold) !important; }
+.toast-info    { background-color: #EEF4FF !important; border-left-color: var(--color-blue)  !important; }
+.toast-info .toast-title    { color: #003399 !important; }
+.toast-info .toast-msg      { color: var(--color-blue) !important; }
+.toast-info .toast-action   { background-color: var(--color-blue) !important; color: #FFFFFF !important; }
+
+/* ============================================================
+   PROGRESS INDICATORS
+   ============================================================ */
+.progress-bar { display: flex; flex-direction: column; gap: 6px; }
+.progress-label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.progress-label { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px; text-transform: uppercase; color: var(--color-grey-600); }
+.progress-value { font-family: var(--font-mono); font-size: var(--text-caption); font-weight: var(--weight-bold); color: var(--color-black); }
+.progress-track { background-color: var(--color-grey-100) !important; border-radius: 1px; overflow: hidden; }
+.progress-track-sm  { height: 3px; }
+.progress-track-md  { height: 6px; }
+.progress-track-lg  { height: 10px; }
+.progress-fill { height: 100%; border-radius: 1px; transition: width 0.3s ease; }
+.progress-fill-blue  { background-color: var(--color-blue) !important; }
+.progress-fill-red   { background-color: var(--color-red)  !important; }
+.progress-fill-gold  { background-color: var(--color-gold) !important; }
+.progress-fill-black { background-color: var(--color-black)!important; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  border-radius: 50%; border-style: solid;
+  animation: spin 0.8s linear infinite;
+}
+.spinner-sm  { width: 20px; height: 20px; border-width: 2px; }
+.spinner-md  { width: 36px; height: 36px; border-width: 3px; }
+.spinner-lg  { width: 52px; height: 52px; border-width: 4px; }
+.spinner-blue { border-color: var(--color-grey-100); border-top-color: var(--color-blue) !important; }
+.spinner-red  { border-color: var(--color-grey-100); border-top-color: var(--color-red)  !important; }
+.spinner-gold { border-color: var(--color-grey-100); border-top-color: var(--color-gold) !important; }
+
+@keyframes indeterminate { 0% { left: -40%; } 100% { left: 110%; } }
+.progress-indeterminate { height: 3px; background-color: var(--color-grey-100) !important; overflow: hidden; border-radius: 1px; position: relative; }
+.progress-indeterminate::after {
+  content: ''; position: absolute; top: 0; left: -40%; width: 40%; height: 100%;
+  background-color: var(--color-blue) !important; animation: indeterminate 1.4s ease infinite; border-radius: 1px;
+}
+
+/* ============================================================
+   SLIDERS
+   ============================================================ */
+input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; background-color: var(--color-grey-200) !important; border-radius: 2px; outline: none; cursor: pointer; }
+input[type=range].slider-blue { background: linear-gradient(to right, var(--color-blue) 0%, var(--color-blue) 67%, var(--color-grey-200) 67%) !important; }
+input[type=range].slider-red  { background: linear-gradient(to right, var(--color-red)  0%, var(--color-red)  40%, var(--color-grey-200) 40%) !important; }
+input[type=range].slider-gold { background: linear-gradient(to right, var(--color-gold) 0%, var(--color-gold) 85%, var(--color-grey-200) 85%) !important; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background-color: #FFFFFF !important; border: 2px solid var(--color-blue); box-shadow: var(--shadow-sm); cursor: pointer; }
+input[type=range].slider-red::-webkit-slider-thumb  { border-color: var(--color-red) !important; }
+input[type=range].slider-gold::-webkit-slider-thumb { border-color: #8A6800 !important; }
+
+/* ============================================================
+   TOOLTIPS
+   ============================================================ */
+.tooltip {
+  background-color: var(--color-black) !important; color: #FFFFFF !important;
+  font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 1px;
+  padding: 6px 10px; border-radius: var(--radius-sm); white-space: nowrap; position: relative;
+}
+.tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--color-black) !important; }
+.tooltip-gold { background-color: var(--color-gold) !important; color: var(--color-black) !important; }
+.tooltip-gold::after { border-top-color: var(--color-gold) !important; }
+.tooltip-red  { background-color: var(--color-red)  !important; color: #FFFFFF !important; }
+.tooltip-red::after  { border-top-color: var(--color-red) !important; }
+.tooltip-blue { background-color: var(--color-blue) !important; color: #FFFFFF !important; }
+.tooltip-blue::after { border-top-color: var(--color-blue) !important; }
+
+/* ============================================================
+   AVATAR
+   ============================================================ */
+.avatar {
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-weight: var(--weight-bold); color: #FFFFFF !important; flex-shrink: 0;
+  background-color: var(--color-blue) !important;
+}
+.avatar-sm { width: 28px; height: 28px; font-size: 10px; }
+.avatar-md { width: 36px; height: 36px; font-size: 12px; }
+.avatar-lg { width: 48px; height: 48px; font-size: 16px; }
+.avatar-red   { background-color: var(--color-red)   !important; }
+.avatar-blue  { background-color: var(--color-blue)  !important; }
+.avatar-black { background-color: var(--color-black) !important; }
+.avatar-green { background-color: var(--color-success)!important; }
+.avatar-grey  { background-color: var(--color-grey-600)!important; }
+
+/* ============================================================
+   EMPTY STATES
+   ============================================================ */
+.empty-state {
+  background-color: #FFFFFF !important; border: 1.5px dashed var(--color-grey-200);
+  border-radius: var(--radius-sm); padding: 48px 32px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;
+}
+.empty-state-dark { background-color: var(--color-grey-800) !important; border-color: var(--color-grey-600); }
+.empty-state-error { border-color: var(--color-red); border-style: solid; }
+.empty-state-title { font-family: var(--font-body); font-size: var(--text-heading); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-black); }
+.empty-state-dark .empty-state-title { color: #FFFFFF !important; }
+.empty-state-body { font-size: var(--text-body); color: var(--color-grey-400); line-height: 1.6; max-width: 280px; }
+
+/* ============================================================
+   SKELETON LOADERS
+   ============================================================ */
+@keyframes shimmer { 0% { background-position: -600px 0; } 100% { background-position: 600px 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #E8E8E8 25%, #F0F0EE 50%, #E8E8E8 75%);
+  background-size: 600px 100%;
+  animation: shimmer 1.6s infinite linear;
+  border-radius: var(--radius-sm);
+}
+.skeleton-dark {
+  background: linear-gradient(90deg, #2A2A2A 25%, #3D3D3D 50%, #2A2A2A 75%);
+  background-size: 600px 100%;
+  animation: shimmer 1.6s infinite linear;
+  border-radius: var(--radius-sm);
+}
+.skeleton-text   { height: 14px; }
+.skeleton-title  { height: 20px; }
+.skeleton-avatar { border-radius: 50%; }
+
+/* ============================================================
+   STEPPER
+   ============================================================ */
+.stepper { display: flex; align-items: flex-start; }
+.step {
+  display: flex; flex-direction: column; align-items: center; flex: 1; position: relative;
+}
+.step:not(:last-child)::after { content: ''; position: absolute; top: 16px; left: 50%; width: 100%; height: 2px; background-color: var(--color-grey-100) !important; z-index: 0; }
+.step.step-done:not(:last-child)::after { background-color: var(--color-blue) !important; }
+.step-circle {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: var(--text-label); font-weight: var(--weight-bold);
+  border: 2px solid var(--color-grey-100);
+  background-color: #FFFFFF !important; color: var(--color-grey-200) !important;
+  position: relative; z-index: 1; transition: all var(--transition-fast);
+}
+.step.step-done   .step-circle { background-color: var(--color-blue) !important; border-color: var(--color-blue) !important; color: #FFFFFF !important; }
+.step.step-active .step-circle { background-color: #FFFFFF !important; border-color: var(--color-blue) !important; color: var(--color-blue) !important; box-shadow: 0 0 0 4px rgba(0,79,226,0.12); }
+.step.step-error  .step-circle { background-color: var(--color-red) !important; border-color: var(--color-red) !important; color: #FFFFFF !important; }
+.step-label { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 1.5px; text-transform: uppercase; color: var(--color-grey-400); margin-top: 8px; text-align: center; }
+.step.step-done   .step-label { color: var(--color-blue) !important; }
+.step.step-active .step-label { color: var(--color-black) !important; font-weight: var(--weight-bold); }
+.step.step-error  .step-label { color: var(--color-red) !important; }
+
+/* ============================================================
+   DATE PICKER
+   ============================================================ */
+.datepicker { background-color: #FFFFFF !important; border: 1px solid var(--color-grey-100); border-radius: var(--radius-sm); overflow: hidden; width: 280px; }
+.datepicker-header { background-color: var(--color-black) !important; padding: 16px; display: flex; align-items: center; justify-content: space-between; }
+.datepicker-month { font-family: var(--font-display); font-size: var(--text-label); font-weight: var(--weight-bold); letter-spacing: 2px; text-transform: uppercase; color: #FFFFFF !important; }
+.datepicker-year  { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-gold) !important; letter-spacing: 1px; }
+.datepicker-nav-btn { width: 28px; height: 28px; background-color: var(--color-grey-800) !important; color: #FFFFFF !important; border: none !important; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-label); display: flex; align-items: center; justify-content: center; }
+.datepicker-days-grid { display: grid; grid-template-columns: repeat(7, 1fr); padding: 8px 12px 12px; gap: 2px; }
+.datepicker-day-name { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 1px; text-transform: uppercase; color: var(--color-grey-400); text-align: center; padding: 6px 0; }
+.datepicker-day { font-family: var(--font-mono); font-size: var(--text-label); text-align: center; padding: 7px 4px; border-radius: var(--radius-sm); cursor: pointer; color: var(--color-black); font-weight: var(--weight-bold); }
+.datepicker-day:hover { background-color: var(--color-grey-50) !important; }
+.datepicker-day.other    { color: var(--color-grey-200) !important; }
+.datepicker-day.today    { background-color: #EEF4FF !important; color: var(--color-blue) !important; }
+.datepicker-day.selected { background-color: var(--color-blue) !important; color: #FFFFFF !important; }
+.datepicker-day.in-range { background-color: #D6E4FF !important; color: #003399 !important; }
+.datepicker-day.range-end{ background-color: var(--color-black) !important; color: #FFFFFF !important; }
+.datepicker-footer { padding: 10px 12px; border-top: var(--border-default); display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ============================================================
+   LOGO MARK (CSS-only NASA Meatball)
+   ============================================================ */
+.logo-mark {
+  width: 32px; height: 32px; border-radius: 50%;
+  background-color: var(--color-blue) !important; border: 2px solid var(--color-black);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 8px; font-weight: var(--weight-bold);
+  color: #FFFFFF !important; position: relative; overflow: hidden; flex-shrink: 0;
+}
+.logo-mark::after { content: ''; position: absolute; width: 50px; height: 2px; background-color: var(--color-red) !important; transform: rotate(-25deg); }
+.logo-mark span { position: relative; z-index: 1; }
+
+/* ============================================================
+   UTILITY CLASSES
+   ============================================================ */
+.surface-white  { background-color: #FFFFFF !important; }
+.surface-grey   { background-color: var(--color-grey-50) !important; }
+.surface-dark   { background-color: var(--color-black) !important; }
+.surface-dark-mid { background-color: var(--color-grey-800) !important; }
+
+.text-red   { color: var(--color-red)   !important; }
+.text-blue  { color: var(--color-blue)  !important; }
+.text-gold  { color: var(--color-gold)  !important; }
+.text-black { color: var(--color-black) !important; }
+.text-white { color: #FFFFFF !important; }
+.text-muted { color: var(--color-grey-400) !important; }
+
+.border-top-red  { border-top: 3px solid var(--color-red)  !important; }
+.border-top-blue { border-top: 3px solid var(--color-blue) !important; }
+.border-top-gold { border-top: 3px solid var(--color-gold) !important; }
+
+.divider     { border: none; border-top: 1px solid var(--color-grey-100); margin: var(--space-6) 0; }
+.divider-bold{ border: none; border-top: 2px solid var(--color-black);    margin: var(--space-6) 0; }
+
+.mono { font-family: var(--font-mono) !important; }
+.uppercase { text-transform: uppercase !important; }
+.truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ============================================================
+   KIT DOCUMENTATION LAYOUT (for this file only)
+   Not part of the system — remove when using in production
+   ============================================================ */
+.kit-page    { background: var(--surface-page); min-height: 100vh; }
+.kit-header  { background-color: var(--color-black) !important; color: #FFFFFF; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--color-red); }
+.kit-header-title { font-family: var(--font-display); font-size: 22px; font-weight: var(--weight-bold); letter-spacing: 3px; text-transform: uppercase; color: #FFFFFF; }
+.kit-header-sub   { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-gold) !important; letter-spacing: 2px; margin-top: 2px; }
+.kit-header-meta  { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-grey-400); text-align: right; line-height: 1.8; }
+
+.kit-section { padding: var(--space-10) 32px; border-bottom: 1px solid #D8D8D6; }
+.kit-section-label { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 3px; text-transform: uppercase; color: var(--color-grey-400); margin-bottom: 4px; }
+.kit-section-title { font-family: var(--font-display); font-size: 28px; font-weight: var(--weight-bold); letter-spacing: 1px; text-transform: uppercase; color: var(--color-black); margin-bottom: 28px; padding-bottom: 12px; border-bottom: 2px solid var(--color-black); }
+.kit-sub-label { font-family: var(--font-mono); font-size: var(--text-caption); letter-spacing: 2px; text-transform: uppercase; color: var(--color-grey-400); margin-bottom: 12px; margin-top: 28px; padding-bottom: 6px; border-bottom: 1px solid #E0E0DC; }
+.kit-sub-label:first-child { margin-top: 0; }
+.kit-row  { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+.two-col  { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.three-col{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.four-col { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; }
+
+</style>
+</head>
+<body>
+<div class="kit-page">
+
+  <div class="kit-header">
+    <div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="logo-mark"><span>NP</span></div>
+        <div>
+          <div class="kit-header-title">NASA Punk × Braun</div>
+          <div class="kit-header-sub">Material 3 UI System — Component Library v1.0</div>
+        </div>
+      </div>
+    </div>
+    <div class="kit-header-meta">
+      Fonts: Barlow Condensed + Barlow + Share Tech Mono<br>
+      Palette: #E40F00 · #004FE2 · #FFCF40 · #0A0A0A · #FFFFFF · Page bg #F0F0EE<br>
+      All weights max 700 · Body 16px · Labels 14px · v1.1 Oct 2026
+    </div>
+  </div>
+
+  <!-- COLOR TOKENS -->
+  <div class="kit-section">
+    <div class="kit-section-label">01 — Tokens</div>
+    <div class="kit-section-title">Color System</div>
+    <div class="kit-row">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#E40F00;border-radius:2px;"></div><span class="t-caption">Red</span><span class="t-caption">#E40F00</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#004FE2;border-radius:2px;"></div><span class="t-caption">Blue</span><span class="t-caption">#004FE2</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#FFCF40;border-radius:2px;"></div><span class="t-caption">Gold</span><span class="t-caption">#FFCF40</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#FFFFFF;border-radius:2px;border:1px solid #E8E8E8;"></div><span class="t-caption">White</span><span class="t-caption">#FFFFFF</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#0A0A0A;border-radius:2px;"></div><span class="t-caption">Black</span><span class="t-caption">#0A0A0A</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#1C1C1C;border-radius:2px;"></div><span class="t-caption">Grey 800</span><span class="t-caption">#1C1C1C</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#3D3D3D;border-radius:2px;"></div><span class="t-caption">Grey 600</span><span class="t-caption">#3D3D3D</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#666666;border-radius:2px;"></div><span class="t-caption">Grey 400</span><span class="t-caption">#666666</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#C4C4C4;border-radius:2px;"></div><span class="t-caption">Grey 200</span><span class="t-caption">#C4C4C4</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#E8E8E8;border-radius:2px;border:1px solid #ddd;"></div><span class="t-caption">Grey 100</span><span class="t-caption">#E8E8E8</span></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><div style="width:56px;height:56px;background-color:#F5F5F5;border-radius:2px;border:1px solid #ddd;"></div><span class="t-caption">Grey 50</span><span class="t-caption">#F5F5F5</span></div>
+    </div>
+  </div>
+
+  <!-- TYPOGRAPHY -->
+  <div class="kit-section">
+    <div class="kit-section-label">02 — Typography</div>
+    <div class="kit-section-title">Type Scale</div>
+    <div style="display:flex;flex-direction:column;gap:0;">
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #E0E0DC;"><span class="t-caption" style="width:160px;flex-shrink:0;">DISPLAY XL · 48px · 700</span><span class="t-display-xl">Mission Control</span></div>
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #E0E0DC;"><span class="t-caption" style="width:160px;flex-shrink:0;">DISPLAY LG · 36px · 700</span><span class="t-display-lg">Transmission Alpha</span></div>
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #E0E0DC;"><span class="t-caption" style="width:160px;flex-shrink:0;">DISPLAY MD · 24px · 600</span><span class="t-display-md">System Status: Nominal</span></div>
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #E0E0DC;"><span class="t-caption" style="width:160px;flex-shrink:0;">HEADING · 18px · 600</span><span class="t-heading">Subsystem Configuration</span></div>
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #E0E0DC;"><span class="t-caption" style="width:160px;flex-shrink:0;">BODY · 16px · 400</span><span class="t-body">All primary systems are operating within nominal parameters.</span></div>
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #E0E0DC;"><span class="t-caption" style="width:160px;flex-shrink:0;">LABEL · 14px mono</span><span class="t-label">Mission Elapsed Time</span></div>
+      <div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;"><span class="t-caption" style="width:160px;flex-shrink:0;">CAPTION · 11px mono</span><span class="t-caption">REF-2026-MCC-001 // STATUS: ACTIVE</span></div>
+    </div>
+  </div>
+
+  <!-- BUTTONS -->
+  <div class="kit-section">
+    <div class="kit-section-label">03 — Actions</div>
+    <div class="kit-section-title">Buttons</div>
+    <div class="kit-sub-label">Filled</div>
+    <div class="kit-row">
+      <button class="btn btn-md btn-filled-red">Execute Mission</button>
+      <button class="btn btn-md btn-filled-blue">Initialize</button>
+      <button class="btn btn-md btn-filled-black">Configure</button>
+      <button class="btn btn-md btn-filled-gold">Deploy Asset</button>
+    </div>
+    <div class="kit-sub-label">Outlined</div>
+    <div class="kit-row">
+      <button class="btn btn-md btn-outline-red">Abort Mission</button>
+      <button class="btn btn-md btn-outline-blue">View Report</button>
+      <button class="btn btn-md btn-outline-black">Settings</button>
+    </div>
+    <div class="kit-sub-label">Tonal + Ghost</div>
+    <div class="kit-row">
+      <button class="btn btn-md btn-tonal-red">Alert</button>
+      <button class="btn btn-md btn-tonal-blue">View Logs</button>
+      <button class="btn btn-md btn-tonal-gold">Classified</button>
+      <button class="btn btn-md btn-ghost">Cancel</button>
+    </div>
+    <div class="kit-sub-label">Sizes + Disabled</div>
+    <div class="kit-row">
+      <button class="btn btn-sm btn-filled-blue">Small</button>
+      <button class="btn btn-md btn-filled-blue">Medium</button>
+      <button class="btn btn-lg btn-filled-blue">Large</button>
+      <button class="btn btn-md btn-filled-red" disabled>Disabled</button>
+    </div>
+  </div>
+
+  <!-- BADGES & PILLS -->
+  <div class="kit-section">
+    <div class="kit-section-label">04 — Status</div>
+    <div class="kit-section-title">Badges &amp; Pills</div>
+    <div class="kit-sub-label">Badges</div>
+    <div class="kit-row">
+      <span class="badge badge-red"><span class="badge-dot" style="background:#E40F00;"></span>Critical</span>
+      <span class="badge badge-blue"><span class="badge-dot" style="background:#004FE2;"></span>Active</span>
+      <span class="badge badge-gold"><span class="badge-dot" style="background:#FFCF40;"></span>Classified</span>
+      <span class="badge badge-success"><span class="badge-dot" style="background:#1A8A3A;"></span>Nominal</span>
+      <span class="badge badge-dark">Redacted</span>
+      <span class="badge badge-outline">Standby</span>
+    </div>
+    <div class="kit-sub-label">Status Pills</div>
+    <div class="kit-row">
+      <span class="pill pill-active">Active</span>
+      <span class="pill pill-nominal">Nominal</span>
+      <span class="pill pill-warning">Warning</span>
+      <span class="pill pill-critical">Critical</span>
+      <span class="pill pill-offline">Offline</span>
+      <span class="pill pill-classified">Classified</span>
+    </div>
+  </div>
+
+  <!-- CHIPS -->
+  <div class="kit-section">
+    <div class="kit-section-label">05 — Selection</div>
+    <div class="kit-section-title">Chips</div>
+    <div class="kit-row">
+      <div class="chip chip-default">All Systems</div>
+      <div class="chip chip-active-blue">Navigation</div>
+      <div class="chip chip-active-red">Critical Only</div>
+      <div class="chip chip-active-gold">Classified</div>
+      <div class="chip chip-active-black">Archived</div>
+      <div class="chip chip-tonal-blue">Propulsion</div>
+      <div class="chip chip-tonal-red">Alerts</div>
+      <div class="chip chip-tonal-gold">Priority</div>
+    </div>
+  </div>
+
+  <!-- FORM ELEMENTS -->
+  <div class="kit-section">
+    <div class="kit-section-label">06 — Inputs</div>
+    <div class="kit-section-title">Form Elements</div>
+    <div class="two-col" style="margin-bottom:20px;">
+      <div class="form-field">
+        <label class="form-label">Mission ID <span class="required">*</span></label>
+        <input class="form-input" type="text" placeholder="MCC-2026-001" />
+        <span class="form-hint">Unique 12-character identifier</span>
+      </div>
+      <div class="form-field">
+        <label class="form-label">Clearance Level</label>
+        <select class="form-select"><option>Level 1 — Public</option><option selected>Level 3 — Classified</option><option>Level 4 — Top Secret</option></select>
+      </div>
+      <div class="form-field">
+        <label class="form-label">Commander Name <span class="required">*</span></label>
+        <input class="form-input error" type="text" value="Johnson" />
+        <span class="form-hint error-text">Full name with rank required</span>
+      </div>
+      <div class="form-field">
+        <label class="form-label">Launch Window</label>
+        <input class="form-input" type="datetime-local" />
+      </div>
+      <div class="form-field" style="grid-column:span 2;">
+        <label class="form-label">Mission Brief</label>
+        <textarea class="form-textarea" placeholder="Enter mission parameters..."></textarea>
+      </div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">Checkboxes + Radio</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <label class="checkbox"><div class="checkbox-box checked">✓</div>Primary thrusters enabled</label>
+          <label class="checkbox"><div class="checkbox-box checked">✓</div>Navigation array online</label>
+          <label class="checkbox"><div class="checkbox-box"></div>Secondary comms</label>
+          <label class="radio"><div class="radio-box checked"></div>Automated sequence</label>
+          <label class="radio"><div class="radio-box"></div>Manual override</label>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">Toggles</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="toggle-wrap"><div class="toggle on"></div><span class="t-body">Life support active</span></div>
+          <div class="toggle-wrap"><div class="toggle on"></div><span class="t-body">Fuel monitoring active</span></div>
+          <div class="toggle-wrap"><div class="toggle"></div><span class="t-body">External comms (off)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION -->
+  <div class="kit-section">
+    <div class="kit-section-label">07 — Navigation</div>
+    <div class="kit-section-title">Top App Bar + Side Nav</div>
+    <div class="kit-sub-label">Top Bar — Light</div>
+    <div class="top-bar" style="border-radius:2px;border:1px solid #E8E8E8;margin-bottom:16px;">
+      <div class="top-bar-logo">
+        <div class="logo-mark"><span>NP</span></div>
+        <span class="top-bar-logo-text">Mission Control</span>
+      </div>
+      <div class="top-bar-nav">
+        <div class="top-bar-navitem active">Dashboard</div>
+        <div class="top-bar-navitem">Systems</div>
+        <div class="top-bar-navitem">Missions</div>
+        <div class="top-bar-navitem">Reports</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="avatar avatar-md">JR</div>
+      </div>
+    </div>
+    <div class="kit-sub-label">Top Bar — Dark</div>
+    <div class="top-bar top-bar-dark" style="border-radius:2px;margin-bottom:16px;">
+      <div class="top-bar-logo">
+        <div class="logo-mark"><span>NP</span></div>
+        <span class="top-bar-logo-text">Mission Control</span>
+      </div>
+      <div class="top-bar-nav">
+        <div class="top-bar-navitem active">Dashboard</div>
+        <div class="top-bar-navitem">Systems</div>
+        <div class="top-bar-navitem">Missions</div>
+        <div class="top-bar-navitem">Reports</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="avatar avatar-md">JR</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">Side Nav — Light</div>
+        <div class="sidenav" style="height:280px;border-radius:2px;border:1px solid #E8E8E8;">
+          <div class="sidenav-logo"><div class="logo-mark"><span>NP</span></div><span class="sidenav-logo-text">Transmit</span></div>
+          <div class="sidenav-section">Primary</div>
+          <div class="sidenav-item active">Dashboard</div>
+          <div class="sidenav-item">Missions <span class="sidenav-badge">3</span></div>
+          <div class="sidenav-item">Systems</div>
+          <div class="sidenav-item">Reports <span class="sidenav-badge-gold">2</span></div>
+          <div class="sidenav-footer"><div class="avatar avatar-sm">JR</div><div><div style="font-size:14px;font-weight:700;text-transform:uppercase;">J. Reynolds</div><div class="t-caption">CDR // LEVEL 4</div></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">Side Nav — Dark</div>
+        <div class="sidenav sidenav-dark" style="height:280px;border-radius:2px;">
+          <div class="sidenav-logo"><div class="logo-mark"><span>NP</span></div><span class="sidenav-logo-text">Transmit</span></div>
+          <div class="sidenav-section">Primary</div>
+          <div class="sidenav-item active">Dashboard</div>
+          <div class="sidenav-item">Missions <span class="sidenav-badge">3</span></div>
+          <div class="sidenav-item">Systems</div>
+          <div class="sidenav-item">Reports <span class="sidenav-badge-gold">2</span></div>
+          <div class="sidenav-footer"><div class="avatar avatar-sm">JR</div><div><div style="font-size:14px;font-weight:700;text-transform:uppercase;color:white;">J. Reynolds</div><div class="t-caption">CDR // LEVEL 4</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="kit-section">
+    <div class="kit-section-label">08 — Tabs</div>
+    <div class="kit-section-title">Tabs</div>
+    <div class="kit-sub-label">Primary — Light</div>
+    <div class="tabs-primary" style="border-radius:2px 2px 0 0;border:1px solid #E8E8E8;border-bottom:none;">
+      <div class="tab-primary active">Overview <span class="tab-count">12</span></div>
+      <div class="tab-primary">Telemetry <span class="tab-count">48</span></div>
+      <div class="tab-primary">Systems</div>
+      <div class="tab-primary">Log <span class="tab-count">3</span></div>
+    </div>
+    <div style="background:#FFFFFF;padding:16px;border:1px solid #E8E8E8;border-top:none;border-radius:0 0 2px 2px;margin-bottom:16px;"><span class="t-caption">// Tab content area</span></div>
+    <div class="kit-sub-label">Primary — Dark</div>
+    <div class="tabs-primary tabs-primary-dark" style="border-radius:2px 2px 0 0;">
+      <div class="tab-primary active">Overview <span class="tab-count">12</span></div>
+      <div class="tab-primary">Telemetry <span class="tab-count">48</span></div>
+      <div class="tab-primary">Systems</div>
+      <div class="tab-primary">Log <span class="tab-count">3</span></div>
+    </div>
+    <div style="background:#1C1C1C;padding:16px;border-radius:0 0 2px 2px;margin-bottom:16px;"><span class="t-caption" style="color:#444;">// Tab content area — dark</span></div>
+    <div class="kit-sub-label">Segmented</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <div class="tabs-segmented"><div class="tab-seg active">Day</div><div class="tab-seg">Week</div><div class="tab-seg">Month</div></div>
+      <div class="tabs-segmented"><div class="tab-seg active">List</div><div class="tab-seg">Grid</div><div class="tab-seg">Map</div></div>
+    </div>
+  </div>
+
+  <!-- CARDS -->
+  <div class="kit-section">
+    <div class="kit-section-label">09 — Cards</div>
+    <div class="kit-section-title">Cards</div>
+    <div class="kit-sub-label">Standard Variants</div>
+    <div class="three-col" style="margin-bottom:20px;">
+      <div class="card card-elevated">
+        <div class="card-header"><div class="card-eyebrow">Elevated</div><div class="card-title">Navigation Array</div><div class="card-subtitle">Guidance system</div></div>
+        <div class="card-body">All navigation systems operating within nominal parameters.</div>
+        <div class="card-footer"><span class="t-caption">14:32:01</span><button class="card-action">View Details</button></div>
+      </div>
+      <div class="card card-outlined">
+        <div class="card-header"><div class="card-eyebrow">Outlined</div><div class="card-title">Power Bus Alpha</div><div class="card-subtitle">Power system</div></div>
+        <div class="card-body">Power bus reporting degraded performance. Immediate review recommended.</div>
+        <div class="card-footer"><span class="pill pill-warning">Degraded</span><button class="card-action red">Review</button></div>
+      </div>
+      <div class="card card-filled">
+        <div class="card-header"><div class="card-eyebrow">Filled</div><div class="card-title">DSN Uplink</div><div class="card-subtitle">Communications</div></div>
+        <div class="card-body">Uplink established. Signal strength 94%. Next window in 00:47:12.</div>
+        <div class="card-footer"><span class="t-caption">Signal: 94%</span><button class="card-action">Configure</button></div>
+      </div>
+    </div>
+    <div class="kit-sub-label">Mission Cards (dark) + Stat Cards</div>
+    <div class="three-col" style="margin-bottom:20px;">
+      <div class="card-mission">
+        <div class="card-mission-accent" style="background-color:#E40F00;"></div>
+        <div class="card-mission-body">
+          <div class="card-mission-id">MCC-2026-001 // ACTIVE</div>
+          <div class="card-mission-title">Operation Helios</div>
+          <div class="card-mission-meta">
+            <div class="card-mission-meta-item">Crew<span>6</span></div>
+            <div class="card-mission-meta-item">Duration<span>180d</span></div>
+            <div class="card-mission-meta-item">Progress<span>34%</span></div>
+          </div>
+        </div>
+        <div class="card-mission-footer"><span class="pill pill-nominal" style="font-size:9px;padding:2px 8px;">Nominal</span><span class="t-caption text-gold">View</span></div>
+      </div>
+      <div class="card-stat"><div class="card-stat-label">Active Missions</div><div class="card-stat-value">12</div><div class="card-stat-delta delta-up">↑ 3 this cycle</div><div class="card-stat-accent" style="background-color:#004FE2;"></div></div>
+      <div class="card-stat"><div class="card-stat-label">Systems Online</div><div class="card-stat-value text-red">94%</div><div class="card-stat-delta delta-down">↓ 2 offline</div><div class="card-stat-accent" style="background-color:#E40F00;"></div></div>
+    </div>
+  </div>
+
+  <!-- LISTS -->
+  <div class="kit-section">
+    <div class="kit-section-label">10 — Lists</div>
+    <div class="kit-section-title">List Items</div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">With Status Badges</div>
+        <div class="list">
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Navigation Array</div><div class="list-item-sub">nav-array-01 // ONLINE</div></div><div class="list-item-trailing"><span class="status-pill status-ok">Nominal</span></div></div>
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Power Bus Alpha</div><div class="list-item-sub">pwr-bus-a // DEGRADED</div></div><div class="list-item-trailing"><span class="status-pill status-warn">Degraded</span></div></div>
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Thruster Array B</div><div class="list-item-sub">thr-004 // CRITICAL</div></div><div class="list-item-trailing"><span class="status-pill status-err">Critical</span></div></div>
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Classified Asset</div><div class="list-item-sub">// LEVEL 4 REQUIRED</div></div><div class="list-item-trailing"><span class="status-pill status-cls">Classified</span></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">With Data Values</div>
+        <div class="list">
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Fuel Reserves</div><div class="list-item-sub">Main tank — Hydrazine</div></div><div class="list-item-trailing"><div class="list-item-trailing-label">Remaining</div><div class="list-item-trailing-value">87.4%</div></div></div>
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Mission Elapsed Time</div><div class="list-item-sub">Since T+0 launch</div></div><div class="list-item-trailing"><div class="list-item-trailing-label">MET</div><div class="list-item-trailing-value">003:14:22</div></div></div>
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Signal Strength</div><div class="list-item-sub">DSN uplink quality</div></div><div class="list-item-trailing"><div class="list-item-trailing-label">RSSI</div><div class="list-item-trailing-value text-blue">94 dBm</div></div></div>
+          <div class="list-item"><div class="list-item-content"><div class="list-item-title">Crew Active</div><div class="list-item-sub">Current duty roster</div></div><div class="list-item-trailing"><div class="list-item-trailing-label">Total</div><div class="list-item-trailing-value">47</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DATA TABLE -->
+  <div class="kit-section">
+    <div class="kit-section-label">11 — Data</div>
+    <div class="kit-section-title">Data Table</div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="table-toolbar-title">Active Systems <span class="t-caption" style="margin-left:8px;">8 RECORDS</span></div>
+        <div class="table-toolbar-right">
+          <input class="table-search" placeholder="Search systems..." />
+          <button class="btn btn-sm btn-outline-black">Filter</button>
+          <button class="btn btn-sm btn-filled-blue">+ Add System</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr>
+          <th style="width:36px;"><div class="row-check checked">✓</div></th>
+          <th class="sort-asc">System ID</th><th>Name</th><th>Type</th><th>Status</th><th>Uptime</th><th>Last Check</th><th></th>
+        </tr></thead>
+        <tbody>
+          <tr class="row-selected"><td><div class="row-check checked">✓</div></td><td class="td-primary td-mono">NAV-001</td><td class="td-primary">Navigation Array</td><td class="td-mono">Guidance</td><td><span class="status-pill status-ok">Nominal</span></td><td class="td-mono">99.8%</td><td class="td-mono">14:32:01</td><td><button style="background:none;border:none;cursor:pointer;font-size:12px;color:#004FE2;font-weight:700;font-family:Arial;">→</button></td></tr>
+          <tr><td><div class="row-check"></div></td><td class="td-primary td-mono">PWR-002</td><td class="td-primary">Power Bus Alpha</td><td class="td-mono">Power</td><td><span class="status-pill status-warn">Degraded</span></td><td class="td-mono">87.2%</td><td class="td-mono">14:31:44</td><td><button style="background:none;border:none;cursor:pointer;font-size:12px;color:#004FE2;font-weight:700;font-family:Arial;">→</button></td></tr>
+          <tr><td><div class="row-check"></div></td><td class="td-primary td-mono">THR-004</td><td class="td-primary">Thruster Array B</td><td class="td-mono">Propulsion</td><td><span class="status-pill status-err">Critical</span></td><td class="td-mono">0%</td><td class="td-mono">13:57:22</td><td><button style="background:none;border:none;cursor:pointer;font-size:12px;color:#E40F00;font-weight:700;font-family:Arial;">!</button></td></tr>
+          <tr><td><div class="row-check"></div></td><td class="td-primary td-mono">LIF-006</td><td class="td-primary">Life Support</td><td class="td-mono">Life Sys</td><td><span class="status-pill status-ok">Nominal</span></td><td class="td-mono">100%</td><td class="td-mono">14:32:11</td><td><button style="background:none;border:none;cursor:pointer;font-size:12px;color:#004FE2;font-weight:700;font-family:Arial;">→</button></td></tr>
+          <tr><td><div class="row-check"></div></td><td class="td-primary td-mono">CLS-005</td><td class="td-primary">Classified Asset</td><td class="td-mono">Restricted</td><td><span class="status-pill status-cls">Classified</span></td><td class="td-mono">—</td><td class="td-mono">—</td><td><button style="background:none;border:none;cursor:pointer;font-size:12px;color:#FFCF40;font-weight:700;font-family:Arial;">⬛</button></td></tr>
+        </tbody>
+      </table>
+      <div class="table-footer">
+        <div class="table-footer-info">Showing 1–5 of 8</div>
+        <div class="pagination">
+          <button class="page-btn">‹</button>
+          <button class="page-btn active">1</button>
+          <button class="page-btn">2</button>
+          <button class="page-btn">›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOGS -->
+  <div class="kit-section">
+    <div class="kit-section-label">12 — Overlays</div>
+    <div class="kit-section-title">Dialogs</div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">Confirmation — Light</div>
+        <div class="dialog-overlay">
+          <div class="dialog">
+            <div class="dialog-accent" style="background-color:#004FE2;"></div>
+            <div class="dialog-header"><div class="dialog-eyebrow">Confirmation Required</div><div class="dialog-title">Initialize Sequence</div></div>
+            <div class="dialog-body">This will initiate the primary launch sequence. This action cannot be undone.</div>
+            <div class="dialog-footer"><button class="btn btn-sm btn-ghost">Cancel</button><button class="btn btn-sm btn-filled-blue">Confirm</button></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">Destructive — Dark</div>
+        <div class="dialog-overlay" style="background:rgba(0,0,0,0.7);">
+          <div class="dialog dialog-dark">
+            <div class="dialog-accent" style="background-color:#E40F00;"></div>
+            <div class="dialog-header"><div class="dialog-eyebrow">Critical Warning</div><div class="dialog-title">Abort Mission</div></div>
+            <div class="dialog-body">Aborting will immediately terminate all active systems. This cannot be reversed.</div>
+            <div class="dialog-footer"><button class="btn btn-sm btn-ghost-dark">Cancel</button><button class="btn btn-sm btn-filled-red">Abort Mission</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div class="kit-section">
+    <div class="kit-section-label">13 — Feedback</div>
+    <div class="kit-section-title">Toasts &amp; Snackbars</div>
+    <div class="two-col">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="toast toast-success"><div class="toast-content"><div class="toast-title">Mission Saved</div><div class="toast-msg">MCC-2026-001 updated successfully.</div></div><button class="toast-action">Undo</button></div>
+        <div class="toast toast-error"><div class="toast-content"><div class="toast-title">System Failure</div><div class="toast-msg">pwr-bus-a connection lost.</div></div><button class="toast-action">Review</button></div>
+        <div class="toast toast-warning"><div class="toast-content"><div class="toast-title">Fuel Warning</div><div class="toast-msg">Reserve below 20% threshold.</div></div><button class="toast-action">Dismiss</button></div>
+        <div class="toast toast-info"><div class="toast-content"><div class="toast-title">Comm Window Open</div><div class="toast-msg">DSN uplink established. 94 dBm.</div></div><button class="toast-action">Open</button></div>
+      </div>
+      <div style="background:#1C1C1C;padding:16px;border-radius:2px;display:flex;flex-direction:column;gap:10px;">
+        <div class="toast" style="background-color:#2A2A2A !important;border-left:4px solid #FFCF40;"><div class="toast-content"><div class="toast-title" style="color:#FFCF40;">Transmission Received</div><div class="toast-msg" style="color:#C4C4C4;">New classified data packet: SIGMA-7.</div></div><button class="toast-action" style="background-color:#FFCF40 !important;color:#0A0A0A !important;border:none !important;">Decrypt</button></div>
+        <div class="toast" style="background-color:#2A2A2A !important;border-left:4px solid #004FE2;"><div class="toast-content"><div class="toast-title" style="color:#C4C4C4;">Sync Complete</div><div class="toast-msg" style="color:#666;">247 records updated.</div></div><button class="toast-action" style="background-color:#004FE2 !important;color:#FFFFFF !important;border:none !important;">View</button></div>
+        <div class="toast" style="background-color:#2A2A2A !important;border-left:4px solid #E40F00;"><div class="toast-content"><div class="toast-title" style="color:#C4C4C4;">Alert: Sector 4</div><div class="toast-msg" style="color:#666;">Unauthorized access attempt detected.</div></div><button class="toast-action" style="background-color:#E40F00 !important;color:#FFFFFF !important;border:none !important;">Respond</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="kit-section">
+    <div class="kit-section-label">14 — Progress</div>
+    <div class="kit-section-title">Progress Indicators</div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">Linear Bars</div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="progress-bar"><div class="progress-label-row"><span class="progress-label">Fuel Reserve</span><span class="progress-value">87%</span></div><div class="progress-track progress-track-lg"><div class="progress-fill progress-fill-blue" style="width:87%;"></div></div></div>
+          <div class="progress-bar"><div class="progress-label-row"><span class="progress-label">Mission Elapsed</span><span class="progress-value">34%</span></div><div class="progress-track progress-track-md"><div class="progress-fill progress-fill-gold" style="width:34%;"></div></div></div>
+          <div class="progress-bar"><div class="progress-label-row"><span class="progress-label">Critical Systems</span><span class="progress-value text-red">18%</span></div><div class="progress-track progress-track-sm"><div class="progress-fill progress-fill-red" style="width:18%;"></div></div></div>
+          <div class="kit-sub-label" style="margin-top:8px;">Indeterminate</div>
+          <div><div class="t-caption" style="margin-bottom:6px;">Syncing telemetry data...</div><div class="progress-indeterminate"></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">Circular Spinners</div>
+        <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="spinner spinner-sm spinner-blue"></div><span class="t-caption">Small</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="spinner spinner-md spinner-blue"></div><span class="t-caption">Blue</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="spinner spinner-md spinner-red"></div><span class="t-caption">Red</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="spinner spinner-md spinner-gold"></div><span class="t-caption">Gold</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="spinner spinner-lg spinner-blue"></div><span class="t-caption">Large</span></div>
+        </div>
+        <div class="kit-sub-label" style="margin-top:20px;">SVG Circular Progress</div>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#E8E8E8" stroke-width="5"/><circle cx="32" cy="32" r="26" fill="none" stroke="#004FE2" stroke-width="5" stroke-dasharray="163.36" stroke-dashoffset="54" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#0A0A0A" font-family="Arial">67%</text></svg><span class="t-caption">Navigation</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#E8E8E8" stroke-width="5"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E40F00" stroke-width="5" stroke-dasharray="163.36" stroke-dashoffset="133" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#E40F00" font-family="Arial">19%</text></svg><span class="t-caption">Critical</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;"><svg width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="2" fill="#1C1C1C"/><circle cx="32" cy="32" r="26" fill="none" stroke="#2A2A2A" stroke-width="5"/><circle cx="32" cy="32" r="26" fill="none" stroke="#FFCF40" stroke-width="5" stroke-dasharray="163.36" stroke-dashoffset="49" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" font-family="Arial">70%</text></svg><span class="t-caption">Dark Mode</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDERS -->
+  <div class="kit-section">
+    <div class="kit-section-label">15 — Controls</div>
+    <div class="kit-section-title">Sliders</div>
+    <div class="two-col">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span class="t-label">Thrust Level</span><span class="t-label">67%</span></div><input type="range" class="slider-blue" min="0" max="100" value="67"></div>
+        <div><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span class="t-label">Abort Threshold</span><span class="t-label">40%</span></div><input type="range" class="slider-red" min="0" max="100" value="40"></div>
+        <div><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span class="t-label">Signal Gain</span><span class="t-label">85 dBm</span></div><input type="range" class="slider-gold" min="0" max="100" value="85"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span class="t-label">Crew Size</span><span class="t-label">4</span></div><input type="range" class="slider-blue" min="1" max="8" value="4"><div style="display:flex;justify-content:space-between;margin-top:4px;">
+          <span class="t-caption">1</span><span class="t-caption">2</span><span class="t-caption">3</span><span class="t-caption">4</span><span class="t-caption">5</span><span class="t-caption">6</span><span class="t-caption">7</span><span class="t-caption">8</span>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEPPER -->
+  <div class="kit-section">
+    <div class="kit-section-label">16 — Navigation</div>
+    <div class="kit-section-title">Stepper</div>
+    <div class="kit-sub-label">Default</div>
+    <div class="stepper" style="margin-bottom:24px;">
+      <div class="step step-done"><div class="step-circle">✓</div><div class="step-label">Mission Brief</div></div>
+      <div class="step step-done"><div class="step-circle">✓</div><div class="step-label">Crew Assign</div></div>
+      <div class="step step-active"><div class="step-circle">3</div><div class="step-label">Systems Check</div></div>
+      <div class="step"><div class="step-circle">4</div><div class="step-label">Pre-launch</div></div>
+      <div class="step"><div class="step-circle">5</div><div class="step-label">Authorize</div></div>
+    </div>
+    <div class="kit-sub-label">With Error</div>
+    <div class="stepper">
+      <div class="step step-done"><div class="step-circle">✓</div><div class="step-label">Fuel Check</div></div>
+      <div class="step step-done"><div class="step-circle">✓</div><div class="step-label">Nav Array</div></div>
+      <div class="step step-error"><div class="step-circle">!</div><div class="step-label">Power Bus</div></div>
+      <div class="step"><div class="step-circle">4</div><div class="step-label">Comms</div></div>
+      <div class="step"><div class="step-circle">5</div><div class="step-label">Life Support</div></div>
+    </div>
+  </div>
+
+  <!-- DATE PICKER -->
+  <div class="kit-section">
+    <div class="kit-section-label">17 — Date &amp; Time</div>
+    <div class="kit-section-title">Date Picker</div>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;">
+      <div>
+        <div class="kit-sub-label">Single Date</div>
+        <div class="datepicker">
+          <div class="datepicker-header"><div><div class="datepicker-month">May 2026</div><div class="datepicker-year">Mission Year 3</div></div><div style="display:flex;gap:4px;"><button class="datepicker-nav-btn">‹</button><button class="datepicker-nav-btn">›</button></div></div>
+          <div class="datepicker-days-grid">
+            <div class="datepicker-day-name">Su</div><div class="datepicker-day-name">Mo</div><div class="datepicker-day-name">Tu</div><div class="datepicker-day-name">We</div><div class="datepicker-day-name">Th</div><div class="datepicker-day-name">Fr</div><div class="datepicker-day-name">Sa</div>
+            <div class="datepicker-day other">27</div><div class="datepicker-day other">28</div><div class="datepicker-day other">29</div><div class="datepicker-day other">30</div><div class="datepicker-day">1</div><div class="datepicker-day">2</div><div class="datepicker-day">3</div>
+            <div class="datepicker-day">4</div><div class="datepicker-day">5</div><div class="datepicker-day">6</div><div class="datepicker-day">7</div><div class="datepicker-day">8</div><div class="datepicker-day">9</div><div class="datepicker-day">10</div>
+            <div class="datepicker-day today">11</div><div class="datepicker-day">12</div><div class="datepicker-day">13</div><div class="datepicker-day">14</div><div class="datepicker-day">15</div><div class="datepicker-day">16</div><div class="datepicker-day">17</div>
+            <div class="datepicker-day">18</div><div class="datepicker-day">19</div><div class="datepicker-day">20</div><div class="datepicker-day selected">21</div><div class="datepicker-day">22</div><div class="datepicker-day">23</div><div class="datepicker-day">24</div>
+            <div class="datepicker-day">25</div><div class="datepicker-day">26</div><div class="datepicker-day">27</div><div class="datepicker-day">28</div><div class="datepicker-day">29</div><div class="datepicker-day">30</div><div class="datepicker-day">31</div>
+          </div>
+          <div class="datepicker-footer"><button class="btn btn-sm btn-ghost">Clear</button><button class="btn btn-sm btn-filled-blue">Confirm</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMPTY STATES -->
+  <div class="kit-section">
+    <div class="kit-section-label">18 — Empty States</div>
+    <div class="kit-section-title">Empty States</div>
+    <div class="three-col">
+      <div class="empty-state"><div class="empty-state-title">No Missions Found</div><div class="empty-state-body">No active missions match your filters. Adjust parameters or initiate a new mission.</div><button class="btn btn-sm btn-filled-blue" style="margin-top:8px;">New Mission</button></div>
+      <div class="empty-state empty-state-error"><div class="empty-state-title text-red">Connection Lost</div><div class="empty-state-body">Unable to reach mission control servers. Check network and retry.</div><button class="btn btn-sm btn-filled-red" style="margin-top:8px;">Retry Connection</button></div>
+      <div class="empty-state empty-state-dark"><div class="empty-state-title">Clearance Required</div><div class="empty-state-body text-muted">This section requires Level 4 authorization. Contact mission commander.</div><button class="btn btn-sm btn-filled-gold" style="margin-top:8px;">Request Access</button></div>
+    </div>
+  </div>
+
+  <!-- SKELETON LOADERS -->
+  <div class="kit-section">
+    <div class="kit-section-label">19 — Loading</div>
+    <div class="kit-section-title">Skeleton Loaders</div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">Card Skeleton — Light</div>
+        <div style="background:#FFFFFF;border:1px solid #E8E8E8;border-radius:2px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+          <div class="skeleton" style="height:120px;"></div>
+          <div style="display:flex;gap:10px;align-items:center;"><div class="skeleton skeleton-avatar" style="width:36px;height:36px;flex-shrink:0;"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px;"><div class="skeleton skeleton-title" style="width:65%;"></div><div class="skeleton skeleton-text" style="width:45%;"></div></div></div>
+          <div class="skeleton skeleton-text"></div><div class="skeleton skeleton-text" style="width:80%;"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;"><div class="skeleton" style="width:80px;height:32px;"></div><div class="skeleton" style="width:100px;height:32px;"></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">Card Skeleton — Dark</div>
+        <div style="background:#1C1C1C;border:1px solid #2A2A2A;border-radius:2px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+          <div class="skeleton-dark" style="height:120px;border-radius:2px;"></div>
+          <div style="display:flex;gap:10px;align-items:center;"><div class="skeleton-dark" style="width:36px;height:36px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px;"><div class="skeleton-dark" style="height:20px;width:65%;border-radius:2px;"></div><div class="skeleton-dark" style="height:14px;width:45%;border-radius:2px;"></div></div></div>
+          <div class="skeleton-dark" style="height:14px;border-radius:2px;"></div><div class="skeleton-dark" style="height:14px;width:80%;border-radius:2px;"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;"><div class="skeleton-dark" style="width:80px;height:32px;border-radius:2px;"></div><div class="skeleton-dark" style="width:100px;height:32px;border-radius:2px;"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOOLTIPS + AVATARS -->
+  <div class="kit-section">
+    <div class="kit-section-label">20 — Misc</div>
+    <div class="kit-section-title">Tooltips + Avatars</div>
+    <div class="two-col">
+      <div>
+        <div class="kit-sub-label">Tooltips</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tooltip">System status: Nominal</div><span class="t-label">Default</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tooltip tooltip-gold">Classified asset</div><span class="t-label">Gold</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tooltip tooltip-red">Critical failure</div><span class="t-label">Critical</span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tooltip tooltip-blue">Signal acquired</div><span class="t-label">Info</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="kit-sub-label">Avatars</div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <div class="avatar avatar-sm avatar-red">JR</div>
+          <div class="avatar avatar-md avatar-blue">MC</div>
+          <div class="avatar avatar-lg avatar-black">LT</div>
+          <div class="avatar avatar-md avatar-green">SA</div>
+          <div class="avatar avatar-md avatar-grey">FD</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div style="background-color:#0A0A0A;padding:20px 32px;display:flex;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="logo-mark"><span>NP</span></div>
+      <div>
+        <div style="font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;">NASA Punk × Braun — UI Kit v1.1</div>
+        <div class="t-caption" style="color:#FFCF40;margin-top:2px;">Material 3 · Oct 2026 · Reference layout: Transmit email app</div>
+      </div>
+    </div>
+    <div class="t-caption" style="color:#3D3D3D;text-align:right;">Fonts: Barlow Condensed + Barlow + Share Tech Mono<br>Include Google Fonts link in &lt;head&gt; for full typography</div>
+  </div>
+
+</div>
+</body>
+</html>
