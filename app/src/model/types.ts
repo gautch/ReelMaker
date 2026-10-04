@@ -11,6 +11,7 @@ export interface Dials { darken: number; textScale: number; position: Position }
 export interface Focus { x: number; y: number } // 0..1 within the source media
 export interface TextFields { smallCaps: string; title: string; artist: string; tempo: string; key: string; showTempo: boolean }
 export interface BackgroundRef { mediaId: string | null; focus: Focus }
+export interface Tempo { bpm: number; offset: number } // offset: seconds of beat 1 of a bar, in [0, barLength)
 export type RatioOverride = Partial<Dials> & { focus?: Focus };
 
 export interface Project {
