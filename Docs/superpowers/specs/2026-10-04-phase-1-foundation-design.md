@@ -120,3 +120,14 @@ Measured with `app/spike.html`: a placeholder layout (64 animated bars plus a te
 | 9:16 | 60 | 25.3 s | 0.42x | 32.0 MB |
 
 H.264 and AAC encoding are both supported. The PRD target (about 2x clip length or less) holds with a large margin. Caveat: the placeholder draws far less than the real layouts, and video backgrounds add one seek per frame, so the real numbers will be higher. Re-measure once Task 15 (export) is in.
+
+## Deviations and follow-ups
+
+- Layout tests use deterministic draw-command snapshots plus a visual gallery (`/#layouts`), not pixel-image reference tests. The snapshot file is large (about 87,000 lines) because each case includes the dot-waveform commands; a small column count in the snapshot fixture would shrink it.
+- Preview proxies exist for images only (long edge 1920). Videos play from the original file. Revisit if the user's footage plays poorly in preview.
+- Vinyl always draws its waveform as a radial ring regardless of the chosen waveform style (unless None).
+- Letterbox ignores the Position dial by design (title in the top bar, meta and waveform in the bottom bar). The Position control is still visible for that layout; hide or disable it for Letterbox.
+- Export asks for one output folder (File System Access API directory picker) and writes the files into it, instead of a save dialog per file.
+- Toolchain is pinned to Vite 5, Vitest 2, TypeScript 5 and @vitejs/plugin-react 4 because the target machine runs Node 20.10 (newer majors need Node 20.19+ or 22.12+). `npm audit` reports advisories in this older dev toolchain; they affect development only, not the built static site.
+- Review found and fixed defects in the plan's own code (all with commits on branch `phase-1-foundation`): Transport.play re-entrancy; focus-ring color moved into a token (`--color-focus-ring`); Poster layout height clamp in 16:9; media decode-failure retry storm, release race and seek hang; Preview peaks cache keyed on peaks identity; timeline auto-follow no longer fights manual pan; Background tag filter reset; export vs preview video element conflict (store `exporting` flag), never deleting a pre-existing file, and disabling media removal during export; spike page error display and encoder cleanup.
+- Known gaps carried to a later pass (minor review notes): pointer-cancel handling in the rotary dial, preview drag and clip grip; keyboard handler ignores modifier keys and key repeat and goes dead after clicking a timeline button; export file names are not validated (empty, duplicate, missing .mp4); tight-crop threshold 0.4 duplicated in two places; the gallery page ships in the production bundle.
