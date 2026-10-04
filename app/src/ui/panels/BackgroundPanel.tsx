@@ -12,6 +12,7 @@ export function BackgroundPanel() {
   const addMedia = useStore((s) => s.addMedia);
   const removeMedia = useStore((s) => s.removeMedia);
   const updateMedia = useStore((s) => s.updateMedia);
+  const exporting = useStore((s) => s.exporting);
   const setNotice = useStore((s) => s.setNotice);
   const update = useStore((s) => s.updateProject);
   const ratio = useStore((s) => s.ratio);
@@ -92,7 +93,7 @@ export function BackgroundPanel() {
               </label>
             </div>
           )}
-          <button className="btn ghost" onClick={() => removeMedia(selected.id)}>Remove from bin</button>
+          <button className="btn ghost" disabled={exporting} onClick={() => removeMedia(selected.id)}>Remove from bin</button>
         </div>
       )}
     </div>

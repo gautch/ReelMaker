@@ -32,6 +32,8 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
     const ratio = req.ratios[ratioIndex];
     const { width, height } = canvasSize(ratio);
     const name = req.fileNames[ratio];
+    let existed = true;
+    try { await req.dir.getFileHandle(name); } catch { existed = false; }
     const handle = await req.dir.getFileHandle(name, { create: true });
     const stream = await handle.createWritable();
     try {
@@ -51,7 +53,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
       written.push(name);
     } catch (err) {
       await stream.abort().catch(() => undefined);
-      await req.dir.removeEntry(name).catch(() => undefined);
+      if (!existed) await req.dir.removeEntry(name).catch(() => undefined);
       throw err;
     }
   }

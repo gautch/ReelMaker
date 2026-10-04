@@ -18,6 +18,7 @@ interface AppState {
   ratio: Ratio; setRatio: (r: Ratio) => void;
   tab: TabId; setTab: (t: TabId) => void;
   notice: string | null; setNotice: (n: string | null) => void;
+  exporting: boolean; setExporting: (v: boolean) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -45,4 +46,5 @@ export const useStore = create<AppState>((set) => ({
   ratio: '9:16', setRatio: (ratio) => set({ ratio }),
   tab: 'audio', setTab: (tab) => set({ tab }),
   notice: null, setNotice: (notice) => set({ notice }),
+  exporting: false, setExporting: (exporting) => set({ exporting }),
 }));

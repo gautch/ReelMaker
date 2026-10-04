@@ -5,6 +5,12 @@ import { defaultProject } from '../src/model/types';
 beforeEach(() => useStore.setState({ project: defaultProject, media: [], ratio: '9:16', tab: 'audio', notice: null }));
 
 describe('store', () => {
+  it('toggles the exporting flag', () => {
+    expect(useStore.getState().exporting).toBe(false);
+    useStore.getState().setExporting(true);
+    expect(useStore.getState().exporting).toBe(true);
+    useStore.getState().setExporting(false);
+  });
   it('updates the project immutably', () => {
     const before = useStore.getState().project;
     useStore.getState().updateProject((p) => ({ ...p, accent: '#fff' }));

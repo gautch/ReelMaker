@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import './panels.css';
+import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
 import { clipDuration } from '../../model/clip';
@@ -13,6 +14,7 @@ export function ExportPanel() {
   const audio = useStore((s) => s.audio);
   const media = useStore((s) => s.media);
   const setNotice = useStore((s) => s.setNotice);
+  const setExporting = useStore((s) => s.setExporting);
   const [ratios, setRatios] = useState<Ratio[]>(['9:16']);
   const [fps, setFps] = useState<30 | 60>(30);
   const [fade, setFade] = useState(true);
@@ -35,6 +37,7 @@ export function ExportPanel() {
     try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch { return; } // user cancelled the picker
     const controller = new AbortController();
     abort.current = controller;
+    transport.pause(); setExporting(true);
     setBusy(true); setNotice(null);
     const t0 = performance.now();
     try {
@@ -51,7 +54,7 @@ export function ExportPanel() {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`);
       else setNotice('Export cancelled. No file was kept.');
     } finally {
-      setBusy(false); setProgress(null); abort.current = null;
+      setExporting(false); setBusy(false); setProgress(null); abort.current = null;
     }
   }
 

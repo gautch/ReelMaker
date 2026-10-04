@@ -26,9 +26,9 @@ export function Preview() {
     let raf = 0;
     let cache: { peaks: Peaks; clipStart: number; clipDur: number; cols: Float32Array } | null = null;
     const loop = () => {
-      const { project, audio, media, ratio: r } = useStore.getState();
+      const { project, audio, media, ratio: r, exporting } = useStore.getState();
       const canvas = ref.current;
-      if (canvas) {
+      if (canvas && !exporting) {
         const size = previewSize(r);
         const duration = audio?.duration ?? PLACEHOLDER_DURATION;
         const t = audio ? transport.tick() : 0;
