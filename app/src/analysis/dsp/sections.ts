@@ -29,18 +29,24 @@ export function detectSections(spec: Spectrum, tempo: Tempo, duration: number): 
     ]);
   }
   const dims = raw[0].length;
-  const z = raw.map((v) => v.slice());
-  for (let d = 0; d < dims; d++) {
-    const col = raw.map((v) => v[d]);
-    const m = mean(col);
-    const sd = Math.sqrt(mean(col.map((x) => (x - m) * (x - m)))) || 1;
-    for (let b = 0; b < nBars; b++) z[b][d] = (raw[b][d] - m) / sd;
-  }
-  const lowZ = z.map((v) => v[0]);
 
   // 2. silent bars
   const silentCut = Math.max(-55, percentile(Array.from(loud), 0.5) - 18);
   const silent = Array.from(loud, (l) => l < silentCut);
+
+  // z-score over non-silent bars only (silent outliers would inflate the std);
+  // silent bars get a neutral all-zero vector.
+  let ref = raw.map((_, b) => b).filter((b) => !silent[b]);
+  const neutralSilent = ref.length >= 2;
+  if (!neutralSilent) ref = raw.map((_, b) => b);
+  const z = raw.map((v, b) => (neutralSilent && silent[b] ? v.map(() => 0) : v.slice()));
+  for (let d = 0; d < dims; d++) {
+    const col = ref.map((b) => raw[b][d]);
+    const m = mean(col);
+    const sd = Math.sqrt(mean(col.map((x) => (x - m) * (x - m)))) || 1;
+    for (let b = 0; b < nBars; b++) if (!(neutralSilent && silent[b])) z[b][d] = (raw[b][d] - m) / sd;
+  }
+  const lowZ = z.map((v) => v[0]);
 
   // 3. self-similarity and novelty
   const norm = z.map((v) => Math.sqrt(v.reduce((s, x) => s + x * x, 0)));
@@ -92,7 +98,7 @@ export function detectSections(spec: Spectrum, tempo: Tempo, duration: number): 
   const stats = startBars.map((s, i) => {
     const e = i + 1 < startBars.length ? startBars[i + 1] : nBars;
     const idx = Array.from({ length: Math.max(1, e - s) }, (_, k) => s + k);
-    const l = idx.map((b) => loud[b]);
+    const l = idx.map((b) => Math.max(loud[b], silentCut));
     const meanL = mean(l);
     let slope = 0;
     if (idx.length > 1) {

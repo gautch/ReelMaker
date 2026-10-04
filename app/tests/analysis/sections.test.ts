@@ -55,3 +55,47 @@ describe('detectSections', () => {
     expect(s[0].start).toBe(0);
   });
 });
+
+describe('detectSections with several stops', () => {
+  const full = { kick: true, snare: true, hat: true, gain: 1 } as const;
+  const multi = songFromSegments({
+    bpm, offset, sampleRate: sr,
+    segments: [
+      { bars: 8, kick: true, gain: 0.3 },
+      { bars: 12, ...full },
+      { bars: 2, silent: true },
+      { bars: 12, ...full },
+      { bars: 3, silent: true },
+      { bars: 12, ...full },
+      { bars: 2, silent: true },
+      { bars: 8, kick: true, gain: 0.3 },
+    ],
+  });
+  const secs = detectSections(computeSpectrum(multi, sr), { bpm, offset }, multi.length / sr);
+  const barsOf = (s: { start: number }) => Math.round((s.start - offset) / bl);
+  const dump = () => secs.map((s) => `${barsOf(s)}:${s.label}`).join(' ');
+
+  it('finds every structural boundary within one bar', () => {
+    for (const bar of [8, 20, 22, 34, 37, 49, 51]) {
+      const t = offset + bar * bl;
+      expect(secs.some((s) => Math.abs(s.start - t) <= bl + 1e-6), `bar ${bar}: ${dump()}`).toBe(true);
+    }
+    expect(secs.length).toBeLessThanOrEqual(12);
+  });
+
+  it('labels each silent run as a break, first intro, last outro', () => {
+    const at = (t: number) => [...secs].reverse().find((s) => s.start <= t)!;
+    for (const mid of [21, 35.5, 50]) expect(at(offset + mid * bl).label, dump()).toBe('break');
+    expect(secs[0].label).toBe('intro');
+    expect(secs[secs.length - 1].label).toBe('outro');
+  });
+
+  it('keeps boundaries on bar lines', () => {
+    expect(secs[0].start).toBe(0);
+    secs.slice(1).forEach((s, i) => {
+      const b = (s.start - offset) / bl;
+      expect(Math.abs(b - Math.round(b))).toBeLessThan(1e-6);
+      expect(s.start).toBeGreaterThan(secs[i].start);
+    });
+  });
+});
