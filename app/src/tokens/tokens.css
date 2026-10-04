@@ -104,6 +104,9 @@
   --viz-stem-vocals:   var(--color-gold);
   --viz-stem-other:    #6B4FD8; /* new hue: violet */
   --viz-stem-extra:    #0E8F8F; /* new hue: teal */
+
+  /* UI Tokens */
+  --color-focus-ring:  rgba(0, 79, 226, 0.35); /* kit focus ring: 3px rgba blue */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
