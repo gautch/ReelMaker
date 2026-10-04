@@ -18,7 +18,7 @@ export function sanitizeFileNames(names: Partial<Record<Ratio, string>>, ratios:
   const out = {} as Record<Ratio, string>;
   const used = new Set<string>();
   for (const r of ratios) {
-    let n = (names[r] ?? '').trim().replace(/[\/:*?"<>|]/g, '').trim();
+    let n = (names[r] ?? '').trim().replace(/[\\/:*?"<>|]/g, '').trim();
     if (!n) n = defaults[r];
     if (!/\.mp4$/i.test(n)) n += '.mp4';
     if (used.has(n.toLowerCase())) n = n.replace(/(\.mp4)$/i, `_${r.replace(':', 'x')}$1`);

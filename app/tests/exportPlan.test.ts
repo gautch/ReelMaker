@@ -27,7 +27,7 @@ describe('sanitizeFileNames', () => {
     expect(sanitizeFileNames({ '9:16': '   ' }, ['9:16'], defaults)).toEqual({ '9:16': 'song_9x16.mp4' });
   });
   it('removes illegal characters', () => {
-    expect(sanitizeFileNames({ '9:16': 'a/b:c*d?"e<f>g|h\i' }, ['9:16'], defaults)['9:16']).toBe('abcdefghi.mp4');
+    expect(sanitizeFileNames({ '9:16': 'a/b:c*d?"e<f>g|h\\i' }, ['9:16'], defaults)['9:16']).toBe('abcdefghi.mp4');
   });
   it('keeps .MP4 and adds a missing extension', () => {
     const out = sanitizeFileNames({ '9:16': 'Clip.MP4', '16:9': 'wide' }, ['9:16', '16:9'], defaults);
