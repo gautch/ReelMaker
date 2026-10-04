@@ -8,7 +8,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export interface Segment { bars: number; kick?: boolean; snare?: boolean; hat?: boolean; gain?: number; silent?: boolean }
+export interface Segment { bars: number; kick?: boolean; snare?: boolean; hat?: boolean; gain?: number; silent?: boolean; bass?: boolean }
 export interface SongOptions { bpm: number; offset: number; segments: Segment[]; sampleRate?: number }
 
 export function songFromSegments(o: SongOptions): Float32Array {
@@ -50,18 +50,23 @@ export function songFromSegments(o: SongOptions): Float32Array {
         if ((seg.snare ?? false) && (inBar === 1 || inBar === 3)) snare(t, g * 0.8);
         if (seg.hat ?? false) hat(t + beatLen / 2, g * 0.6);
       }
+      if (seg.bass) {
+        const i0 = Math.round((o.offset + bar0 * 4 * beatLen) * sr);
+        const n = Math.round(seg.bars * 4 * beatLen * sr);
+        for (let i = 0; i < n && i0 + i < out.length; i++) out[i0 + i] += 0.5 * g * Math.sin((2 * Math.PI * 55 * i) / sr);
+      }
     }
     bar0 += seg.bars;
   }
   return out;
 }
 
-export interface DrumOptions { bpm: number; offset: number; seconds: number; kick?: boolean; snare?: boolean; hat?: boolean; gaps?: [number, number][]; sampleRate?: number }
+export interface DrumOptions { bpm: number; offset: number; seconds: number; kick?: boolean; snare?: boolean; hat?: boolean; bass?: boolean; gaps?: [number, number][]; sampleRate?: number }
 
 export function drumPattern(o: DrumOptions): Float32Array {
   const sr = o.sampleRate ?? 22050;
   const bars = Math.ceil((o.seconds * o.bpm) / 240);
-  const full = songFromSegments({ bpm: o.bpm, offset: o.offset, sampleRate: sr, segments: [{ bars, kick: o.kick ?? true, snare: o.snare ?? false, hat: o.hat ?? false }] });
+  const full = songFromSegments({ bpm: o.bpm, offset: o.offset, sampleRate: sr, segments: [{ bars, kick: o.kick ?? true, snare: o.snare ?? false, hat: o.hat ?? false, bass: o.bass ?? false }] });
   const out = full.slice(0, Math.round(o.seconds * sr));
   for (const [a, b] of o.gaps ?? []) out.fill(0, Math.round(a * sr), Math.min(out.length, Math.round(b * sr)));
   return out;

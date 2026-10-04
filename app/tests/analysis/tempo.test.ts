@@ -45,6 +45,19 @@ describe('estimateTempo on synthetic drum loops', () => {
     expect(clean.confidence).toBeGreaterThan(estimate(noise).confidence + 0.1);
   });
 
+  it('still finds the downbeat with a sustained bass tone under the kick', () => {
+    const e = estimate(drumPattern({ bpm: 140, offset: 0.21, seconds: 40, snare: true, hat: true, bass: true }));
+    expect(Math.abs(e.bpm - 140)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(signedOffsetDelta(e.offset, 0.21, 140))).toBeLessThanOrEqual(0.03);
+  });
+
+  it('returns a low-confidence fallback for a too-short spectrum', () => {
+    const e = estimate(drumPattern({ bpm: 140, offset: 0.2, seconds: 1.5, snare: true, hat: true }));
+    expect(e.confidence).toBeLessThanOrEqual(0.5);
+    expect(Number.isFinite(e.bpm)).toBe(true);
+    expect(Number.isFinite(e.offset)).toBe(true);
+  });
+
   it('lists alternative tempos below the best score', () => {
     const e = estimate(drumPattern({ bpm: 128, offset: 0.2, seconds: 40, snare: true, hat: true }));
     expect(e.alternatives.length).toBeGreaterThan(0);

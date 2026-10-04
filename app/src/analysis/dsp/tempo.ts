@@ -12,6 +12,7 @@ export interface TempoEstimate {
 const MIN_SCAN = 55;
 const MAX_SCAN = 215;
 const STEP = 0.25;
+const MIN_RELIABLE_SECONDS = 8;
 
 const prior = (bpm: number) => Math.exp(-0.5 * Math.pow(Math.log2(bpm / 130) / 0.9, 2));
 
@@ -97,12 +98,15 @@ export function estimateTempo(spec: Spectrum): TempoEstimate {
   }
   const peaks = pickPeaks(bpms, scores);
   if (peaks.length === 0 || peaks[0].score <= 0) {
+    // No estimate: `confidence: 0` means callers must not trust bpm/offset (they are placeholders).
     return { bpm: 120, offset: 0, confidence: 0, alternatives: [] };
   }
   const best = peaks[0];
   const mean = scores.reduce((s, v) => s + v, 0) / scores.length;
-  const runnerUp = peaks.find((p) => !related(p.bpm, best.bpm))?.score ?? 0;
-  const confidence = clamp01(0.5 * (1 - runnerUp / best.score) + 0.5 * clamp01((best.score / mean - 1) / 3));
+  const runnerUp = Math.max(0, peaks.find((p) => !related(p.bpm, best.bpm))?.score ?? 0);
+  // Short material cannot support a reliable tempo estimate: scale confidence down below MIN_RELIABLE_SECONDS.
+  const lengthFactor = clamp01(spec.frames / fr / MIN_RELIABLE_SECONDS);
+  const confidence = clamp01(0.5 * (1 - runnerUp / best.score) + 0.5 * clamp01((best.score / mean - 1) / 3)) * lengthFactor;
 
   let bestBpm = best.bpm, bestScore = -1;
   for (let b = best.bpm - 1.5; b <= best.bpm + 1.5 + 1e-9; b += 0.05) {
@@ -114,15 +118,25 @@ export function estimateTempo(spec: Spectrum): TempoEstimate {
 
   const bf = (60 / bpm) * fr;
   const sums = [0, 0, 0, 0], counts = [0, 0, 0, 0];
-  // Downbeat: the beat position whose low-band energy peak is highest (log-compressed flux saturates and
-  // snare noise leaks into it, so absolute low-band energy separates the louder bar-1 kick much better).
-  for (let k = 0, pos = fit.phase; pos < spec.energy.low.length - 4; k++, pos += bf) {
-    sums[k % 4] += peakNear(spec.energy.low, pos, 3);
+  // Downbeat: the beat position with the biggest low-band onset RISE (peak log-energy at the beat minus the
+  // floor just before it). A sustained bass tone has a flat level and contributes ~0 rise; a kick contributes
+  // its attack, and the bar-1 kick is the strongest.
+  const low = spec.energy.low;
+  const minAt = (from: number, to: number) => {
+    let m = Infinity;
+    for (let i = Math.max(0, from); i <= Math.min(low.length - 1, to); i++) if (low[i] < m) m = low[i];
+    return m;
+  };
+  for (let k = 0, pos = fit.phase; pos < low.length - 4; k++, pos += bf) {
+    const c = Math.round(pos);
+    const rise = peakNear(low, pos, 3) - minAt(Math.round(pos - 0.3 * bf), c);
+    sums[k % 4] += rise;
     counts[k % 4]++;
   }
   let bestJ = 0, bestMean = -Infinity;
   for (let j = 0; j < 4; j++) {
-    const m = counts[j] > 0 ? sums[j] / counts[j] : 0;
+    if (counts[j] === 0) continue;
+    const m = sums[j] / counts[j];
     if (m > bestMean) { bestMean = m; bestJ = j; }
   }
   const offset = normalizeOffset((fit.phase + bestJ * bf) / fr + ONSET_DELAY_SAMPLES / spec.sampleRate, bpm);
