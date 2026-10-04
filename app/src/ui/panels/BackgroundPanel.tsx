@@ -29,7 +29,7 @@ export function BackgroundPanel() {
     const { items, rejected } = await importFiles(files);
     addMedia(items);
     if (items.length && !selectedId) select(items[0].id, items);
-    if (rejected.length) setNotice(rejected.map((r) => `${r.name}: ${r.reason}`).join(' '));
+    if (rejected.length) setNotice(rejected.map((r) => `${r.name}: ${r.reason}`).join(' '), 'error');
   }
   function select(id: string, from = media) {
     const item = from.find((m) => m.id === id);

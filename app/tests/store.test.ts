@@ -46,4 +46,14 @@ describe('store', () => {
     expect(useStore.getState().exportAbort).toBe(ac);
     expect(useStore.getState().exportNames).toEqual({ '9:16': 'a.mp4' });
   });
+  it('tracks notice kind, defaulting to error', () => {
+    expect(useStore.getState().noticeKind).toBe('error');
+    useStore.getState().setNotice('x', 'success');
+    expect(useStore.getState().notice).toBe('x');
+    expect(useStore.getState().noticeKind).toBe('success');
+    useStore.getState().setNotice('y');
+    expect(useStore.getState().noticeKind).toBe('error');
+    useStore.getState().setNotice(null);
+    expect(useStore.getState().notice).toBeNull();
+  });
 });

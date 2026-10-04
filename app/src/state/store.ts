@@ -4,6 +4,7 @@ import { releaseMedia } from '../media/sources';
 import type { Peaks } from '../audio/peaks';
 import { defaultProject, type Project, type Ratio, type RatioOverride } from '../model/types';
 
+export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
 export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer }
 
@@ -17,7 +18,7 @@ interface AppState {
   updateMedia: (id: string, patch: Partial<Pick<MediaItem, 'tags' | 'inPoint' | 'outPoint'>>) => void;
   ratio: Ratio; setRatio: (r: Ratio) => void;
   tab: TabId; setTab: (t: TabId) => void;
-  notice: string | null; setNotice: (n: string | null) => void;
+  notice: string | null; noticeKind: NoticeKind; setNotice: (n: string | null, kind?: NoticeKind) => void;
   exporting: boolean; setExporting: (v: boolean) => void;
   exportProgress: { overall: number; label: string; remaining: number | null } | null;
   setExportProgress: (p: { overall: number; label: string; remaining: number | null } | null) => void;
@@ -49,7 +50,7 @@ export const useStore = create<AppState>((set) => ({
   updateMedia: (id, patch) => set((s) => ({ media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
   ratio: '9:16', setRatio: (ratio) => set({ ratio }),
   tab: 'audio', setTab: (tab) => set({ tab }),
-  notice: null, setNotice: (notice) => set({ notice }),
+  notice: null, noticeKind: 'error', setNotice: (notice, kind = 'error') => set({ notice, noticeKind: notice === null ? 'error' : kind }),
   exporting: false, setExporting: (exporting) => set({ exporting }),
   exportProgress: null, setExportProgress: (exportProgress) => set({ exportProgress }),
   exportAbort: null, setExportAbort: (exportAbort) => set({ exportAbort }),

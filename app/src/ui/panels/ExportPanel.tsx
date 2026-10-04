@@ -51,10 +51,10 @@ export function ExportPanel() {
           setProgress({ overall, label: `${ratio} · ${Math.round(fraction * 100)}%`, remaining: estimateRemainingSec(performance.now() - t0, overall) });
         },
       });
-      setNotice(`Exported ${written.join(', ')} to the folder you chose.`);
+      setNotice(`Exported ${written.join(', ')} to the folder you chose.`, 'success');
     } catch (err) {
-      if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`);
-      else setNotice('Export cancelled. No file was kept.');
+      if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
+      else setNotice('Export cancelled. No file was kept.', 'warning');
     } finally {
       setExporting(false); setProgress(null); setAbort(null);
     }
