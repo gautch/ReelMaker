@@ -82,12 +82,14 @@ app/
 
 - [ ] **Step 1: Create the project and install dependencies**
 
+Node on the target machine is v20.10, so Vite, Vitest and the React plugin are pinned to versions that support it (newer majors need Node 20.19+ or 22.12+).
+
 Run from the repo root:
 ```bash
 mkdir -p app && cd app
 npm init -y
 npm install react react-dom zustand mp4-muxer @fontsource/barlow @fontsource/barlow-condensed @fontsource/share-tech-mono @fontsource/space-grotesk @fontsource/oswald @fontsource/playfair-display @fontsource/jetbrains-mono @fontsource/inter @fontsource/montserrat
-npm install -D vite @vitejs/plugin-react typescript vitest @types/react @types/react-dom @types/wicg-file-system-access
+npm install -D vite@^5 @vitejs/plugin-react@^4 typescript@^5 vitest@^2 @types/react @types/react-dom @types/wicg-file-system-access
 ```
 
 - [ ] **Step 2: Write config files**
