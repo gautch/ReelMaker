@@ -70,6 +70,13 @@ describe('reactionAt', () => {
     expect(at('kick', 2.5)).toBe(2);
     expect(at('bar', 4.5, 0)).toBe(0); // no alternates
   });
+  it('out-of-order evaluation gives identical results for the same time', () => {
+    const p = presetReaction('punchy');
+    const a = reactionAt(p, analysis, tempo, 1, 1.05);
+    reactionAt(p, analysis, tempo, 1, 2.2);
+    const b = reactionAt(p, analysis, tempo, 1, 1.05);
+    expect(b).toEqual(a);
+  });
   it('is deterministic for any evaluation order', () => {
     const p = presetReaction('heavy');
     const times = [3.3, 0.1, 2.05, 1.01, 2.05];

@@ -5,14 +5,14 @@ import { mappingValue } from './mapping';
 import { signalFn } from './signals';
 
 export const DIAL_SCALE: Record<DialId, number> = { darken: 0.5, flash: 0.6, zoom: 0.08, textScale: 0.5, waveGain: 1 };
-export const DIAL_LIMIT: Record<DialId, number> = { darken: 1, flash: 0.8, zoom: 0.12, textScale: 1.5, waveGain: 1 };
+export const DIAL_LIMIT: Record<DialId, number> = { darken: 0.35, flash: 0.6, zoom: 0.08, textScale: 1.5, waveGain: 1 };
 
 export interface Modulation { deltas: Record<DialId, number>; textSwapIndex: number }
 
-export const ZERO_MODULATION: Modulation = {
-  deltas: { darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 },
+export const ZERO_MODULATION: Modulation = Object.freeze({
+  deltas: Object.freeze({ darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 }),
   textSwapIndex: 0,
-};
+});
 
 const KICK_GAP = 0.4;
 

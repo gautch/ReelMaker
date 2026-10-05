@@ -25,7 +25,10 @@ export function DirectPanel() {
 
   // One rAF loop drives every meter through refs; nothing per frame goes through React state.
   useEffect(() => {
-    if (!analysis) return;
+    if (!analysis) {
+      for (const d of DIALS) { const el = meters.current[d.id]; if (el) el.style.width = '0%'; }
+      return;
+    }
     let raf = 0;
     const tick = () => {
       const s = useStore.getState();
@@ -47,7 +50,7 @@ export function DirectPanel() {
   return (
     <div>
       {disabled && <p className="kv direct-note">Load a track and run analysis to enable reactions.</p>}
-      <fieldset className="direct-set" disabled={disabled} aria-disabled={disabled}>
+      <fieldset className="direct-set" disabled={disabled} inert={disabled} aria-disabled={disabled}>
         <div className="group">
           <h4 className="direct-head">Reaction{custom && <span className="ovr">CUSTOM</span>}</h4>
           <div className="seg" role="group" aria-label="Reaction preset">

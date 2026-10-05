@@ -1,7 +1,7 @@
 import { clipWindow } from '../model/clip';
 import { resolveDials } from '../model/resolve';
 import type { AnalysisResult } from '../analysis/types';
-import { reactionAt } from '../reaction/evaluate';
+import { DIAL_LIMIT, reactionAt } from '../reaction/evaluate';
 import { usableAlternates } from '../reaction/edit';
 import type { Focus, Position, Project, Ratio } from '../model/types';
 
@@ -24,6 +24,6 @@ export function frameState(t: number, project: Project, ratio: Ratio, trackDurat
     t, clipStart, clipDur, clipT, progress: clipDur > 0 ? clipT / clipDur : 0,
     darken: clamp(d.darken + mod.deltas.darken, 0, 1), textScale: clamp(d.textScale + mod.deltas.textScale, 0.5, 2),
     position: d.position, focus: d.focus,
-    flash: mod.deltas.flash, zoom: mod.deltas.zoom, waveGain: clamp(1 + mod.deltas.waveGain, 0.5, 2), textSwapIndex: mod.textSwapIndex,
+    flash: clamp(mod.deltas.flash, 0, DIAL_LIMIT.flash), zoom: clamp(mod.deltas.zoom, 0, DIAL_LIMIT.zoom), waveGain: clamp(1 + mod.deltas.waveGain, 0.5, 2), textSwapIndex: mod.textSwapIndex,
   };
 }
