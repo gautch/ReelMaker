@@ -169,6 +169,8 @@ export function Timeline() {
     transport.seek(Math.min(total, Math.max(0, xToTime(e.clientX - r.left, vp, width))));
   };
 
+  // buttons zoom around the playhead when it is in view, else around the view centre
+  const zoomAnchor = (v: Viewport) => { const t = transport.time(); return t >= v.start && t <= v.start + v.span ? t : v.start + v.span / 2; };
   const gripDrag = useRef<{ x: number; start: number } | null>(null);
   const win = audio ? clipWindow({ clip, tempo }, audio.duration) : { start: 0, duration: 0 };
 
@@ -231,8 +233,8 @@ export function Timeline() {
           </>
         )}
         <span className="hint">Click or drag to scrub{' \u00b7 '}Ctrl + wheel to zoom{' \u00b7 '}Space to play</span>
-        <button className="btn ghost grow" onClick={(e) => { setVp((v) => zoomViewport(v, 0.5, v.start + v.span / 2, total)); e.currentTarget.blur(); }}>Zoom in</button>
-        <button className="btn ghost" onClick={(e) => { setVp((v) => zoomViewport(v, 2, v.start + v.span / 2, total)); e.currentTarget.blur(); }}>Zoom out</button>
+        <button className="btn ghost grow" onClick={(e) => { setVp((v) => zoomViewport(v, 0.5, zoomAnchor(v), total)); e.currentTarget.blur(); }}>Zoom in</button>
+        <button className="btn ghost" onClick={(e) => { setVp((v) => zoomViewport(v, 2, zoomAnchor(v), total)); e.currentTarget.blur(); }}>Zoom out</button>
         <button className="btn ghost" onClick={(e) => { setVp(fitViewport(total)); e.currentTarget.blur(); }}>Fit</button>
       </div>
       <div className="tl-body">
