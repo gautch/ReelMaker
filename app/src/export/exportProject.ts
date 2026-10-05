@@ -1,5 +1,7 @@
 import { waveformLevels } from '../audio/peaks';
 import { frameState } from '../engine/frameState';
+import { createPlanner } from '../cuts/plan';
+import { backgroundAt } from '../cuts/schedule';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
 import type { MediaItem } from '../media/mediaTypes';
 import { exportLayers } from '../media/sources';
@@ -27,7 +29,8 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const clipStart = w.start;
   const columns = waveformLevels(audio.peaks, clipStart, dur, WAVE_COLUMNS, project.waveRange);
   const analysis = useStore.getState().analysis; // captured once so the whole export uses one analysis
-  const item = req.media.find((m) => m.id === project.background.mediaId) ?? null;
+  // The cut plan is built once from the same analysis so every ratio cuts on the same frames as the preview.
+  const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur);
   const written: string[] = [];
 
   for (let ratioIndex = 0; ratioIndex < req.ratios.length; ratioIndex++) {
@@ -47,7 +50,9 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
         onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
         drawFrame: async (ctx, tSec) => {
           const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
-          const layers = await exportLayers(item, fs.clipT);
+          const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs);
+          const item = req.media.find((m) => m.id === bg.mediaId) ?? null;
+          const layers = await exportLayers(item, bg.layerTime);
           renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
         },
       });

@@ -91,21 +91,60 @@ export function preloadImage(item: MediaItem): void {
     .finally(() => pending.delete(item.id));
 }
 
-export function previewLayers(item: MediaItem | null, clipT: number, playing: boolean): BackgroundLayer[] {
-  if (!item) return [];
-  if (item.kind === 'image') {
-    if (failedImages.has(item.id)) return [];
-    const bm = previewBitmaps.get(item.id);
-    if (!bm) { preloadImage(item); return []; }
-    return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
+/** Pauses the elements of every video source except `activeId`, so only the on-screen clip decodes. */
+export function pauseOthers(activeId: string | null): void {
+  for (const [id, s] of videoSources) {
+    if (id === activeId) continue;
+    for (const el of s.elements) if (!el.paused) el.pause();
   }
-  const src = videoSource(item);
-  const layers = loopLayers(clipT, item.outPoint - item.inPoint, LOOP_FADE);
-  src.syncPreview(layers, playing);
-  return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
 }
 
-export async function exportLayers(item: MediaItem | null, clipT: number): Promise<BackgroundLayer[]> {
+/** Pre-seeks the element the loop would use at `layerTime` so a coming cut finds it ready. Images are just preloaded. */
+export function prefetchBackground(item: MediaItem, layerTime: number): void {
+  if (item.kind === 'image') { preloadImage(item); return; }
+  const src = videoSource(item);
+  const layer = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE)[0];
+  const el = src.elements[layer.slot];
+  const want = mediaTimeFor(item, layer.time);
+  if (el.paused && Math.abs(el.currentTime - want) > 0.05) el.currentTime = want;
+}
+
+const HOLD_MAX_MS = 500;
+let lastShown: { id: string | null; layers: BackgroundLayer[] } = { id: null, layers: [] };
+let holdId: string | null = null;
+let holdSince = 0;
+
+function shown(id: string | null, layers: BackgroundLayer[]): BackgroundLayer[] {
+  lastShown = { id, layers };
+  holdId = null;
+  return layers;
+}
+
+export function previewLayers(item: MediaItem | null, layerTime: number, playing: boolean): BackgroundLayer[] {
+  if (!item || item.kind === 'image') pauseOthers(null);
+  if (!item) return shown(null, []);
+  if (item.kind === 'image') {
+    if (failedImages.has(item.id)) return shown(item.id, []);
+    const bm = previewBitmaps.get(item.id);
+    if (!bm) { preloadImage(item); return shown(item.id, []); }
+    return shown(item.id, [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }]);
+  }
+  pauseOthers(item.id);
+  const src = videoSource(item);
+  const layers = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE);
+  src.syncPreview(layers, playing);
+  const out = layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
+  // Right after a switch, hold the previous item's frame (never longer than HOLD_MAX_MS) instead of flashing black.
+  const ready = layers.every((l) => src.elements[l.slot].readyState >= 2);
+  if (!ready && lastShown.id !== item.id && lastShown.layers.length > 0) {
+    const now = performance.now();
+    if (holdId !== item.id) { holdId = item.id; holdSince = now; }
+    if (now - holdSince < HOLD_MAX_MS) return lastShown.layers;
+  }
+  return shown(item.id, out);
+}
+
+export async function exportLayers(item: MediaItem | null, layerTime: number): Promise<BackgroundLayer[]> {
   if (!item) return [];
   if (item.kind === 'image') {
     let bm = exportBitmaps.get(item.id);
@@ -117,7 +156,7 @@ export async function exportLayers(item: MediaItem | null, clipT: number): Promi
     return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
   }
   const src = videoSource(item);
-  const layers = loopLayers(clipT, item.outPoint - item.inPoint, LOOP_FADE);
+  const layers = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE);
   await src.frameAt(layers);
   return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
 }
@@ -126,6 +165,7 @@ export function hasImageFailed(id: string): boolean { return failedImages.has(id
 
 export function releaseMedia(id: string): void {
   released.add(id); failedImages.delete(id); pending.delete(id);
+  if (lastShown.id === id) { lastShown = { id: null, layers: [] }; holdId = null; }
   previewBitmaps.get(id)?.close(); previewBitmaps.delete(id);
   exportBitmaps.get(id)?.close(); exportBitmaps.delete(id);
   videoSources.get(id)?.dispose(); videoSources.delete(id);
