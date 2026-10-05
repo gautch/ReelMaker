@@ -60,7 +60,8 @@ class VideoSource {
         if (el.paused) void el.play().catch(() => undefined);
       } else {
         if (!el.paused) el.pause();
-        if (Math.abs(el.currentTime - want) > 0.03) el.currentTime = want;
+        // Paused (and reversed) stretches seek every frame; restarting a seek in flight would stall the picture.
+        if (!el.seeking && Math.abs(el.currentTime - want) > 0.03) el.currentTime = want;
       }
     }
   }

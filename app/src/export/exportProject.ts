@@ -2,6 +2,7 @@ import { waveformLevels } from '../audio/peaks';
 import { frameState } from '../engine/frameState';
 import { createPlanner } from '../cuts/plan';
 import { backgroundAt } from '../cuts/schedule';
+import { createClockPlanner } from '../direction/clock';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
 import type { MediaItem } from '../media/mediaTypes';
 import { clearExportCache, exportLayers, resetPreviewHold } from '../media/sources';
@@ -31,6 +32,8 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const analysis = useStore.getState().analysis; // captured once so the whole export uses one analysis
   // The cut plan is built once from the same analysis so every ratio cuts on the same frames as the preview.
   const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur);
+  // The direction clock uses the same inputs as the preview, so reversed stretches land on the same frames.
+  const clock = createClockPlanner()(project.direction, analysis, project.tempo, clipStart, clipStart + dur);
   const written: string[] = [];
 
   try {
@@ -51,7 +54,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
           onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
           drawFrame: async (ctx, tSec) => {
             const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
-            const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs);
+            const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs, clock);
             const item = req.media.find((m) => m.id === bg.mediaId) ?? null;
             const layers = await exportLayers(item, bg.layerTime);
             renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
