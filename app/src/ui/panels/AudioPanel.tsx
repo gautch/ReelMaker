@@ -25,17 +25,21 @@ export function AudioPanel() {
       const { buffer, peaks } = await decodeAudioFile(file, transport.ctx);
       transport.load(buffer);
       const state: AudioState = { fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, peaks, buffer };
+      const prevName = useStore.getState().audio?.fileName;
       cancelAnalysis();
       useStore.getState().beginNewTrack();
       setAudio(state);
-      const title = file.name.replace(/\.[^.]+$/, '');
+      const titleOf = (n: string) => n.replace(/\.[^.]+$/, '');
+      const title = titleOf(file.name);
+      // follow the file name unless the user has typed their own title
+      const autoTitles = [defaultProject.text.title, ...(prevName ? [titleOf(prevName)] : [])];
       updateProject((p) => {
         const lengths = availableLengths(buffer.duration);
         const length = lengths.includes(p.clip.length) ? p.clip.length : lengths[lengths.length - 2] ?? 'full';
         const start = snapClipStart(p.clip.start, clipDuration(length, buffer.duration), buffer.duration);
         return {
           ...p, clip: { start, length },
-          text: p.text.title === defaultProject.text.title ? { ...p.text, title } : p.text,
+          text: autoTitles.includes(p.text.title) ? { ...p.text, title } : p.text,
         };
       });
       runAnalysis(state);
