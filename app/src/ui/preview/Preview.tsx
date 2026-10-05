@@ -53,7 +53,7 @@ export function Preview() {
           const layers = previewLayers(item, bg.layerTime, transport.isPlaying);
           const up = upcomingBackground(plan, project.cuts.playback, fs, PREFETCH_LOOKAHEAD);
           const upItem = up ? media.find((m) => m.id === up.mediaId) : undefined;
-          if (up && upItem) prefetchBackground(upItem, up.layerTime);
+          if (up && upItem && up.mediaId !== bg.mediaId) prefetchBackground(upItem, up.layerTime);
           const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
           renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds);
         }

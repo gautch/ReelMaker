@@ -52,7 +52,7 @@ Playback direction, crossfade or flash transitions, markers as a trigger (marker
 
 ## Rendering and performance
 
-- `frameState` gains `backgroundId: string | null` and `backgroundTime: number`; `previewLayers` / `exportLayers` take the item and the layer time they are told to show instead of choosing a single item themselves. Crop focus stays per media item, as today; the per-ratio override stays whole-background.
+- `frameState` gains `backgroundId: string | null` and `backgroundTime: number`; `previewLayers` / `exportLayers` take the item and the layer time they are told to show instead of choosing a single item themselves. Crop focus is project-level (`resolve.ts` uses `project.background.focus`) and shared by all pool clips; the Preview focus drag and the Tight-crop warning use the selected item's dimensions, not the on-screen clip's. The per-ratio override stays whole-background.
 - Preview: only the on-screen clip plays; other pool clips are paused. The next clip is pre-seeked about 0.5 s before its cut to the time it will need. If a seek is not ready at the cut, the previous frame holds instead of flashing black.
 - Export: the existing exact per-frame seek. The only extra cost is a seek into a different file on cut frames.
 - Analysis is captured once per export (as in 3a); the schedule is computed once per export and per preview when inputs change, not per frame.
@@ -100,12 +100,20 @@ What was built differs from the design above in these ways.
 
 ### Known minors and follow-ups (not fixed in 3b)
 
-- `cutTimes` would loop forever if `tempo.bpm` were 0, negative or NaN. Add a period guard (return no cuts unless the period is finite and positive).
-- Prefetch can fight the displayed element when the next cut targets the same clip while paused. Skip prefetch when the upcoming id equals the current one.
-- Chained holds can exceed 0.5 s in total across consecutive switches.
-- Stale hold state can survive an export (the last shown layers are not reset when export finishes).
-- Pool toggles in the bin share one aria-label per state and are only 20 px square.
-- The summary "No cuts" stacks with the explanatory notes.
+Resolved in the final review fix wave:
+
+- `cutIndexAt` now compares with a 1e-6 tolerance, so an export frame sampled one ulp below an exact cut time shows the new clip on that frame.
+- `cutTimes` returns no cuts unless the grid period is finite and positive, and stops candidates at the clip end with a 1e-9 tolerance.
+- Chained holds are capped: the hold clock starts only when a hold run begins.
+- Stale hold state is cleared when an export ends (`resetPreviewHold()`), and export bitmaps are closed (`clearExportCache()`); export bitmaps are decoded with a short edge of at most 1920 px to bound memory.
+- Prefetch is skipped when the upcoming clip is the one already shown.
+- The planner returns the empty plan at once when cuts are off.
+- Pool toggles now have per-clip aria-labels ("Add <name> to cut pool"), and the "No cuts" summary is hidden while a NOTE line shows. (The toggles are still 20 px square.)
+
+Still open:
+
+- Focus is shared by all pool clips; per-clip focus and using the on-screen clip for the drag and the tight-crop warning is a follow-up.
+- Prefetch only pre-seeks the first loop layer.
 - The per-ratio override still applies to the whole background (it is not per clip).
 - Playback direction (reverse and ping-pong) is the next sub-phase; see Docs/backlog.md.
 - Transitions other than a hard cut.

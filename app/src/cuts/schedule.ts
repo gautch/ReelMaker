@@ -14,10 +14,11 @@ export function cutTimes(cuts: Cuts, analysis: AnalysisResult | null, tempo: Tem
   if (beats !== undefined) {
     if (!tempo) return [];
     const period = beats * beatLength(tempo.bpm);
+    if (!(period > 0 && isFinite(period))) return [];
     const k0 = Math.ceil((from - tempo.offset) / period - 1e-9);
     for (let k = k0; ; k++) {
       const t = tempo.offset + k * period;
-      if (t >= to) break;
+      if (t >= to - 1e-9) break;
       candidates.push(t);
     }
   } else if (cuts.every === 'kick' || cuts.every === 'snare') {
@@ -37,7 +38,7 @@ export function cutIndexAt(times: number[], t: number): number {
   let lo = 0, hi = times.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (times[mid] <= t) lo = mid + 1; else hi = mid;
+    if (times[mid] <= t + 1e-6) lo = mid + 1; else hi = mid;
   }
   return lo;
 }

@@ -4,7 +4,7 @@ import { createPlanner } from '../cuts/plan';
 import { backgroundAt } from '../cuts/schedule';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
 import type { MediaItem } from '../media/mediaTypes';
-import { exportLayers } from '../media/sources';
+import { clearExportCache, exportLayers, resetPreviewHold } from '../media/sources';
 import { clipWindow } from '../model/clip';
 import { canvasSize } from '../model/ratio';
 import type { Project, Ratio } from '../model/types';
@@ -33,36 +33,41 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur);
   const written: string[] = [];
 
-  for (let ratioIndex = 0; ratioIndex < req.ratios.length; ratioIndex++) {
-    const ratio = req.ratios[ratioIndex];
-    const { width, height } = canvasSize(ratio);
-    const name = req.fileNames[ratio];
-    let existed = true;
-    try { await req.dir.getFileHandle(name); } catch { existed = false; }
-    const handle = await req.dir.getFileHandle(name, { create: true });
-    const stream = await handle.createWritable();
-    try {
-      await encodeClip({
-        width, height, fps: req.fps, durationSec: dur,
-        audio: { buffer: audio.buffer, startSec: clipStart, fadeOutSec: req.fadeOutSec },
-        target: { kind: 'stream', stream },
-        signal: req.signal,
-        onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
-        drawFrame: async (ctx, tSec) => {
-          const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
-          const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs);
-          const item = req.media.find((m) => m.id === bg.mediaId) ?? null;
-          const layers = await exportLayers(item, bg.layerTime);
-          renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
-        },
-      });
-      await stream.close();
-      written.push(name);
-    } catch (err) {
-      await stream.abort().catch(() => undefined);
-      if (!existed) await req.dir.removeEntry(name).catch(() => undefined);
-      throw err;
+  try {
+    for (let ratioIndex = 0; ratioIndex < req.ratios.length; ratioIndex++) {
+      const ratio = req.ratios[ratioIndex];
+      const { width, height } = canvasSize(ratio);
+      const name = req.fileNames[ratio];
+      let existed = true;
+      try { await req.dir.getFileHandle(name); } catch { existed = false; }
+      const handle = await req.dir.getFileHandle(name, { create: true });
+      const stream = await handle.createWritable();
+      try {
+        await encodeClip({
+          width, height, fps: req.fps, durationSec: dur,
+          audio: { buffer: audio.buffer, startSec: clipStart, fadeOutSec: req.fadeOutSec },
+          target: { kind: 'stream', stream },
+          signal: req.signal,
+          onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
+          drawFrame: async (ctx, tSec) => {
+            const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
+            const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs);
+            const item = req.media.find((m) => m.id === bg.mediaId) ?? null;
+            const layers = await exportLayers(item, bg.layerTime);
+            renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
+          },
+        });
+        await stream.close();
+        written.push(name);
+      } catch (err) {
+        await stream.abort().catch(() => undefined);
+        if (!existed) await req.dir.removeEntry(name).catch(() => undefined);
+        throw err;
+      }
     }
+    return written;
+  } finally {
+    clearExportCache();
+    resetPreviewHold();
   }
-  return written;
 }

@@ -31,6 +31,13 @@ describe('cutTimes', () => {
     close(cutTimes({ ...on, every: 'kick', minGap: 1 }, a, null, 0, 10), [1.2, 3]);
     close(cutTimes({ ...on, every: 'snare', minGap: 0.5 }, a, null, 0, 10), [0.7, 2.5]);
   });
+  it('is empty for a non-positive or non-finite tempo instead of looping forever', () => {
+    for (const bpm of [0, -120, NaN, Infinity]) expect(cutTimes({ ...on, every: 'bar' }, null, { bpm, offset: 0 }, 0, 10)).toEqual([]);
+  });
+  it('drops a grid cut that rounds just below the clip end', () => {
+    const times = cutTimes({ ...on, every: 'bar', minGap: 0.2 }, null, t120, 0, 4 - 1e-12);
+    close(times, [2]);
+  });
   it('is empty when the needed input is missing', () => {
     expect(cutTimes({ ...on, every: 'bar' }, null, null, 0, 10)).toEqual([]);
     expect(cutTimes({ ...on, every: 'kick' }, null, t120, 0, 10)).toEqual([]);
@@ -44,6 +51,10 @@ describe('cutIndexAt', () => {
     expect(cutIndexAt([1, 2, 3], 2.5)).toBe(2);
     expect(cutIndexAt([1, 2, 3], 9)).toBe(3);
     expect(cutIndexAt([], 9)).toBe(0);
+  });
+  it('tolerates float rounding just below an exact cut time', () => {
+    expect(cutIndexAt([2], 2 - 1e-12)).toBe(1);
+    expect(cutIndexAt([2], 1.9)).toBe(0);
   });
 });
 
@@ -97,6 +108,32 @@ describe('backgroundAt', () => {
   });
 });
 
+describe('export-style sampling', () => {
+  it('shows the post-cut clip on the exact cut frame', () => {
+    // offset 0.1 s and clip start 0.7 s put every bar cut exactly on a 30 fps frame (0.123 would never land on one).
+    const tempo = { bpm: 120, offset: 0.1 };
+    const clipStart = 0.7, dur = 30, fps = 30;
+    const plan = buildCutPlan({ ...on, every: 'bar' }, ['a', 'b', 'c'], null, tempo, clipStart, clipStart + dur);
+    expect(plan.times.length).toBeGreaterThan(5);
+    let checked = 0;
+    for (let i = 0; i < dur * fps; i++) {
+      const t = clipStart + i / fps;
+      const k = plan.times.findIndex((c) => Math.abs(c - t) < 1e-9);
+      if (k < 0) continue;
+      checked++;
+      const bg = backgroundAt(plan, null, 'restart', { t, clipStart, clipT: i / fps });
+      expect(bg.mediaId).toBe(plan.ids[k + 1]);
+      expect(bg.layerTime).toBeGreaterThanOrEqual(0);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+  it('upcomingBackground treats a tolerance-equal cut as already passed', () => {
+    const plan = { times: [2, 4], ids: ['a', 'b', 'c'] };
+    expect(upcomingBackground(plan, 'running', { t: 2 - 1e-12, clipStart: 1, clipT: 1 }, 0.5)).toBeNull();
+    expect(upcomingBackground(plan, 'running', { t: 3.8, clipStart: 1, clipT: 2.8 }, 0.5)).toEqual({ mediaId: 'c', layerTime: 3 });
+  });
+});
+
 describe('upcomingBackground', () => {
   const plan = { times: [2, 4], ids: ['a', 'b', 'c'] };
   const f = (t: number) => ({ t, clipStart: 1, clipT: t - 1 });
@@ -119,6 +156,9 @@ describe('plan helpers', () => {
     const p1 = plan(cuts, media, null, t120, 0, 10);
     expect(plan(cuts, media, null, t120, 0, 10)).toBe(p1);
     expect(plan({ ...cuts, every: 'beat' }, media, null, t120, 0, 10)).not.toBe(p1);
+  });
+  it('the planner returns the empty plan at once when cuts are off', () => {
+    expect(createPlanner()({ ...on, enabled: false, pool: ['a', 'b'] }, media, null, t120, 0, 10)).toBe(EMPTY_PLAN);
   });
   it('summarizePlan', () => {
     expect(summarizePlan(EMPTY_PLAN, 3, 30)).toBe('No cuts');

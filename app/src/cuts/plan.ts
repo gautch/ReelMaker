@@ -1,6 +1,6 @@
 import type { Cuts, Tempo } from '../model/types';
 import type { AnalysisResult } from '../analysis/types';
-import { buildCutPlan, type CutPlan } from './schedule';
+import { buildCutPlan, EMPTY_PLAN, type CutPlan } from './schedule';
 
 export function usablePool(cuts: Cuts, media: { id: string }[]): string[] {
   const have = new Set(media.map((m) => m.id));
@@ -11,6 +11,7 @@ export function createPlanner(): (cuts: Cuts, media: { id: string }[], analysis:
   let key: { cuts: Cuts; analysis: AnalysisResult | null; tempo: Tempo | null; from: number; to: number; pool: string[] } | null = null;
   let cached: CutPlan | null = null;
   return (cuts, media, analysis, tempo, from, to) => {
+    if (!cuts.enabled) return EMPTY_PLAN;
     const pool = usablePool(cuts, media);
     if (cached && key && key.cuts === cuts && key.analysis === analysis && key.tempo === tempo && key.from === from && key.to === to
       && key.pool.length === pool.length && key.pool.every((id, i) => id === pool[i])) return cached;

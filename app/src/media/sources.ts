@@ -120,6 +120,12 @@ function shown(id: string | null, layers: BackgroundLayer[]): BackgroundLayer[] 
   return layers;
 }
 
+/** Forgets the last shown frame and any hold in progress (called when an export ends). */
+export function resetPreviewHold(): void {
+  lastShown = { id: null, layers: [] };
+  holdId = null;
+}
+
 export function previewLayers(item: MediaItem | null, layerTime: number, playing: boolean): BackgroundLayer[] {
   if (!item || item.kind === 'image') pauseOthers(null);
   if (!item) return shown(null, []);
@@ -138,7 +144,8 @@ export function previewLayers(item: MediaItem | null, layerTime: number, playing
   const ready = layers.every((l) => src.elements[l.slot].readyState >= 2);
   if (!ready && lastShown.id !== item.id && lastShown.layers.length > 0) {
     const now = performance.now();
-    if (holdId !== item.id) { holdId = item.id; holdSince = now; }
+    if (holdId === null) holdSince = now; // only a new run starts the clock, so chained holds stay within the cap
+    holdId = item.id;
     if (now - holdSince < HOLD_MAX_MS) return lastShown.layers;
   }
   return shown(item.id, out);
@@ -149,7 +156,9 @@ export async function exportLayers(item: MediaItem | null, layerTime: number): P
   if (item.kind === 'image') {
     let bm = exportBitmaps.get(item.id);
     if (!bm) {
-      bm = await createImageBitmap(item.file);
+      // Decoded so the short edge covers the largest output canvas (1920) without keeping a full-size photo in memory.
+      const scale = Math.min(1, 1920 / Math.min(item.width, item.height));
+      bm = await createImageBitmap(item.file, { resizeWidth: Math.round(item.width * scale), resizeHeight: Math.round(item.height * scale), resizeQuality: 'high' });
       if (released.has(item.id)) { bm.close(); throw new Error('Media was removed during export'); }
       exportBitmaps.set(item.id, bm);
     }
@@ -159,6 +168,12 @@ export async function exportLayers(item: MediaItem | null, layerTime: number): P
   const layers = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE);
   await src.frameAt(layers);
   return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
+}
+
+/** Closes every bitmap decoded for export. */
+export function clearExportCache(): void {
+  for (const bm of exportBitmaps.values()) bm.close();
+  exportBitmaps.clear();
 }
 
 export function hasImageFailed(id: string): boolean { return failedImages.has(id); }

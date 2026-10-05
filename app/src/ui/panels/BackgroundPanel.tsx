@@ -58,6 +58,8 @@ export function BackgroundPanel() {
     summary = summarizePlan(planner(cuts, media, analysis, project.tempo, w.start, w.start + w.duration), pool.length, w.duration);
   }
 
+  const noteShown = pool.length < 2 || (drum && !analysis) || (!drum && !project.tempo);
+
   const size = previewSize(ratio);
   const tight = selected ? cropTightness(selected.width, selected.height, size.width, size.height) < 0.4 : false;
 
@@ -93,7 +95,7 @@ export function BackgroundPanel() {
                 {cuts.enabled && at >= 0 && <span className="bin-order" aria-hidden="true">{at + 1}</span>}
                 {cuts.enabled && (
                   <button
-                    className="bin-pool" aria-pressed={at >= 0} aria-label={at >= 0 ? 'Remove from cut pool' : 'Add to cut pool'} disabled={exporting}
+                    className="bin-pool" aria-pressed={at >= 0} aria-label={at >= 0 ? `Remove ${m.name} from cut pool` : `Add ${m.name} to cut pool`} disabled={exporting}
                     onClick={(e) => { e.stopPropagation(); setCuts((c) => togglePool(c, m.id)); }}
                   >{at >= 0 ? '\u2212' : '+'}</button>
                 )}
@@ -164,7 +166,7 @@ export function BackgroundPanel() {
               {pool.length < 2 && <p className="kv"><span className="ovr">NOTE</span> Add at least two clips to the pool.</p>}
               {drum && !analysis && <p className="kv"><span className="ovr">NOTE</span> Run analysis (load a track) to cut on drum hits.</p>}
               {!drum && !project.tempo && <p className="kv"><span className="ovr">NOTE</span> Set a tempo to cut on the beat grid.</p>}
-              {summary && <p className="readout cuts-summary">{summary}</p>}
+              {summary && !noteShown && <p className="readout cuts-summary">{summary}</p>}
             </>
           )}
         </div>
