@@ -7,6 +7,7 @@ import { formatTime } from '../../model/format';
 import { defaultProject } from '../../model/types';
 import { useStore, type AudioState } from '../../state/store';
 import { runAnalysis, cancelAnalysis } from '../../analysis/controller';
+import { TempoPanel } from './TempoPanel';
 
 export function AudioPanel() {
   const audio = useStore((s) => s.audio);
@@ -48,6 +49,7 @@ export function AudioPanel() {
 
   return (
     <div>
+      <TempoPanel />
       <div className="group">
         <h4>Final mix</h4>
         <div

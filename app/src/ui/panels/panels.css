@@ -11,3 +11,10 @@
 .bin img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .ovr { display: inline-block; font: 400 var(--text-label) var(--font-mono); background: var(--color-gold); color: var(--color-black); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
 .dropzone.over { border-color: var(--color-blue); }
+.tempo-big { font: 700 var(--text-display-xl) var(--font-display); line-height: 1; letter-spacing: 0.01em; }
+.tempo-unit { font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); margin-left: var(--space-2); }
+.tstatus { display: inline-block; width: 8px; height: 8px; margin-right: var(--space-2); background: var(--color-grey-400); }
+.tstatus.ok { background: var(--color-success); }
+.tstatus.low { background: var(--color-gold); }
+.tstatus.user { background: var(--color-blue); }
+input.invalid { border-color: var(--color-red); }
