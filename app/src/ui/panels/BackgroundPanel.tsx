@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import './panels.css';
 import { patchCuts, reshuffle, togglePool } from '../../cuts/edit';
 import { createPlanner, summarizePlan, usablePool } from '../../cuts/plan';
+import { createClockPlanner, summarizeFlips } from '../../direction/clock';
 import { cropTightness } from '../../media/crop';
 import { filesFromDataTransfer, importFiles } from '../../media/import';
 import { preloadImage } from '../../media/sources';
 import { clipWindow } from '../../model/clip';
 import { previewSize } from '../../model/ratio';
-import type { Cuts } from '../../model/types';
+import type { Cuts, Direction } from '../../model/types';
 import { useStore } from '../../state/store';
 import { RailSlider } from '../controls/RailSlider';
 import { CUT_EVERY, ORDERS, PLAYBACKS } from './cutsLabels';
@@ -30,6 +31,8 @@ export function BackgroundPanel() {
   const analysis = useStore((s) => s.analysis);
   const cuts = project.cuts;
   const planner = useMemo(() => createPlanner(), []);
+  const clockPlanner = useMemo(() => createClockPlanner(), []);
+  const direction = project.direction;
   const selectedId = project.background.mediaId;
   const [tag, setTag] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -59,6 +62,18 @@ export function BackgroundPanel() {
   }
 
   const noteShown = pool.length < 2 || (drum && !analysis) || (!drum && !project.tempo);
+
+  const setDirection = (patch: Partial<Direction>) => update((p) => ({ ...p, direction: { ...p.direction, ...patch } }));
+  const hasVideo = media.some((m) => m.kind === 'video');
+  const flipDrum = DRUM_TRIGGERS.includes(direction.every);
+  const flipNote = (flipDrum && !analysis) || (!flipDrum && !project.tempo);
+  let flipSummary: string | null = null;
+  if (direction.enabled && audio && !flipNote) {
+    const w = clipWindow(project, audio.duration);
+    const clock = clockPlanner(direction, analysis, project.tempo, w.start, w.start + w.duration);
+    const text = summarizeFlips(clock ? clock.flips : [], w.duration);
+    flipSummary = text.charAt(0).toUpperCase() + text.slice(1);
+  }
 
   const size = previewSize(ratio);
   const tight = selected ? cropTightness(selected.width, selected.height, size.width, size.height) < 0.4 : false;
@@ -175,6 +190,31 @@ export function BackgroundPanel() {
           )}
         </div>
       </fieldset>
+      {hasVideo && (
+        <fieldset className="direct-set cuts-set" disabled={exporting} inert={exporting} aria-disabled={exporting}>
+          <div className="group">
+            <h4>Direction</h4>
+            <div className="chips">
+              <button className="chip" aria-pressed={direction.enabled} onClick={() => setDirection({ enabled: !direction.enabled })}>Flip direction</button>
+            </div>
+            {direction.enabled && (
+              <>
+                <label className="cuts-row">
+                  <span>Flip every</span>
+                  <select value={direction.every} onChange={(e) => setDirection({ every: e.target.value as Direction['every'] })}>
+                    {CUT_EVERY.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </label>
+                <RailSlider label="Minimum gap" value={direction.minGap} min={0.2} max={4} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => setDirection({ minGap: v })} />
+                <p className="kv">Reversed sections of long videos may look steppy in the preview; the export is exact.</p>
+                {flipDrum && !analysis && <p className="kv"><span className="ovr">NOTE</span> Run analysis (load a track) to flip on drum hits.</p>}
+                {!flipDrum && !project.tempo && <p className="kv"><span className="ovr">NOTE</span> Set a tempo to flip on the beat grid.</p>}
+                {flipSummary && <p className="readout cuts-summary">{flipSummary}</p>}
+              </>
+            )}
+          </div>
+        </fieldset>
+      )}
     </div>
   );
 }
