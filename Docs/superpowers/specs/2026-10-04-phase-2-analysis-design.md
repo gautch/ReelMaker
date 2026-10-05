@@ -161,3 +161,5 @@ Recorded at the Phase 2 acceptance pass.
 5. **View-only controls.** The timeline grid and the lane Mute buttons only affect the view; they do not change the audio or the export.
 6. **Review-found fixes to the plan's own code.** Confidence runner-up bug, downbeat measure, phantom snare/hat classification, silent bars distorting section features, encoding glitches, and `.tl-over` overlay positioning.
 7. **Known gaps carried forward.** Lane/overlay border offset of 1-2 px; lanes are not scrubbable; the level gate is untested on dynamic tracks; `vite-node`, used by the sample script, is only a transitive dev dependency of Vitest.
+
+- Known limitation: a lone start-up transient on a rhythm-free tone (for example a constant sine) can produce a spurious tempo at low confidence (about 0.46 for a 220 Hz sine in testing). It is only visible as low confidence (gold status and "CHECK THE TEMPO"); the user corrects it with Set BPM. A tempo with no onset information at all is rejected (analysis fails with a notice).
