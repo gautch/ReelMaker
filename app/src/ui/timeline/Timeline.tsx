@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './timeline.css';
 import { transport } from '../../audio/transport';
 import { clipPeaks } from '../../audio/peaks';
@@ -7,8 +7,9 @@ import type { DrumLane } from '../../analysis/types';
 import { clipWindow, snapClipStart, snapStartToBars } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import { useStore, type GridMode } from '../../state/store';
+import { createPlanner } from '../../cuts/plan';
 import { LaneCanvas } from './LaneCanvas';
-import { gridLines, sectionColorVar, sectionRects, visibleTicks } from './lanes';
+import { gridLines, sectionColorVar, sectionRects, visibleCutTicks, visibleTicks } from './lanes';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -31,6 +32,9 @@ export function Timeline() {
   const muted = useStore((s) => s.mutedLanes);
   const toggleLane = useStore((s) => s.toggleLane);
   const updateProject = useStore((s) => s.updateProject);
+  const cuts = useStore((s) => s.project.cuts);
+  const media = useStore((s) => s.media);
+  const planner = useMemo(() => createPlanner(), []);
   const area = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLDivElement>(null);
@@ -174,6 +178,8 @@ export function Timeline() {
   const gripDrag = useRef<{ x: number; start: number } | null>(null);
   const win = audio ? clipWindow({ clip, tempo }, audio.duration) : { start: 0, duration: 0 };
 
+  const plan = cuts.enabled ? planner(cuts, media, analysis, tempo, win.start, win.start + win.duration) : null;
+
   if (!audio) {
     return (
       <div className="tl-empty">
@@ -217,6 +223,11 @@ export function Timeline() {
     }
     ctx.globalAlpha = 1;
   };
+  const drawCuts = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    if (!plan) return;
+    ctx.fillStyle = cssVar('--viz-clip-edge');
+    for (const x of visibleCutTicks(plan.times, vp, w)) ctx.fillRect(x - 1, 6, 2, h - 12);
+  };
   const GRID_MODES: { id: GridMode; label: string }[] = [{ id: 'none', label: 'None' }, { id: 'bars', label: 'Bars' }, { id: 'beats', label: 'Beats' }];
 
   return (
@@ -250,6 +261,13 @@ export function Timeline() {
 
           <div className="tl-lab">SECTIONS</div>
           <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawSections} deps={[analysis, tempo, vp, audio]} /></div>
+
+          {cuts.enabled && (
+            <div className="tl-lane-row" style={{ display: 'contents' }}>
+              <div className="tl-lab">CUTS</div>
+              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[plan, vp]} /></div>
+            </div>
+          )}
 
           {LANES.map((l) => (
             <div className="tl-lane-row" key={l.name} style={{ display: 'contents' }}>
