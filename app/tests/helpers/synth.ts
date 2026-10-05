@@ -8,7 +8,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export interface Segment { bars: number; kick?: boolean; snare?: boolean; hat?: boolean; gain?: number; silent?: boolean; bass?: boolean }
+export interface Segment { bars: number; kick?: boolean; snare?: boolean; hat?: boolean; gain?: number; silent?: boolean; bass?: boolean; bassline?: boolean }
 export interface SongOptions { bpm: number; offset: number; segments: Segment[]; sampleRate?: number }
 
 export function songFromSegments(o: SongOptions): Float32Array {
@@ -34,6 +34,13 @@ export function songFromSegments(o: SongOptions): Float32Array {
       return amp * (0.9 * y + 0.35 * Math.sin(2 * Math.PI * 250 * tt) + 0.2 * Math.sin(2 * Math.PI * 400 * tt)) * Math.exp(-tt * 28);
     });
   };
+  // Sub-bass note: 25 ms linear attack then exponential decay, 0.2 s long.
+  const bassNote = (t: number, hz: number, amp: number) => {
+    add(t, 0.2, (tt) => {
+      const env = tt < 0.025 ? tt / 0.025 : Math.exp(-(tt - 0.025) * 12);
+      return amp * env * Math.sin(2 * Math.PI * hz * tt);
+    });
+  };
   const hat = (t: number, amp: number) => {
     let y = 0;
     add(t, 0.05, (tt) => { const x = rnd() * 2 - 1; y += 0.5 * (x - y); return amp * (x - y) * Math.exp(-tt * 90); });
@@ -49,6 +56,7 @@ export function songFromSegments(o: SongOptions): Float32Array {
         if (seg.kick ?? true) kick(t, g * (inBar === 0 ? 1 : 0.65));
         if ((seg.snare ?? false) && (inBar === 1 || inBar === 3)) snare(t, g * 0.8);
         if (seg.hat ?? false) hat(t + beatLen / 2, g * 0.6);
+        if (seg.bassline) for (let s = 0; s < 4; s++) bassNote(t + (s * beatLen) / 4, s % 2 === 0 ? 41 : 55, 0.7 * g);
       }
       if (seg.bass) {
         const i0 = Math.round((o.offset + bar0 * 4 * beatLen) * sr);
@@ -61,12 +69,12 @@ export function songFromSegments(o: SongOptions): Float32Array {
   return out;
 }
 
-export interface DrumOptions { bpm: number; offset: number; seconds: number; kick?: boolean; snare?: boolean; hat?: boolean; bass?: boolean; gaps?: [number, number][]; sampleRate?: number }
+export interface DrumOptions { bpm: number; offset: number; seconds: number; kick?: boolean; snare?: boolean; hat?: boolean; bass?: boolean; bassline?: boolean; gaps?: [number, number][]; sampleRate?: number }
 
 export function drumPattern(o: DrumOptions): Float32Array {
   const sr = o.sampleRate ?? 22050;
   const bars = Math.ceil((o.seconds * o.bpm) / 240);
-  const full = songFromSegments({ bpm: o.bpm, offset: o.offset, sampleRate: sr, segments: [{ bars, kick: o.kick ?? true, snare: o.snare ?? false, hat: o.hat ?? false, bass: o.bass ?? false }] });
+  const full = songFromSegments({ bpm: o.bpm, offset: o.offset, sampleRate: sr, segments: [{ bars, kick: o.kick ?? true, snare: o.snare ?? false, hat: o.hat ?? false, bass: o.bass ?? false, bassline: o.bassline ?? false }] });
   const out = full.slice(0, Math.round(o.seconds * sr));
   for (const [a, b] of o.gaps ?? []) out.fill(0, Math.round(a * sr), Math.min(out.length, Math.round(b * sr)));
   return out;

@@ -60,6 +60,16 @@ describe('pickHits', () => {
     expect(k.hat.length).toBeLessThanOrEqual(0.25 * k.kick.length);
   });
 
+  it('does not report bass notes as kicks', () => {
+    const spec = computeSpectrum(drumPattern({ bpm, offset, seconds: 30, snare: true, hat: true, bassline: true }), sr);
+    const k = pickHits(spec).kick;
+    const trueKicks = beats(() => true);
+    expect(k.length).toBeLessThanOrEqual(1.5 * trueKicks.length);
+    expect(recall(k, trueKicks)).toBeGreaterThanOrEqual(0.8);
+    const near = k.filter((x) => trueKicks.some((t) => Math.abs(x.t - t) <= 0.04)).length;
+    expect(near / k.length).toBeGreaterThanOrEqual(0.6);
+  });
+
   it('finds nothing in silence', () => {
     const s = pickHits(computeSpectrum(new Float32Array(sr * 5), sr));
     expect(s.kick.length + s.snare.length + s.hat.length).toBe(0);

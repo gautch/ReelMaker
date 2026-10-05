@@ -51,6 +51,13 @@ describe('estimateTempo on synthetic drum loops', () => {
     expect(Math.abs(signedOffsetDelta(e.offset, 0.21, 140))).toBeLessThanOrEqual(0.03);
   });
 
+  it('still finds tempo and offset with a 16th-note sub-bass line', () => {
+    const e = estimate(drumPattern({ bpm: 140, offset: 0.21, seconds: 40, snare: true, hat: true, bassline: true }));
+    expect(Math.abs(e.bpm - 140)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(signedOffsetDelta(e.offset, 0.21, 140))).toBeLessThanOrEqual(0.03);
+    expect(e.confidence).toBeGreaterThanOrEqual(0.5);
+  });
+
   it('returns a low-confidence fallback for a too-short spectrum', () => {
     const e = estimate(drumPattern({ bpm: 140, offset: 0.2, seconds: 1.5, snare: true, hat: true }));
     expect(e.confidence).toBeLessThanOrEqual(0.5);
