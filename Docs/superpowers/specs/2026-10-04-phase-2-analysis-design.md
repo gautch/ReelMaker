@@ -121,3 +121,45 @@ Analysis never blocks the app.
 - Whether the library decision holds after the spike (own detection versus Essentia.js).
 - Exact section label heuristics and thresholds will be tuned on the two reference tracks; the user reviews the results and may adjust.
 - Which beat is "beat 1" is a guess; nudge is the correction. Revisit if the guess is wrong often.
+
+## Spike result (2026-10-04, first measurement, no tuning)
+
+`npm run analyze:samples` on the full mixes in `Docs/Sample Tracks` (22,050 Hz mono, own detector).
+
+| Track | Detected BPM | Expected | Confidence | Analysis time | Hits (kick / snare / hat) | Kicks within 40 ms of the grid |
+| --- | --- | --- | --- | --- | --- | --- |
+| Untitled-441 - Get Weird (137 s) | 140.0 | 140 | 76% | 1.3 s | 879 / 268 / 329 | 23% (median 102 ms) |
+| Untitled-455 - Shut The Whole World Out (172 s) | 146.8 | 148 | 85% | 1.6 s | 1338 / 238 / 370 | 20% (median 102 ms) |
+
+Reading: analysis time is far under the 10 s target. Get Weird's BPM is right; Shut The Whole World Out is 1.2 BPM low (a 0.8% error drifts the grid by about 1.4 s over the track). The kick lane has about 2.7 hits per beat (879 kicks against roughly 320 beats), and its alignment to the grid equals random (a quarter-beat median is about 107 ms), so on real music the low band fires on bass notes and sub-bass movement as well as kicks. Sections: 11 for Get Weird and 10 for Shut The Whole World Out, plausible but not yet checked against the user's knowledge of the tracks.
+
+### After tuning against the Drums stems (Task 6b, 2026-10-04)
+
+Measured with `npm run analyze:samples`: the same detector runs on each track's Drums stem and its hits are the reference for the mix (tolerance 40 ms; a proxy for ground truth, used only by the local dev script).
+
+| Track | BPM mix / stem / expected | Kick P / R | Snare P / R | Hat P / R | Hits (kick / snare / hat) | Kicks within 40 ms of the grid | Analysis (per 4 min) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Get Weird, before | 140 / 140 / 140 | 0.18 / 0.69 | 0.50 / 0.66 | 0.46 / 0.87 | 879 / 268 / 329 | 23% | 3.0 s |
+| Get Weird, after | 140 / 140 / 140 | 0.72 / 1.00 | 0.51 / 0.67 | 0.46 / 0.87 | 100 / 275 / 329 | 75% | 2.7 s |
+| Shut The Whole World Out, before | 146.8 / 146.8 / 148 | 0.44 / 0.66 | 0.75 / 0.61 | 0.59 / 0.79 | 1338 / 238 / 370 | 20% | 2.6 s |
+| Shut The Whole World Out, after | 146.8 / 146.8 / 148 | 0.79 / 0.93 | 0.75 / 0.61 | 0.59 / 0.79 | 191 / 239 / 370 | 28% | 2.6 s |
+
+Approach (kick lane only; tempo, snare and hat unchanged): the kick envelope is the low band's linear-magnitude flux (only loud low attacks count; log flux made a snare's quiet low body and every bass note look like a kick), weighted by a saturating mid-band click term; peaks must also show a 6 dB rise in the 100-165 Hz punch band over the preceding ~80 ms (a sustained or sub bass does not re-attack there) and reach within 12 dB of the track's loud low level. The baseline stem reference was itself polluted (on Get Weird a quarter of its "kicks" were the halftime snare), so the kick counts dropped on both sides; a fixed stem-kick check independent of the detector gives P 0.65 / R 0.93 (Get Weird) and P 0.80 / R 0.62 (Shut The Whole World Out).
+
+Tempo: Shut The Whole World Out does not have a constant tempo. Local grid fits on its Drums stem give about 146.7 BPM from 0:18 to 1:10, a gradual rise to about 148.9 by 2:12 (the long drop averages about 148), then about 146.5-147.5 for the last section. Every whole-track fit tried (finer phase step, wider refinement, an onset function built from the detected kick and snare hits, stem instead of mix) returns 146.75, so the "148" target is the drop's tempo, not a property of the whole track. A single grid cannot follow it (the spec excludes tempo changes); Set BPM to 148 aligns the drop but drifts in the first half.
+
+Remaining weaknesses: the snare lane still fires on many kicks' clicks (stem snare and kick lanes overlap); hat precision is about 0.46-0.59; kicks masked by a loud bass with no visible click are missed (about a third of Shut The Whole World Out's stem kicks by the fixed check); quiet kicks more than 12 dB below the loudest are dropped by design.
+
+## Deviations and follow-ups
+
+Recorded at the Phase 2 acceptance pass.
+
+1. **Tempo model.** One constant tempo per track. The user chose this at the Task 6b gate even though Shut The Whole World Out drifts 146.7 -> 148.9 -> 146.5 BPM. Set BPM plus a grid nudge is the correction; a tempo map is out of scope.
+2. **Downbeat.** The downbeat is chosen from the low-band onset rise (not spectral flux or an energy peak). Confidence is scaled down for very short inputs.
+3. **Drum lanes.** Classification is by spectral balance: a snare needs mid >= high, a hat needs high >= mid. The kick lane uses linear low-band flux with a click weight, a 6 dB punch rise and a 12 dB level gate. All of this was tuned on the two reference tracks plus synthetic audio, so other material (sub-only 808 kicks, dense mid sections, very dynamic tracks, fast kick rolls) may need retuning.
+4. **Section labels.** Labels come from percentile-relative heuristics and are guesses. The first section is always `intro`, quiet verses may read as `break`, and builds are judged by loudness slope only.
+5. **View-only controls.** The timeline grid and the lane Mute buttons only affect the view; they do not change the audio or the export.
+6. **Review-found fixes to the plan's own code.** Confidence runner-up bug, downbeat measure, phantom snare/hat classification, silent bars distorting section features, encoding glitches, and `.tl-over` overlay positioning.
+7. **Known gaps carried forward.** Lane/overlay border offset of 1-2 px; lanes are not scrubbable; the level gate is untested on dynamic tracks; `vite-node`, used by the sample script, is only a transitive dev dependency of Vitest.
+
+- Known limitation: a lone start-up transient on a rhythm-free tone (for example a constant sine) can produce a spurious tempo at low confidence (about 0.46 for a 220 Hz sine in testing). It is only visible as low confidence (gold status and "CHECK THE TEMPO"); the user corrects it with Set BPM. A tempo with no onset information at all is rejected (analysis fails with a notice).

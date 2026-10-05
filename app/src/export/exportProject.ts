@@ -3,7 +3,7 @@ import { frameState } from '../engine/frameState';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
 import type { MediaItem } from '../media/mediaTypes';
 import { exportLayers } from '../media/sources';
-import { clipDuration } from '../model/clip';
+import { clipWindow } from '../model/clip';
 import { canvasSize } from '../model/ratio';
 import type { Project, Ratio } from '../model/types';
 import { renderFrame } from '../renderer/renderFrame';
@@ -22,8 +22,9 @@ export interface ExportRequest {
 export async function exportProject(req: ExportRequest): Promise<string[]> {
   const { project, audio } = req;
   await loadTypeface(getTypeface(project.typefaceId));
-  const dur = clipDuration(project.clip.length, audio.duration);
-  const clipStart = project.clip.length === 'full' ? 0 : project.clip.start;
+  const w = clipWindow(project, audio.duration);
+  const dur = w.duration;
+  const clipStart = w.start;
   const columns = clipPeaks(audio.peaks, clipStart, dur, WAVE_COLUMNS);
   const item = req.media.find((m) => m.id === project.background.mediaId) ?? null;
   const written: string[] = [];

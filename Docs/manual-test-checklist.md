@@ -20,3 +20,21 @@ Run on the target machine (Windows, Chrome or Edge). Tick each item.
 - [ ] 60 fps export works.
 - [ ] Open in Firefox or Safari: clear unsupported-browser message.
 - [ ] Offline test: disconnect the network, reload the built app (`npm run preview`): everything works, fonts included.
+
+## Phase 2 (analysis)
+
+Run on the target machine (Chrome or Edge on Windows) with the sample tracks.
+
+- [ ] Load "Untitled-441 - Get Weird" (full mix): Tempo shows 140 BPM within 0.5 and a green confidence square; the analysis progress bar runs and the UI stays responsive.
+- [ ] Load "Untitled-455 - Shut The Whole World Out" (full mix): Tempo shows 148 BPM within 0.5.
+- [ ] If a tempo is wrong: Half, Double, Set BPM (type a value, Apply) and Grid offset (Earlier / Later, Shift for 1 ms) fix it, and the grid updates instantly.
+- [ ] With GRID on Bars and then Beats, the kick ticks sit on the grid lines on both tracks; after at most one nudge the bar lines land on the downbeat.
+- [ ] SECTIONS lane shows bands with guessed labels on both tracks, including the stops in Get Weird (labelled Break).
+- [ ] KICK / SNARE / HATS lanes show ticks; Mute hides a lane's ticks and un-muting brings them back.
+- [ ] Re-analyze after editing the tempo asks "Replace your tempo with a fresh detection?"; Keep leaves the tempo, Replace restores the detected one.
+- [ ] The Text panel's Tempo field follows the BPM until you type in it; after typing it no longer changes.
+- [ ] The 30s clip chip becomes a whole number of bars (for example 18 bars at 140 BPM); the grip reads "CLIP bar N -> M" and snaps to bar lines while dragging; the clip info above the preview shows the bar count.
+- [ ] Export the 30s clip: the file starts on a bar line, audio and video are in sync, and the file length matches the bar count (about 30.9 s at 140 BPM).
+- [ ] Changing BPM or the offset re-snaps the clip start to the nearest bar.
+- [ ] Load a very short file (under 8 s) or silence: a gold notice says to type a BPM, the grid stays hidden until you set one, clips use whole seconds, and everything else still works.
+- [ ] Loading a second track while the first is still analysing does not show the first track's results.

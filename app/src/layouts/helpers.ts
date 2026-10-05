@@ -43,7 +43,7 @@ export function fitTitle(text: string, startSize: number, maxW: number, charW: n
 
 export function metaText(i: LayoutInput): string {
   const t = i.text;
-  return [t.artist, t.showTempo ? t.tempo : '', t.showTempo ? t.key : ''].filter(Boolean).join('  ·  ').toUpperCase();
+  return [t.artist, t.showTempo ? t.tempo : '', t.showTempo ? t.key : ''].filter(Boolean).join('  \u00b7  ').toUpperCase();
 }
 
 interface TOpts { bold?: boolean; fill?: string; align?: 'left' | 'center' | 'right'; meta?: boolean; spacing?: number; alpha?: number }

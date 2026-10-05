@@ -5,7 +5,9 @@ import { transport } from '../../audio/transport';
 import { availableLengths, snapClipStart, clipDuration } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import { defaultProject } from '../../model/types';
-import { useStore } from '../../state/store';
+import { useStore, type AudioState } from '../../state/store';
+import { runAnalysis, cancelAnalysis } from '../../analysis/controller';
+import { TempoPanel } from './TempoPanel';
 
 export function AudioPanel() {
   const audio = useStore((s) => s.audio);
@@ -22,7 +24,10 @@ export function AudioPanel() {
       transport.pause();
       const { buffer, peaks } = await decodeAudioFile(file, transport.ctx);
       transport.load(buffer);
-      setAudio({ fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, peaks, buffer });
+      const state: AudioState = { fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, peaks, buffer };
+      cancelAnalysis();
+      useStore.getState().beginNewTrack();
+      setAudio(state);
       const title = file.name.replace(/\.[^.]+$/, '');
       updateProject((p) => {
         const lengths = availableLengths(buffer.duration);
@@ -33,6 +38,7 @@ export function AudioPanel() {
           text: p.text.title === defaultProject.text.title ? { ...p.text, title } : p.text,
         };
       });
+      runAnalysis(state);
       setNotice(null);
     } catch {
       setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`, 'error');
@@ -43,6 +49,7 @@ export function AudioPanel() {
 
   return (
     <div>
+      <TempoPanel />
       <div className="group">
         <h4>Final mix</h4>
         <div
@@ -54,7 +61,7 @@ export function AudioPanel() {
           {audio ? (
             <>
               <h3>{audio.fileName}</h3>
-              <p className="kv">{formatTime(audio.duration)} · {Math.round(audio.sampleRate / 1000)} kHz</p>
+              <p className="kv">{formatTime(audio.duration)}{' \u00b7 '}{Math.round(audio.sampleRate / 1000)} kHz</p>
             </>
           ) : (
             <>
@@ -62,7 +69,7 @@ export function AudioPanel() {
               <p>Drop your final mix here. It stays on this machine.</p>
             </>
           )}
-          <button className="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Reading…' : audio ? 'Replace audio' : 'Choose audio file'}</button>
+          <button className="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Reading\u2026' : audio ? 'Replace audio' : 'Choose audio file'}</button>
           <input ref={input} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ''; }} />
         </div>
       </div>

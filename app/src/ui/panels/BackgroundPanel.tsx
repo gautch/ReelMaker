@@ -72,7 +72,7 @@ export function BackgroundPanel() {
       {selected && (
         <div className="group">
           <h4>Selected</h4>
-          <p className="kv">{selected.name} · {selected.width}×{selected.height}</p>
+          <p className="kv">{selected.name}{' \u00b7 '}{selected.width}{'\u00d7'}{selected.height}</p>
           {tight && <p className="kv"><span className="ovr">Tight crop</span> Drag the preview to move the focus point.</p>}
           {isOverridden(project, ratio, 'focus') && (
             <div className="chips" style={{ marginBottom: 'var(--space-3)' }}>

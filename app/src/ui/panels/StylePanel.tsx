@@ -40,7 +40,7 @@ export function StylePanel() {
         </div>
       </div>
       <div className="group">
-        <h4>Adjust · {ratio}</h4>
+        <h4>Adjust{' \u00b7 '}{ratio}</h4>
         <RailSlider label="Darken" value={Math.round(d.darken * 100)} min={0} max={100} step={1} onChange={(v) => setDial('darken', v / 100)} />
         {overrideToggle('darken')}
         <RailSlider label="Text size" value={Math.round(d.textScale * 100)} min={50} max={200} step={5} onChange={(v) => setDial('textScale', v / 100)} format={(v) => `${v}%`} />

@@ -43,7 +43,7 @@
   --text-label:       14px;
   --text-caption:     11px;
 
-  /* Font Weights — max 700 */
+  /* Font Weights - max 700 */
   --weight-regular:   400;
   --weight-medium:    500;
   --weight-semibold:  600;
@@ -60,7 +60,7 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Border Radius — Braun-inspired: sharp with minimal rounding */
+  /* Border Radius - Braun-inspired: sharp with minimal rounding */
   --radius-none: 0px;
   --radius-sm:   2px;
   --radius-md:   4px;
