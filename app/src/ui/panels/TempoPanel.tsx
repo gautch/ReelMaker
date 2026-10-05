@@ -45,11 +45,11 @@ export function TempoPanel() {
     <div>
       <div className="group">
         <h4>Tempo</h4>
-        <div><span className="tempo-big">{tempo ? formatBpm(tempo.bpm) : '—'}</span><span className="tempo-unit">BPM</span></div>
+        <div><span className="tempo-big">{tempo ? formatBpm(tempo.bpm) : '\u2014'}</span><span className="tempo-unit">BPM</span></div>
         <p className="kv">
           <i className={`tstatus ${cs}`} />
           {cs === 'user' ? 'SET BY YOU' : cs === 'none' ? (running ? 'ANALYZING' : 'NO DETECTION') : `CONFIDENCE ${Math.round((conf ?? 0) * 100)}%`}
-          {cs === 'low' && ' · CHECK THE TEMPO'}
+          {cs === 'low' && ' \u00b7 CHECK THE TEMPO'}
         </p>
         {conf !== null && <SegBar value={conf} label="Detection confidence" />}
         <div className="chips" style={{ marginTop: 'var(--space-3)' }}>
@@ -92,7 +92,7 @@ export function TempoPanel() {
         {confirming ? (
           <div className="chips" style={{ marginTop: 'var(--space-3)' }}>
             <span className="kv" style={{ margin: 0 }}>Replace your tempo with a fresh detection?</span>
-            <button className="btn" onClick={reanalyze}>Replace</button>
+            <button className="btn" disabled={running} onClick={reanalyze}>Replace</button>
             <button className="btn ghost" onClick={() => setConfirming(false)}>Keep</button>
           </div>
         ) : (

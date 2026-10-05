@@ -61,7 +61,7 @@ export function AudioPanel() {
           {audio ? (
             <>
               <h3>{audio.fileName}</h3>
-              <p className="kv">{formatTime(audio.duration)} · {Math.round(audio.sampleRate / 1000)} kHz</p>
+              <p className="kv">{formatTime(audio.duration)} \u00b7 {Math.round(audio.sampleRate / 1000)} kHz</p>
             </>
           ) : (
             <>
@@ -69,7 +69,7 @@ export function AudioPanel() {
               <p>Drop your final mix here. It stays on this machine.</p>
             </>
           )}
-          <button className="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Reading…' : audio ? 'Replace audio' : 'Choose audio file'}</button>
+          <button className="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Reading\u2026' : audio ? 'Replace audio' : 'Choose audio file'}</button>
           <input ref={input} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ''; }} />
         </div>
       </div>
