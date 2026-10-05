@@ -1,3 +1,5 @@
+import { presetReaction } from './reactionPresets';
+
 export type Ratio = '9:16' | '16:9';
 export type Position = 'top' | 'center' | 'bottom';
 export type ClipLength = 15 | 30 | 60 | 'full';
@@ -14,6 +16,14 @@ export interface BackgroundRef { mediaId: string | null; focus: Focus }
 export interface Tempo { bpm: number; offset: number } // offset: seconds of beat 1 of a bar, in [0, barLength)
 export type RatioOverride = Partial<Dials> & { focus?: Focus };
 
+export type SignalSource = 'kick' | 'snare' | 'hat' | 'low' | 'mid' | 'high' | 'beatPhase' | 'barPhase';
+export type DialId = 'darken' | 'flash' | 'zoom' | 'textScale' | 'waveGain';
+export type Curve = 'linear' | 'ease' | 'exp';
+export type ReactionPreset = 'off' | 'subtle' | 'punchy' | 'heavy' | 'custom';
+export type TextSwapMode = 'off' | 'bar' | '2bars' | 'kick';
+export interface Mapping { id: string; dial: DialId; source: SignalSource; amount: number; curve: Curve; attack: number; release: number; threshold: number; invert: boolean }
+export interface Reaction { preset: ReactionPreset; mappings: Mapping[]; textSwap: TextSwapMode }
+
 export interface Project {
   text: TextFields;
   layoutId: LayoutId;
@@ -25,6 +35,8 @@ export interface Project {
   clip: { start: number; length: ClipLength };
   background: BackgroundRef;
   tempo: Tempo | null;
+  reaction: Reaction;
+  textAlternates: string[]; // two slots, may be empty strings
 }
 
 export const defaultProject: Project = {
@@ -38,4 +50,6 @@ export const defaultProject: Project = {
   clip: { start: 0, length: 30 },
   background: { mediaId: null, focus: { x: 0.5, y: 0.5 } },
   tempo: null,
+  reaction: presetReaction('subtle'),
+  textAlternates: ['', ''],
 };
