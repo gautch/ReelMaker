@@ -81,3 +81,28 @@ Timeline: a thin **FLIPS** lane under the CUTS lane (or under SECTIONS if cuts a
 - Export-frame test (like the late-cut regression): a flip landing exactly on a 30 fps frame is reflected on that frame (use the same `+ 1e-6` tolerance).
 - Existing tests and snapshots unchanged with Direction off.
 - Manual checklist: flips land on the beat grid; reverse looks right in preview and export; no black frames at loop ends in either direction; preview steppiness acceptable on real video; export matches preview at a flip; export time against the baselines.
+
+## Deviations and follow-ups
+
+What was built differs from the design above in these ways.
+
+- `loopLayers(t, length, fade)` takes a signed position and needs no `reverse` flag. Negative positions fold into the cycle, and the crossfade mapping is already symmetrical, so the flag the design called for was unnecessary.
+- Hard jump at position 0: the first time the signed position crosses 0 (a reversed stretch running back past the clip start) the picture jumps hard, because there is no earlier cycle to fade from. Later wraps crossfade as usual. Flips that are equal in length never reach position 0, so on a regular grid this jump does not occur in practice.
+- Clock composition: `direction/clock.ts` builds a `DirectionClock` (flip times plus cumulative signed lengths) and `positionAt(clock, t)` returns the signed video position with a binary search per frame. `backgroundAt` and `upcomingBackground` take the clock as an optional argument; with no clock behaviour is unchanged. Keep running uses `positionAt(clock, t)`; Restart uses the position minus the position at the cut, so it can be negative (a clip that appears during a reversed stretch plays backwards from its start).
+- `triggerTimes` is shared: the trigger rule was extracted from `cutTimes` into `triggerTimes` in `cuts/schedule.ts`, and `flipTimes` calls it. Cuts and Direction therefore use identical rules, tolerances and guards.
+- Direction group visibility: the group shows whenever the bin contains a video (not only when a video is the selected background or a pool clip, as the design said). The summary text comes from `summarizeFlips` in lowercase ("a flip about every 1.7 s") and the panel capitalises it.
+- `el.seeking` guard: in reverse preview `sources.ts` skips a new seek while the previous one is still in flight, since restarting a seek every frame stalls the picture. The same guard also affects paused forward scrubbing, which can now lag by up to one seek.
+- FLIPS lane: it draws a tint over the reverse stretches plus ticks at the flip moments, both from the same flip list (same token), via `visibleSpans` in `lanes.ts`.
+- Module cycle: `cuts/schedule.ts` and `direction/clock.ts` import each other. This is safe because each uses the other only inside functions, never at module load. Optional follow-up: move the shared pieces (`cutIndexAt`, `triggerTimes`) into a leaf module.
+- MediaRecorder WebMs import with an infinite duration. This importer issue predates this work and was seen in testing; it is not fixed here.
+
+Known minors and follow-ups:
+
+- The hard-loop fallback in `loopLayers` (used when the fade is 0 or the clip is shorter than twice the fade) is not bit-identical to the old formula for forward fractional `t`. Scheduled for the fix wave; not resolved at the time of writing.
+- Reverse flicker on real long-GOP footage is unverified; judge it by hand on real video and record the video length and size.
+- One reverse sample near position 0 read about 0.14 s low at the wrap. This is probably the documented seam; verify by hand.
+- Speed changes (slow motion, scrubbing).
+- A continuous source driving direction.
+- Bounce at the ends of the clip.
+- Per-section direction (Phase 3c).
+- A pre-decoded reverse cache, only if the preview turns out to be steppy on real video.
