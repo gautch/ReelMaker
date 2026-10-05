@@ -135,11 +135,15 @@ export function BackgroundPanel() {
         <div className="group">
           <h4>Cuts</h4>
           <div className="chips">
-            <button className="chip" aria-pressed={cuts.enabled} onClick={() => setCuts((c) => patchCuts(c, { enabled: !c.enabled }))}>Cut with clips</button>
+            <button className="chip" aria-pressed={cuts.enabled} onClick={() => setCuts((c) => (c.enabled ? patchCuts(c, { enabled: false }) : patchCuts(c, { enabled: true, pool: usablePool(c, media).length ? c.pool : media.map((m) => m.id) })))}>Cut with clips</button>
           </div>
           {cuts.enabled && (
             <>
-              <p className="kv">Use the corner toggle on a tile to add it to the pool.</p>
+              <p className="kv">Use the corner toggle on a tile to add it to the pool, or add everything at once.</p>
+              <div className="chips">
+                <button className="btn ghost cuts-small" disabled={exporting} onClick={() => setCuts((c) => ({ ...c, pool: media.map((m) => m.id) }))}>Add all clips</button>
+                <button className="btn ghost cuts-small" disabled={exporting || cuts.pool.length === 0} onClick={() => setCuts((c) => ({ ...c, pool: [] }))}>Clear pool</button>
+              </div>
               <label className="cuts-row">
                 <span>Cut every</span>
                 <select value={cuts.every} onChange={(e) => setCuts((c) => patchCuts(c, { every: e.target.value as Cuts['every'] }))}>
