@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { frameState } from '../src/engine/frameState';
 import { defaultProject } from '../src/model/types';
 import { renderFrame } from '../src/renderer/renderFrame';
-import { buildLayoutCommands } from '../src/renderer/scene';
+import { buildLayoutCommands, WAVE_BASE } from '../src/renderer/scene';
 import { presetReaction } from '../src/model/reactionPresets';
 import { DIAL_LIMIT } from '../src/reaction/evaluate';
 import type { AnalysisResult } from '../src/analysis/types';
@@ -84,5 +84,18 @@ describe('renderFrame', () => {
     const layout = calls.indexOf('globalAlpha=0.7');
     expect(layout).toBeGreaterThan(white);
     expect(calls.slice(white, layout)).toContain('globalAlpha=1');
+  });
+});
+
+describe('waveform resting height', () => {
+  const style = { ...project, waveformStyle: 'bars' as const };
+  const peak = (fs: ReturnType<typeof frameState>) => {
+    const cmds = buildLayoutCommands(style, '9:16', 540, 960, fs, new Float32Array(120).fill(1));
+    return JSON.stringify(cmds);
+  };
+  it('rests below full height and reaches full height with Waveform response', () => {
+    const fs = frameState(0, style, '9:16', 100);
+    expect(peak({ ...fs, waveGain: 1 })).not.toBe(peak({ ...fs, waveGain: 2 }));
+    expect(peak({ ...fs, waveGain: 1 / WAVE_BASE })).toBe(peak({ ...fs, waveGain: 2 }));
   });
 });
