@@ -18,10 +18,10 @@ export function TransportBar() {
 
   useEffect(() => {
     const id = setInterval(() => {
-      const { project, audio: a, ratio: r } = useStore.getState();
+      const { project, audio: a, ratio: r, analysis } = useStore.getState();
       setPlaying(transport.isPlaying);
       if (!a) return;
-      const fs = frameState(transport.time(), project, r, a.duration);
+      const fs = frameState(transport.time(), project, r, a.duration, analysis);
       setNow({ cur: fs.clipT, total: fs.clipDur });
     }, 100);
     return () => clearInterval(id);

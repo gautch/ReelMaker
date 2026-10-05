@@ -27,13 +27,13 @@ export function Preview() {
     let cache: { peaks: Peaks; clipStart: number; clipDur: number; cols: Float32Array } | null = null;
     const loop = () => {
       try {
-        const { project, audio, media, ratio: r, exporting } = useStore.getState();
+        const { project, audio, media, ratio: r, exporting, analysis } = useStore.getState();
         const canvas = ref.current;
         if (canvas && !exporting) {
           const size = previewSize(r);
           const duration = audio?.duration ?? PLACEHOLDER_DURATION;
           const t = audio ? transport.tick() : 0;
-          const fs = frameState(t, project, r, duration);
+          const fs = frameState(t, project, r, duration, analysis);
           let cols: Float32Array;
           if (audio) {
             if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur) {
