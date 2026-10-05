@@ -31,6 +31,8 @@ export interface Cuts {
   order: 'sequence' | 'shuffle'; seed: number; playback: 'running' | 'restart';
 }
 
+export interface Direction { enabled: boolean; every: CutEvery; minGap: number }
+
 export interface Project {
   text: TextFields;
   layoutId: LayoutId;
@@ -46,6 +48,7 @@ export interface Project {
   textAlternates: string[]; // two slots, may be empty strings
   waveRange: WaveRange;
   cuts: Cuts;
+  direction: Direction;
 }
 
 export const defaultProject: Project = {
@@ -63,4 +66,5 @@ export const defaultProject: Project = {
   textAlternates: ['', ''],
   waveRange: { rest: 0.25, peak: 1 },
   cuts: { enabled: false, pool: [], every: 'bar', minGap: 1, order: 'sequence', seed: 1, playback: 'running' },
+  direction: { enabled: false, every: 'bar', minGap: 1 },
 };

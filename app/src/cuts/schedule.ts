@@ -1,4 +1,4 @@
-import type { Cuts, Tempo } from '../model/types';
+import type { CutEvery, Cuts, Tempo } from '../model/types';
 import type { AnalysisResult } from '../analysis/types';
 import { beatLength } from '../analysis/tempoMath';
 
@@ -8,9 +8,12 @@ export const EMPTY_PLAN: CutPlan = { times: [], ids: [] };
 const GRID_BEATS: Record<string, number> = { beat: 1, '2beats': 2, bar: 4, '2bars': 8, '4bars': 16 };
 
 export function cutTimes(cuts: Cuts, analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number): number[] {
-  if (!cuts.enabled) return [];
+  return cuts.enabled ? triggerTimes(cuts.every, cuts.minGap, analysis, tempo, from, to) : [];
+}
+
+export function triggerTimes(every: CutEvery, minGap: number, analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number): number[] {
   let candidates: number[] = [];
-  const beats = GRID_BEATS[cuts.every];
+  const beats = GRID_BEATS[every];
   if (beats !== undefined) {
     if (!tempo) return [];
     const period = beats * beatLength(tempo.bpm);
@@ -21,15 +24,15 @@ export function cutTimes(cuts: Cuts, analysis: AnalysisResult | null, tempo: Tem
       if (t >= to - 1e-9) break;
       candidates.push(t);
     }
-  } else if (cuts.every === 'kick' || cuts.every === 'snare') {
+  } else if (every === 'kick' || every === 'snare') {
     if (!analysis) return [];
-    candidates = analysis.hits[cuts.every].map((h) => h.t);
+    candidates = analysis.hits[every].map((h) => h.t);
   }
   const out: number[] = [];
   let last = from;
   for (const t of candidates) {
     if (!(t > from + 1e-9 && t < to)) continue;
-    if (t - last >= cuts.minGap - 1e-9) { out.push(t); last = t; }
+    if (t - last >= minGap - 1e-9) { out.push(t); last = t; }
   }
   return out;
 }
