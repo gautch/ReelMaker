@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { AnalysisError } from '../src/analysis/errors';
+import type { AnalysisResult } from '../src/analysis/types';
+
+type Job = { promise: Promise<AnalysisResult>; cancel: () => void; resolve: (r: AnalysisResult) => void; reject: (e: unknown) => void; onProgress: (p: { stage: 'spectrum' | 'tempo' | 'hits' | 'sections'; fraction: number }) => void; cancelled: boolean };
+const jobs: Job[] = [];
+
+vi.mock('../src/analysis/client', () => ({
+  startAnalysis: (_buffer: unknown, onProgress: Job['onProgress']) => {
+    let resolve!: Job['resolve'], reject!: Job['reject'];
+    const promise = new Promise<AnalysisResult>((res, rej) => { resolve = res; reject = rej; });
+    const job: Job = { promise, resolve, reject, onProgress, cancelled: false, cancel: () => { job.cancelled = true; reject(new DOMException('Aborted', 'AbortError')); } };
+    jobs.push(job);
+    return job;
+  },
+}));
+
+import { runAnalysis, cancelAnalysis } from '../src/analysis/controller';
+import { useStore } from '../src/state/store';
+import { defaultProject } from '../src/model/types';
+
+const result = (bpm: number): AnalysisResult => ({
+  detected: { bpm, offset: 0.2, confidence: 0.9, alternatives: [] },
+  hits: { kick: [], snare: [], hat: [] }, sections: [], durationSec: 100, analysisMs: 5,
+});
+const audio = { fileName: 'a.wav', duration: 100, sampleRate: 44100, peaks: { data: new Float32Array(0), perSecond: 100 }, buffer: {} as AudioBuffer };
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => {
+  jobs.length = 0;
+  cancelAnalysis();
+  useStore.setState({ project: defaultProject, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, notice: null });
+});
+
+describe('runAnalysis', () => {
+  it('shows progress then stores the result and the detected tempo', async () => {
+    runAnalysis(audio);
+    expect(useStore.getState().analysisStatus).toEqual({ state: 'running', stage: 'spectrum', fraction: 0 });
+    jobs[0].onProgress({ stage: 'tempo', fraction: 0.5 });
+    expect(useStore.getState().analysisStatus).toEqual({ state: 'running', stage: 'tempo', fraction: 0.5 });
+    jobs[0].resolve(result(140));
+    await tick();
+    const s = useStore.getState();
+    expect(s.analysisStatus).toEqual({ state: 'done' });
+    expect(s.analysis?.detected.bpm).toBe(140);
+    expect(s.project.tempo).toEqual({ bpm: 140, offset: 0.2 });
+  });
+
+  it('keeps a tempo the user already set', async () => {
+    useStore.getState().setTempo({ bpm: 128, offset: 0 }, true);
+    runAnalysis(audio);
+    jobs[0].resolve(result(140));
+    await tick();
+    expect(useStore.getState().project.tempo).toEqual({ bpm: 128, offset: 0 });
+    expect(useStore.getState().analysis?.detected.bpm).toBe(140);
+  });
+
+  it('replaces the user tempo on request', async () => {
+    useStore.getState().setTempo({ bpm: 128, offset: 0 }, true);
+    runAnalysis(audio, { replaceTempo: true });
+    jobs[0].resolve(result(140));
+    await tick();
+    expect(useStore.getState().project.tempo?.bpm).toBe(140);
+    expect(useStore.getState().tempoUserEdited).toBe(false);
+  });
+
+  it('cancels the previous job when a new one starts and ignores its result', async () => {
+    runAnalysis(audio);
+    runAnalysis(audio);
+    expect(jobs[0].cancelled).toBe(true);
+    jobs[0].resolve(result(90));
+    jobs[1].resolve(result(148));
+    await tick();
+    expect(useStore.getState().analysis?.detected.bpm).toBe(148);
+  });
+
+  it('reports a failure with a warning notice and keeps the app usable', async () => {
+    runAnalysis(audio);
+    jobs[0].reject(new AnalysisError('failed', 'boom'));
+    await tick();
+    const s = useStore.getState();
+    expect(s.analysisStatus).toEqual({ state: 'failed', message: 'boom' });
+    expect(s.notice).toBe("Couldn't detect tempo. Type a BPM.");
+    expect(s.noticeKind).toBe('warning');
+    expect(s.project.tempo).toBeNull();
+  });
+
+  it('uses specific messages for short and silent audio', async () => {
+    runAnalysis(audio);
+    jobs[0].reject(new AnalysisError('too-short', 'short'));
+    await tick();
+    expect(useStore.getState().notice).toBe('This track is too short to detect a tempo. Type a BPM.');
+    runAnalysis(audio);
+    jobs[1].reject(new AnalysisError('silent', 'silent'));
+    await tick();
+    expect(useStore.getState().notice).toBe('This track is silent. Type a BPM.');
+  });
+
+  it('cancelAnalysis does not report an error', async () => {
+    runAnalysis(audio);
+    cancelAnalysis();
+    await tick();
+    expect(useStore.getState().notice).toBeNull();
+  });
+});

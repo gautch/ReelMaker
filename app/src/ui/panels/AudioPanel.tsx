@@ -5,7 +5,8 @@ import { transport } from '../../audio/transport';
 import { availableLengths, snapClipStart, clipDuration } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import { defaultProject } from '../../model/types';
-import { useStore } from '../../state/store';
+import { useStore, type AudioState } from '../../state/store';
+import { runAnalysis, cancelAnalysis } from '../../analysis/controller';
 
 export function AudioPanel() {
   const audio = useStore((s) => s.audio);
@@ -22,7 +23,10 @@ export function AudioPanel() {
       transport.pause();
       const { buffer, peaks } = await decodeAudioFile(file, transport.ctx);
       transport.load(buffer);
-      setAudio({ fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, peaks, buffer });
+      const state: AudioState = { fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, peaks, buffer };
+      cancelAnalysis();
+      useStore.getState().beginNewTrack();
+      setAudio(state);
       const title = file.name.replace(/\.[^.]+$/, '');
       updateProject((p) => {
         const lengths = availableLengths(buffer.duration);
@@ -33,6 +37,7 @@ export function AudioPanel() {
           text: p.text.title === defaultProject.text.title ? { ...p.text, title } : p.text,
         };
       });
+      runAnalysis(state);
       setNotice(null);
     } catch {
       setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`, 'error');
