@@ -2,6 +2,7 @@ import { detectSections } from './dsp/sections';
 import { computeSpectrum } from './dsp/spectrum';
 import { estimateTempo } from './dsp/tempo';
 import { pickHits } from './dsp/hits';
+import { buildEnergy } from './energy';
 import { AnalysisError } from './errors';
 import type { AnalysisResult } from './types';
 
@@ -30,6 +31,6 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
 
   return {
     detected: { bpm: est.bpm, offset: est.offset, confidence: est.confidence, alternatives: est.alternatives },
-    hits, sections, durationSec, analysisMs: performance.now() - t0,
+    hits, sections, energy: buildEnergy(spec), durationSec, analysisMs: performance.now() - t0,
   };
 }
