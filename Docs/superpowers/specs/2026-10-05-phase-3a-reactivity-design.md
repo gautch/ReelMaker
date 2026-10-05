@@ -101,3 +101,25 @@ Exact numbers are tuned by eye on the two reference tracks and recorded in the s
 - All existing tests stay green; export frame paths use the same `frameState`.
 - Manual checklist additions: kick-driven Zoom punch lands on kick ticks; Off removes all motion; an export matches the preview; no strobing at 60 fps with Heavy.
 - Measure: export time with Heavy at 30 and 60 fps versus the 0.21x / 0.45x baselines, and report it.
+
+## Deviations and follow-ups
+
+Recorded after the build.
+
+- Waveform response scales the waveform gain only; thickness is deferred.
+- Text scale does not nudge position (layouts use three fixed positions); nudge is deferred.
+- Band energy is stored at the analysis frame rate (about 86 values per second) with an explicit `t0`, not at 100 Hz.
+- Mappings need analysis; only the phase sources (Beat phase, Bar phase) need a tempo. Hit and energy sources work without one.
+- Text swap replaces the track title with the alternate lines.
+- Draw order is background (zoomed about the centre) -> flash -> darken overlay -> layout.
+- Text swap uses the existing `.seg` button group, because SegBar is a progress meter in this codebase.
+- The "base" readout on the Overlay darkness card shows the project-level value and ignores per-ratio overrides.
+
+### Known minors / follow-ups
+
+- Keyboard can still change sliders in the disabled Direct tab (a disabled fieldset does not cover role=slider).
+- Meters keep their last width when analysis goes null.
+- The mapping id counter resets on every page load; reseed it when projects load (Phase 4).
+- Per-frame cost: the kick scan for Text swap is O(n), and usableAlternates runs on every tick.
+- Negative zoom is not clamped in renderFrame.
+- A hidden Text swap mode stays set when alternates drop to 0 (reactionAt ignores it).
