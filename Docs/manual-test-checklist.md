@@ -38,3 +38,15 @@ Run on the target machine (Chrome or Edge on Windows) with the sample tracks.
 - [ ] Changing BPM or the offset re-snaps the clip start to the nearest bar.
 - [ ] Load a very short file (under 8 s) or silence: a gold notice says to type a BPM, the grid stays hidden until you set one, clips use whole seconds, and everything else still works.
 - [ ] Loading a second track while the first is still analysing does not show the first track's results.
+
+## Phase 3a (reactivity)
+
+Run on both reference tracks with the Punchy preset.
+
+- [ ] Zoom punch lands on the kick ticks.
+- [ ] Off removes all motion.
+- [ ] Subtle is gentle; Heavy is strong but does not strobe.
+- [ ] Editing a card shows Custom and keeps the edit.
+- [ ] Text swap with two alternate lines steps every bar.
+- [ ] The exported MP4 matches the preview (watch a punchy section both ways).
+- [ ] Record export time for a 60 s clip with Heavy at 30 fps and 60 fps, against the earlier 0.21x / 0.45x numbers: 30 fps ____ , 60 fps ____ .

@@ -61,7 +61,7 @@ Static dials (Darken, Text size, Position) stay in their tabs and are the base v
 
 ### Rendering (Canvas 2D only)
 
-`FrameState` gains `flash`, `zoom`, `waveGain`, `textSwapIndex`, plus the modulated `darken` and `textScale`. `renderFrame` draw order becomes: background layers (scaled by zoom) -> flash layer -> darken overlay -> layout commands. A WebGL grade pass remains the plan for Bloom and Color shift in a later phase.
+`FrameState` gains `flash`, `zoom`, `waveGain`, `textSwapIndex`, plus the modulated `darken` and `textScale`. `renderFrame` draw order becomes: background layers (scaled by zoom) -> darken overlay -> flash layer -> layout commands (flash is drawn after the darken overlay so it is not buried). A WebGL grade pass remains the plan for Bloom and Color shift in a later phase.
 
 ### Data and storage
 
@@ -101,3 +101,36 @@ Exact numbers are tuned by eye on the two reference tracks and recorded in the s
 - All existing tests stay green; export frame paths use the same `frameState`.
 - Manual checklist additions: kick-driven Zoom punch lands on kick ticks; Off removes all motion; an export matches the preview; no strobing at 60 fps with Heavy.
 - Measure: export time with Heavy at 30 and 60 fps versus the 0.21x / 0.45x baselines, and report it.
+
+## Deviations and follow-ups
+
+Recorded after the build.
+
+- Waveform response scales the waveform gain only; thickness is deferred.
+- Text scale does not nudge position (layouts use three fixed positions); nudge is deferred.
+- Band energy is stored at the analysis frame rate (about 86 values per second) with an explicit `t0`, not at 100 Hz.
+- Mappings need analysis; only the phase sources (Beat phase, Bar phase) need a tempo. Hit and energy sources work without one.
+- Text swap replaces the track title with the alternate lines.
+- Draw order is background (zoomed about the centre) -> darken overlay -> flash -> layout (see the fix-wave notes below; this supersedes the order in the Renderer section).
+- Text swap uses the existing `.seg` button group, because SegBar is a progress meter in this codebase.
+- The "base" readout on the Overlay darkness card shows the project-level value and ignores per-ratio overrides.
+
+### Known minors / follow-ups
+
+- Keyboard can still change sliders in the disabled Direct tab (a disabled fieldset does not cover role=slider).
+- Meters keep their last width when analysis goes null.
+- The mapping id counter resets on every page load; reseed it when projects load (Phase 4).
+- Per-frame cost: the kick scan for Text swap is O(n), and usableAlternates runs on every tick.
+- Negative zoom is not clamped in renderFrame.
+- A hidden Text swap mode stays set when alternates drop to 0 (reactionAt ignores it).
+
+### Final tuning and fix-wave notes
+
+- Final preset darken amounts: Subtle low -> Overlay darkness 0.3; Punchy low -> Overlay darkness 0.4; Heavy low -> Overlay darkness 0.6 and Heavy Bar phase -> Overlay darkness 0.25.
+- The darken contribution from reactions is capped at 0.35 (DIAL_LIMIT), flash at 0.6 and zoom at 0.08, matching the caps above. Zoom and flash are also clamped at 0 from below.
+- Flash is drawn after the darken overlay so a flash is not buried under a dark overlay.
+- The energy curves are centred-smoothed (about 80 ms), so they lead hits by roughly 40-50 ms. That is fine for darkness; avoid mapping Low to Zoom if exact kick timing matters. Follow-up: make the smoothing trailing.
+- Bar and 2-bar text swap count bars from the track offset, not from the clip start, so a clip can open on an alternate line. Follow-up.
+- Phase 4 save/load must merge defaults for `reaction` and `textAlternates`, clamp values, and reseed `newMappingId`.
+- Still pending the user's manual checklist: the export-time measurement (Heavy at 30 and 60 fps) and the feel of the presets on real tracks.
+- Resolved in the fix wave: the disabled Direct tab is now inert (keyboard cannot change sliders), meters reset to 0% when analysis goes null, and negative zoom/flash are clamped.

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import './preview.css';
 import { transport } from '../../audio/transport';
-import { clipPeaks, type Peaks } from '../../audio/peaks';
+import { waveformLevels, type Peaks } from '../../audio/peaks';
 import { frameState } from '../../engine/frameState';
 import { getTypeface, loadTypeface } from '../../layouts/typefaces';
 import { panFocus } from '../../media/crop';
@@ -24,20 +24,20 @@ export function Preview() {
 
   useEffect(() => {
     let raf = 0;
-    let cache: { peaks: Peaks; clipStart: number; clipDur: number; cols: Float32Array } | null = null;
+    let cache: { peaks: Peaks; clipStart: number; clipDur: number; rest: number; peak: number; cols: Float32Array } | null = null;
     const loop = () => {
       try {
-        const { project, audio, media, ratio: r, exporting } = useStore.getState();
+        const { project, audio, media, ratio: r, exporting, analysis } = useStore.getState();
         const canvas = ref.current;
         if (canvas && !exporting) {
           const size = previewSize(r);
           const duration = audio?.duration ?? PLACEHOLDER_DURATION;
           const t = audio ? transport.tick() : 0;
-          const fs = frameState(t, project, r, duration);
+          const fs = frameState(t, project, r, duration, analysis);
           let cols: Float32Array;
           if (audio) {
-            if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur) {
-              cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+            if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur || cache.rest !== project.waveRange.rest || cache.peak !== project.waveRange.peak) {
+              cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, rest: project.waveRange.rest, peak: project.waveRange.peak, cols: waveformLevels(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS, project.waveRange) };
             }
             cols = cache.cols;
           } else {

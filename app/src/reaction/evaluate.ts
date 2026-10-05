@@ -1,0 +1,49 @@
+import { barLength } from '../analysis/tempoMath';
+import type { AnalysisResult } from '../analysis/types';
+import type { DialId, Reaction, Tempo } from '../model/types';
+import { mappingValue } from './mapping';
+import { signalFn } from './signals';
+
+export const DIAL_SCALE: Record<DialId, number> = { darken: 0.5, flash: 0.6, zoom: 0.08, textScale: 0.5, waveGain: 1 };
+export const DIAL_LIMIT: Record<DialId, number> = { darken: 0.35, flash: 0.6, zoom: 0.08, textScale: 1.5, waveGain: 1 };
+
+export interface Modulation { deltas: Record<DialId, number>; textSwapIndex: number }
+
+export const ZERO_MODULATION: Modulation = Object.freeze({
+  deltas: Object.freeze({ darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 }),
+  textSwapIndex: 0,
+});
+
+const KICK_GAP = 0.4;
+
+function swapCount(reaction: Reaction, analysis: AnalysisResult, tempo: Tempo | null, t: number): number | null {
+  if (reaction.textSwap === 'kick') {
+    let count = 0, last = -Infinity;
+    for (const h of analysis.hits.kick) {
+      if (h.t > t) break;
+      if (h.t - last >= KICK_GAP) { count++; last = h.t; }
+    }
+    return count;
+  }
+  if (!tempo) return null;
+  const bars = Math.max(0, Math.floor((t - tempo.offset) / barLength(tempo.bpm)));
+  return reaction.textSwap === '2bars' ? Math.floor(bars / 2) : bars;
+}
+
+export function reactionAt(reaction: Reaction, analysis: AnalysisResult | null, tempo: Tempo | null, alternateCount: number, t: number): Modulation {
+  if (!analysis) return ZERO_MODULATION;
+  const sums: Record<DialId, number> = { darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 };
+  for (const m of reaction.mappings) {
+    const fn = signalFn(m.source, analysis, tempo);
+    if (!fn) continue;
+    sums[m.dial] += mappingValue(m, fn, t) * DIAL_SCALE[m.dial];
+  }
+  const deltas = { ...sums };
+  (Object.keys(deltas) as DialId[]).forEach((d) => { deltas[d] = Math.min(DIAL_LIMIT[d], deltas[d]); });
+  let textSwapIndex = 0;
+  if (reaction.textSwap !== 'off' && alternateCount > 0) {
+    const count = swapCount(reaction, analysis, tempo, t);
+    if (count !== null) textSwapIndex = count % (alternateCount + 1);
+  }
+  return { deltas, textSwapIndex };
+}

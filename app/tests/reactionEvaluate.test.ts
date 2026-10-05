@@ -1,0 +1,87 @@
+import { describe, it, expect } from 'vitest';
+import { mappingValue, shape } from '../src/reaction/mapping';
+import { DIAL_LIMIT, DIAL_SCALE, ZERO_MODULATION, reactionAt } from '../src/reaction/evaluate';
+import { presetReaction } from '../src/model/reactionPresets';
+import type { Mapping, Reaction } from '../src/model/types';
+import type { AnalysisResult } from '../src/analysis/types';
+
+const base: Mapping = { id: 'a', dial: 'zoom', source: 'kick', amount: 1, curve: 'linear', attack: 0, release: 0, threshold: 0, invert: false };
+const analysis = {
+  hits: { kick: [{ t: 1, strength: 1 }, { t: 2, strength: 1 }, { t: 2.1, strength: 1 }, { t: 3, strength: 1 }], snare: [], hat: [] },
+  energy: { rate: 10, t0: 0, low: new Float32Array(100).fill(0.5), mid: new Float32Array(100), high: new Float32Array(100) },
+} as unknown as AnalysisResult;
+const tempo = { bpm: 120, offset: 0 }; // bar = 2 s
+
+describe('shape', () => {
+  it('applies amount, invert, threshold and curves', () => {
+    expect(shape({ ...base, amount: 0.5 }, 1)).toBeCloseTo(0.5, 10);
+    expect(shape({ ...base, invert: true }, 0.25)).toBeCloseTo(0.75, 10);
+    expect(shape({ ...base, threshold: 0.5 }, 0.5)).toBe(0);
+    expect(shape({ ...base, threshold: 0.5 }, 1)).toBeCloseTo(1, 10);
+    expect(shape({ ...base, curve: 'exp' }, 0.5)).toBeCloseTo(0.25, 10);
+    expect(shape({ ...base, curve: 'ease' }, 0.5)).toBeCloseTo(0.5, 10);
+  });
+  it('clamps raw input to 0..1', () => {
+    expect(shape(base, 5)).toBe(1); expect(shape(base, -2)).toBe(0);
+  });
+});
+
+describe('mappingValue', () => {
+  it('without smoothing equals shape of the sample', () => {
+    expect(mappingValue(base, () => 0.4, 3)).toBeCloseTo(0.4, 10);
+  });
+  it('release smooths a falling signal and is order independent', () => {
+    const step = (t: number) => (t < 1 ? 1 : 0);
+    const m = { ...base, release: 0.2 };
+    const a = mappingValue(m, step, 1.1);
+    expect(a).toBeGreaterThan(0.1); expect(a).toBeLessThan(0.9);
+    mappingValue(m, step, 5); mappingValue(m, step, 0.3); // evaluating other times first changes nothing
+    expect(mappingValue(m, step, 1.1)).toBe(a);
+  });
+  it('attack slows a rising signal', () => {
+    const step = (t: number) => (t < 1 ? 0 : 1);
+    const slow = mappingValue({ ...base, attack: 0.3 }, step, 1.05);
+    expect(slow).toBeGreaterThan(0); expect(slow).toBeLessThan(0.5);
+  });
+});
+
+describe('reactionAt', () => {
+  const r: Reaction = { preset: 'custom', textSwap: 'off', mappings: [{ ...base, dial: 'zoom', source: 'kick' }] };
+  it('is zero without analysis', () => expect(reactionAt(r, null, tempo, 0, 1)).toEqual(ZERO_MODULATION));
+  it('scales by the dial scale and follows the signal', () => {
+    expect(reactionAt(r, analysis, tempo, 0, 1).deltas.zoom).toBeCloseTo(DIAL_SCALE.zoom, 10);
+    expect(reactionAt(r, analysis, tempo, 0, 1.5).deltas.zoom).toBeLessThan(DIAL_SCALE.zoom * 0.1);
+  });
+  it('stacked mappings add and are limited', () => {
+    const many: Reaction = { ...r, mappings: Array.from({ length: 10 }, (_, i) => ({ ...base, id: `s${i}` })) };
+    expect(reactionAt(many, analysis, tempo, 0, 1).deltas.zoom).toBeCloseTo(DIAL_LIMIT.zoom, 10);
+  });
+  it('phase sources need a tempo', () => {
+    const p: Reaction = { ...r, mappings: [{ ...base, source: 'barPhase', dial: 'darken' }] };
+    expect(reactionAt(p, analysis, null, 0, 1).deltas.darken).toBe(0);
+    expect(reactionAt(p, analysis, tempo, 0, 1).deltas.darken).toBeCloseTo(0.5 * DIAL_SCALE.darken, 10);
+  });
+  it('text swap counts bars, 2 bars and kicks (0.4 s gap) and cycles', () => {
+    const at = (mode: Reaction['textSwap'], t: number, n = 2) => reactionAt({ ...r, textSwap: mode }, analysis, tempo, n, t).textSwapIndex;
+    expect(at('off', 9)).toBe(0);
+    expect(at('bar', 0.5)).toBe(0); expect(at('bar', 2.5)).toBe(1); expect(at('bar', 4.5)).toBe(2); expect(at('bar', 6.5)).toBe(0);
+    expect(at('2bars', 4.5)).toBe(1);
+    expect(at('kick', 3.5)).toBe(0); // 3 counted kicks (1, 2, 3; 2.1 is inside the gap) -> 3 % 3
+    expect(at('kick', 2.5)).toBe(2);
+    expect(at('bar', 4.5, 0)).toBe(0); // no alternates
+  });
+  it('out-of-order evaluation gives identical results for the same time', () => {
+    const p = presetReaction('punchy');
+    const a = reactionAt(p, analysis, tempo, 1, 1.05);
+    reactionAt(p, analysis, tempo, 1, 2.2);
+    const b = reactionAt(p, analysis, tempo, 1, 1.05);
+    expect(b).toEqual(a);
+  });
+  it('is deterministic for any evaluation order', () => {
+    const p = presetReaction('heavy');
+    const times = [3.3, 0.1, 2.05, 1.01, 2.05];
+    const first = times.map((t) => reactionAt(p, analysis, tempo, 1, t));
+    const again = [...times].reverse().map((t) => reactionAt(p, analysis, tempo, 1, t)).reverse();
+    expect(again).toEqual(first);
+  });
+});

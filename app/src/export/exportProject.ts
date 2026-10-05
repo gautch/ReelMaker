@@ -1,4 +1,4 @@
-import { clipPeaks } from '../audio/peaks';
+import { waveformLevels } from '../audio/peaks';
 import { frameState } from '../engine/frameState';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
 import type { MediaItem } from '../media/mediaTypes';
@@ -8,7 +8,7 @@ import { canvasSize } from '../model/ratio';
 import type { Project, Ratio } from '../model/types';
 import { renderFrame } from '../renderer/renderFrame';
 import { buildLayoutCommands, WAVE_COLUMNS } from '../renderer/scene';
-import type { AudioState } from '../state/store';
+import { useStore, type AudioState } from '../state/store';
 import { encodeClip } from './encode';
 
 export interface ExportRequest {
@@ -25,7 +25,8 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const w = clipWindow(project, audio.duration);
   const dur = w.duration;
   const clipStart = w.start;
-  const columns = clipPeaks(audio.peaks, clipStart, dur, WAVE_COLUMNS);
+  const columns = waveformLevels(audio.peaks, clipStart, dur, WAVE_COLUMNS, project.waveRange);
+  const analysis = useStore.getState().analysis; // captured once so the whole export uses one analysis
   const item = req.media.find((m) => m.id === project.background.mediaId) ?? null;
   const written: string[] = [];
 
@@ -45,7 +46,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
         signal: req.signal,
         onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
         drawFrame: async (ctx, tSec) => {
-          const fs = frameState(clipStart + tSec, project, ratio, audio.duration);
+          const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
           const layers = await exportLayers(item, fs.clipT);
           renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
         },

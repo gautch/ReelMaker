@@ -25,6 +25,19 @@ export function TextPanel() {
         </div>
       </div>
       <div className="group">
+        <h4>Alternate lines</h4>
+        {[0, 1].map((i) => (
+          <label className="field" key={i}>{`Alternate line ${i + 1}`}
+            <input type="text" value={project.textAlternates[i] ?? ''} onChange={(e) => update((p) => {
+              const next = [p.textAlternates[0] ?? '', p.textAlternates[1] ?? ''];
+              next[i] = e.target.value;
+              return { ...p, textAlternates: next };
+            })} />
+          </label>
+        ))}
+        <p className="kv">Used by Text swap on the Direct tab.</p>
+      </div>
+      <div className="group">
         <h4>Typeface</h4>
         <div className="chips">
           {typefaces.map((t) => <button key={t.id} className="chip" aria-pressed={project.typefaceId === t.id} onClick={() => update((p) => ({ ...p, typefaceId: t.id }))}>{t.label}</button>)}
