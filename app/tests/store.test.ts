@@ -40,10 +40,10 @@ describe('store', () => {
     expect(s.exportAbort).toBeNull();
     expect(s.exportNames).toEqual({});
     const ac = new AbortController();
-    s.setExportProgress({ overall: 0.5, label: '9:16 · 50%', remaining: 3 });
+    s.setExportProgress({ overall: 0.5, label: '9:16 - 50%', remaining: 3 });
     s.setExportAbort(ac);
     s.setExportNames({ '9:16': 'a.mp4' });
-    expect(useStore.getState().exportProgress).toEqual({ overall: 0.5, label: '9:16 · 50%', remaining: 3 });
+    expect(useStore.getState().exportProgress).toEqual({ overall: 0.5, label: '9:16 - 50%', remaining: 3 });
     expect(useStore.getState().exportAbort).toBe(ac);
     expect(useStore.getState().exportNames).toEqual({ '9:16': 'a.mp4' });
   });

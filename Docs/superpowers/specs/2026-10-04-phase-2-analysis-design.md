@@ -149,3 +149,15 @@ Approach (kick lane only; tempo, snare and hat unchanged): the kick envelope is 
 Tempo: Shut The Whole World Out does not have a constant tempo. Local grid fits on its Drums stem give about 146.7 BPM from 0:18 to 1:10, a gradual rise to about 148.9 by 2:12 (the long drop averages about 148), then about 146.5-147.5 for the last section. Every whole-track fit tried (finer phase step, wider refinement, an onset function built from the detected kick and snare hits, stem instead of mix) returns 146.75, so the "148" target is the drop's tempo, not a property of the whole track. A single grid cannot follow it (the spec excludes tempo changes); Set BPM to 148 aligns the drop but drifts in the first half.
 
 Remaining weaknesses: the snare lane still fires on many kicks' clicks (stem snare and kick lanes overlap); hat precision is about 0.46-0.59; kicks masked by a loud bass with no visible click are missed (about a third of Shut The Whole World Out's stem kicks by the fixed check); quiet kicks more than 12 dB below the loudest are dropped by design.
+
+## Deviations and follow-ups
+
+Recorded at the Phase 2 acceptance pass.
+
+1. **Tempo model.** One constant tempo per track. The user chose this at the Task 6b gate even though Shut The Whole World Out drifts 146.7 -> 148.9 -> 146.5 BPM. Set BPM plus a grid nudge is the correction; a tempo map is out of scope.
+2. **Downbeat.** The downbeat is chosen from the low-band onset rise (not spectral flux or an energy peak). Confidence is scaled down for very short inputs.
+3. **Drum lanes.** Classification is by spectral balance: a snare needs mid >= high, a hat needs high >= mid. The kick lane uses linear low-band flux with a click weight, a 6 dB punch rise and a 12 dB level gate. All of this was tuned on the two reference tracks plus synthetic audio, so other material (sub-only 808 kicks, dense mid sections, very dynamic tracks, fast kick rolls) may need retuning.
+4. **Section labels.** Labels come from percentile-relative heuristics and are guesses. The first section is always `intro`, quiet verses may read as `break`, and builds are judged by loudness slope only.
+5. **View-only controls.** The timeline grid and the lane Mute buttons only affect the view; they do not change the audio or the export.
+6. **Review-found fixes to the plan's own code.** Confidence runner-up bug, downbeat measure, phantom snare/hat classification, silent bars distorting section features, encoding glitches, and `.tl-over` overlay positioning.
+7. **Known gaps carried forward.** Lane/overlay border offset of 1-2 px; lanes are not scrubbable; the level gate is untested on dynamic tracks; `vite-node`, used by the sample script, is only a transitive dev dependency of Vitest.
