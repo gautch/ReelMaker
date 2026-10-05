@@ -272,6 +272,8 @@ export function Timeline() {
                     updateProject((p) => ({ ...p, clip: { ...p.clip, start } }));
                   }}
                   onPointerUp={() => { gripDrag.current = null; }}
+                  onPointerCancel={() => { gripDrag.current = null; }}
+                  onLostPointerCapture={() => { gripDrag.current = null; }}
                 >{gripLabel}</div>
               )}
             </div>

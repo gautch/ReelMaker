@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './panels.css';
 import { runAnalysis } from '../../analysis/controller';
 import { doubleTempo, formatBpm, formatSignedSeconds, halveTempo, nudgeOffset, parseBpm, setBpm, signedOffsetDelta } from '../../analysis/tempoMath';
@@ -16,6 +16,8 @@ export function TempoPanel() {
   const [bpmText, setBpmText] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // A new track must not inherit an open confirmation or a half-typed BPM.
+  useEffect(() => { setConfirming(false); setBpmText(''); setInvalid(false); }, [audio]);
   if (!audio) return null;
 
   const conf = analysis?.detected.confidence ?? null;
