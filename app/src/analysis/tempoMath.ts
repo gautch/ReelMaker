@@ -10,7 +10,8 @@ export const beatLength = (bpm: number) => 60 / bpm;
 export const barLength = (bpm: number) => (BEATS_PER_BAR * 60) / bpm;
 export const wrap = (x: number, period: number) => {
   const r = x % period;
-  return r < 0 ? r + period : r;
+  const v = r < 0 ? r + period : r;
+  return v >= period ? 0 : v;
 };
 export const normalizeOffset = (offset: number, bpm: number) => wrap(offset, barLength(bpm));
 export const makeTempo = (bpm: number, offset: number): Tempo => ({ bpm, offset: normalizeOffset(offset, bpm) });

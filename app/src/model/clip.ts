@@ -37,5 +37,17 @@ export function clipWindow(project: { clip: Project['clip']; tempo: Tempo | null
   let duration = barsForLength(clip.length, tempo.bpm) * bl;
   if (duration > trackDuration) duration = Math.max(1, Math.floor(trackDuration / bl)) * bl;
   if (duration > trackDuration) duration = trackDuration;
-  return { start: snapStartToBars(clip.start, tempo, duration, trackDuration), duration };
+  const onBar = (s: number) => { const k = (s - tempo.offset) / bl; return Math.abs(k - Math.round(k)) < 1e-6; };
+  const original = duration;
+  let start = snapStartToBars(clip.start, tempo, duration, trackDuration);
+  // Track barely longer than the clip: no bar line fits, so drop whole bars until the start sits on one.
+  while (!onBar(start) && duration > bl + 1e-9) {
+    duration -= bl;
+    start = snapStartToBars(clip.start, tempo, duration, trackDuration);
+  }
+  if (!onBar(start)) {
+    duration = original;
+    start = snapStartToBars(clip.start, tempo, duration, trackDuration);
+  }
+  return { start, duration };
 }

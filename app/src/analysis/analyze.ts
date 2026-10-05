@@ -10,7 +10,7 @@ export const MIN_SECONDS = 8;
 
 export function analyze(samples: Float32Array, sampleRate: number, onProgress?: (p: AnalysisProgress) => void): AnalysisResult {
   const durationSec = samples.length / sampleRate;
-  if (durationSec < MIN_SECONDS) throw new AnalysisError('too-short', 'Audio is too short to analyse.');
+  if (durationSec < MIN_SECONDS) throw new AnalysisError('too-short', 'Audio is too short to analyze.');
   let peak = 0;
   for (let i = 0; i < samples.length; i++) { const a = Math.abs(samples[i]); if (a > peak) peak = a; }
   if (peak < 1e-4) throw new AnalysisError('silent', 'Audio is silent.');
@@ -19,6 +19,7 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
   const spec = computeSpectrum(samples, sampleRate, (f) => onProgress?.({ stage: 'spectrum', fraction: f }));
   onProgress?.({ stage: 'tempo', fraction: 0 });
   const est = estimateTempo(spec);
+  if (est.confidence === 0 && est.alternatives.length === 0) throw new AnalysisError('failed', 'No tempo could be detected.');
   onProgress?.({ stage: 'tempo', fraction: 1 });
   onProgress?.({ stage: 'hits', fraction: 0 });
   const hits = pickHits(spec);

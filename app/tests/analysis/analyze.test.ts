@@ -42,6 +42,16 @@ describe('analyze', () => {
     try { analyze(new Float32Array(sr * 3), sr); } catch (e) { expect((e as AnalysisError).code).toBe('too-short'); }
   });
 
+  it('fails on a perfectly constant signal with no rhythm', () => {
+    // A constant level (non-silent) has an all-zero onset function. A pure 220 Hz sine is not used here:
+    // its start-up transient is a lone flux spike that the tempo estimator reads as a (spurious) tempo.
+    const flat = new Float32Array(sr * 20).fill(0.5);
+    try { analyze(flat, sr); expect.unreachable(); } catch (e) {
+      expect(e).toBeInstanceOf(AnalysisError);
+      expect((e as AnalysisError).code).toBe('failed');
+    }
+  });
+
   it('rejects silence', () => {
     try { analyze(new Float32Array(sr * 12), sr); expect.unreachable(); } catch (e) { expect((e as AnalysisError).code).toBe('silent'); }
   });

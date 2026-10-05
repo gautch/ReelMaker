@@ -86,7 +86,7 @@ export const useStore = create<AppState>((set) => ({
   }),
   beginNewTrack: () => set((s) => ({
     analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false,
-    project: { ...s.project, tempo: null, text: { ...s.project.text, tempoAuto: true } },
+    project: { ...s.project, tempo: null, text: { ...s.project.text, tempo: defaultProject.text.tempo, tempoAuto: true } },
   })),
   grid: 'bars', setGrid: (grid) => set({ grid }),
   mutedLanes: { kick: false, snare: false, hat: false },

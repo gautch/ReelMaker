@@ -82,8 +82,10 @@ describe('tempo in the store', () => {
   });
   it('beginNewTrack clears tempo, analysis and the edit flag', () => {
     useStore.getState().setTempo({ bpm: 140, offset: 0 }, true);
+    useStore.getState().updateProject((p) => ({ ...p, text: { ...p.text, tempo: '140 BPM' } }));
     useStore.getState().beginNewTrack();
     const s = useStore.getState();
+    expect(s.project.text.tempo).toBe(defaultProject.text.tempo);
     expect(s.project.tempo).toBeNull();
     expect(s.project.text.tempoAuto).toBe(true);
     expect(s.tempoUserEdited).toBe(false);

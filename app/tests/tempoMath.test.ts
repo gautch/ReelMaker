@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   barLength, beatLength, beatTimes, barTimes, nearestBar, halveTempo, doubleTempo, setBpm, nudgeOffset,
-  parseBpm, barsForLength, barIndexAt, formatBpm, signedOffsetDelta, formatSignedSeconds, makeTempo,
+  parseBpm, barsForLength, barIndexAt, formatBpm, signedOffsetDelta, formatSignedSeconds, makeTempo, wrap,
 } from '../src/analysis/tempoMath';
 
 describe('lengths', () => {
@@ -82,5 +82,21 @@ describe('formatting', () => {
     expect(signedOffsetDelta(0.01, 1.7, 140)).toBeCloseTo(0.01 + barLength(140) - 1.7, 10);
     expect(formatSignedSeconds(0.032)).toBe('+0.032 s');
     expect(formatSignedSeconds(-0.0044)).toBe('-0.004 s');
+  });
+});
+
+describe('wrap', () => {
+  it('never returns the period for tiny negative inputs', () => {
+    expect(wrap(-1e-17, 1.7)).toBe(0);
+    expect(wrap(-3.5e-18, 1.7) < 1.7).toBe(true);
+    expect(wrap(-0, 2) === 0).toBe(true);
+  });
+  it('keeps the offset in [0, barLength) after three Earlier nudges', () => {
+    let t = { bpm: 140, offset: 0.03 };
+    for (let i = 0; i < 3; i++) t = nudgeOffset(t, -0.01);
+    expect(t.offset).toBeGreaterThanOrEqual(0);
+    expect(t.offset).toBeLessThan(barLength(140));
+    expect(barIndexAt(t, t.offset + barLength(140))).toBe(2);
+    expect(barIndexAt(t, t.offset)).toBe(1);
   });
 });

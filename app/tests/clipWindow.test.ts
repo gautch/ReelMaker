@@ -61,3 +61,16 @@ describe('frameState with a tempo', () => {
     expect(fs.clipStart).toBeCloseTo(3 * barLength(140), 10);
   });
 });
+
+describe('clipWindow with a barely-longer track', () => {
+  it('keeps the start on a bar line by dropping a bar', () => {
+    const tempo = { bpm: 140, offset: 1.2 };
+    const w = win(0, 30, tempo, 30.2);
+    const bl = barLength(140);
+    const k = (w.start - tempo.offset) / bl;
+    expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6);
+    expect(w.start + w.duration).toBeLessThanOrEqual(30.2 + 1e-9);
+    const bars = w.duration / bl;
+    expect(Math.abs(bars - Math.round(bars))).toBeLessThan(1e-9);
+  });
+});
