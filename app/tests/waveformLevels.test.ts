@@ -27,3 +27,13 @@ describe('waveformLevels', () => {
     for (const v of a) { expect(v).toBeGreaterThanOrEqual(WAVE_FLOOR); expect(v).toBeLessThanOrEqual(1); }
   });
 });
+
+describe('waveformLevels with a custom range', () => {
+  it('maps the clip onto the requested rest and peak heights', () => {
+    const data = Array.from({ length: 1000 }, (_, i) => 0.3 + 0.6 * Math.abs(Math.sin(i / 40)));
+    const out = waveformLevels(peaks(data), 0, 10, 100, { rest: 0.1, peak: 0.6 });
+    expect(Math.min(...out)).toBeGreaterThanOrEqual(0.1 - 1e-6);
+    expect(Math.min(...out)).toBeLessThan(0.15);
+    expect(Math.max(...out)).toBeCloseTo(0.6, 5);
+  });
+});

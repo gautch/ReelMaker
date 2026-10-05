@@ -1,7 +1,7 @@
 import './panels.css';
 import { accentPresets } from '../../layouts/accents';
 import { resolveDials } from '../../model/resolve';
-import type { Dials, Position } from '../../model/types';
+import { defaultProject, type Dials, type Position } from '../../model/types';
 import { useStore } from '../../state/store';
 import { RailSlider } from '../controls/RailSlider';
 import { isOverridden } from './helpers';
@@ -37,6 +37,14 @@ export function StylePanel() {
         <div className="swatches">
           {accentPresets.map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Accent ${c}`} aria-pressed={project.accent === c} onClick={() => update((p) => ({ ...p, accent: c }))} />)}
           <input type="color" aria-label="Custom accent" value={project.accent} onChange={(e) => update((p) => ({ ...p, accent: e.target.value }))} />
+        </div>
+      </div>
+      <div className="group">
+        <h4>Waveform height</h4>
+        <RailSlider label="Rest" value={Math.round(project.waveRange.rest * 100)} min={0} max={90} step={5} onChange={(v) => update((p) => ({ ...p, waveRange: { rest: v / 100, peak: Math.max(p.waveRange.peak, v / 100 + 0.1) } }))} format={(v) => `${v}%`} />
+        <RailSlider label="Peak" value={Math.round(project.waveRange.peak * 100)} min={20} max={100} step={5} onChange={(v) => update((p) => ({ ...p, waveRange: { rest: Math.min(p.waveRange.rest, v / 100 - 0.1), peak: v / 100 } }))} format={(v) => `${v}%`} />
+        <div className="chips">
+          <button className="btn ghost" onClick={() => update((p) => ({ ...p, waveRange: { ...defaultProject.waveRange } }))}>Reset</button>
         </div>
       </div>
       <div className="group">

@@ -22,6 +22,7 @@ export type Curve = 'linear' | 'ease' | 'exp';
 export type ReactionPreset = 'off' | 'subtle' | 'punchy' | 'heavy' | 'custom';
 export type TextSwapMode = 'off' | 'bar' | '2bars' | 'kick';
 export interface Mapping { id: string; dial: DialId; source: SignalSource; amount: number; curve: Curve; attack: number; release: number; threshold: number; invert: boolean }
+export interface WaveRange { rest: number; peak: number } // fractions of the waveform box: quietest and loudest bar heights
 export interface Reaction { preset: ReactionPreset; mappings: Mapping[]; textSwap: TextSwapMode }
 
 export interface Project {
@@ -37,6 +38,7 @@ export interface Project {
   tempo: Tempo | null;
   reaction: Reaction;
   textAlternates: string[]; // two slots, may be empty strings
+  waveRange: WaveRange;
 }
 
 export const defaultProject: Project = {
@@ -52,4 +54,5 @@ export const defaultProject: Project = {
   tempo: null,
   reaction: presetReaction('subtle'),
   textAlternates: ['', ''],
+  waveRange: { rest: 0.25, peak: 1 },
 };
