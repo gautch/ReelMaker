@@ -65,3 +65,15 @@ Run on "Untitled-441 - Get Weird" with 3 or more clips in the cut pool.
 - [ ] Export matches the preview at a cut (watch a cut both ways).
 - [ ] Removing a pooled clip from the bin removes it from the pool and the order numbers stay contiguous.
 - [ ] Record export time for a 60 s clip with an 8-clip pool and Heavy reactions, against the earlier 0.21x / 0.45x numbers: 30 fps ____ , 60 fps ____ .
+
+## Playback direction
+
+Run on "Untitled-441 - Get Weird" with a real video in the bin and Direction on.
+
+- [ ] Flips land on the beat grid: with Flip every set to Bar, a flip falls on every bar line at 140 BPM, and each flip lines up with a FLIPS lane tick.
+- [ ] Reverse looks right in the preview and in an export.
+- [ ] No black frames at the loop ends in either direction.
+- [ ] Keep running and Restart both look right: with Restart, a clip appearing during a reversed stretch plays backwards from its start.
+- [ ] Preview steppiness is acceptable on real 1080p video (video length ____ , size ____ ).
+- [ ] The exported MP4 matches the preview at a flip (watch a flip both ways).
+- [ ] Record export time for a 60 s clip with Direction and Cuts on, against the earlier 0.21x / 0.45x numbers: 30 fps ____ , 60 fps ____ .

@@ -8,8 +8,9 @@ import { clipWindow, snapClipStart, snapStartToBars } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import { useStore, type GridMode } from '../../state/store';
 import { cutTimes } from '../../cuts/schedule';
+import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
-import { gridLines, sectionColorVar, sectionRects, visibleCutTicks, visibleTicks } from './lanes';
+import { gridLines, sectionColorVar, sectionRects, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -33,6 +34,9 @@ export function Timeline() {
   const toggleLane = useStore((s) => s.toggleLane);
   const updateProject = useStore((s) => s.updateProject);
   const cuts = useStore((s) => s.project.cuts);
+  const direction = useStore((s) => s.project.direction);
+  const hasVideo = useStore((s) => s.media.some((m) => m.kind === 'video'));
+  const showFlips = direction.enabled && hasVideo;
   const area = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLDivElement>(null);
@@ -179,6 +183,9 @@ export function Timeline() {
   // shown whenever cuts are on, even before two clips are in the pool, so the trigger and gap can be judged first
   const cutMoments = cuts.enabled ? cutTimes(cuts, analysis, tempo, win.start, win.start + win.duration) : null;
 
+  // plain call like cutMoments: needs no video or pool
+  const flips = showFlips ? flipTimes(direction, analysis, tempo, win.start, win.start + win.duration) : null;
+
   if (!audio) {
     return (
       <div className="tl-empty">
@@ -227,6 +234,14 @@ export function Timeline() {
     ctx.fillStyle = cssVar('--viz-clip-edge');
     for (const x of visibleCutTicks(cutMoments, vp, w)) ctx.fillRect(x - 1, 6, 2, h - 12);
   };
+  const drawFlips = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    if (!flips) return;
+    ctx.fillStyle = cssVar('--viz-clip-edge');
+    ctx.globalAlpha = 0.2;
+    for (const s of visibleSpans(reverseSpans(flips, win.start + win.duration), vp, w)) ctx.fillRect(s.x, 0, s.w, h);
+    ctx.globalAlpha = 1;
+    for (const x of visibleCutTicks(flips, vp, w)) ctx.fillRect(x - 1, 6, 2, h - 12);
+  };
   const GRID_MODES: { id: GridMode; label: string }[] = [{ id: 'none', label: 'None' }, { id: 'bars', label: 'Bars' }, { id: 'beats', label: 'Beats' }];
 
   return (
@@ -265,6 +280,13 @@ export function Timeline() {
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-lab">CUTS</div>
               <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[cuts, analysis, tempo, win.start, win.duration, vp]} /></div>
+            </div>
+          )}
+
+          {showFlips && (
+            <div className="tl-lane-row" style={{ display: 'contents' }}>
+              <div className="tl-lab">FLIPS</div>
+              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawFlips} deps={[direction, analysis, tempo, win.start, win.duration, vp]} /></div>
             </div>
           )}
 

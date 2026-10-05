@@ -8,6 +8,7 @@ import { panFocus } from '../../media/crop';
 import { prefetchBackground, previewLayers } from '../../media/sources';
 import { createPlanner } from '../../cuts/plan';
 import { backgroundAt, upcomingBackground } from '../../cuts/schedule';
+import { createClockPlanner, directionAt } from '../../direction/clock';
 import { previewSize } from '../../model/ratio';
 import { resolveDials } from '../../model/resolve';
 import { renderFrame } from '../../renderer/renderFrame';
@@ -28,6 +29,7 @@ export function Preview() {
   useEffect(() => {
     let raf = 0;
     const planner = createPlanner();
+    const clockPlanner = createClockPlanner();
     let cache: { peaks: Peaks; clipStart: number; clipDur: number; rest: number; peak: number; cols: Float32Array } | null = null;
     const loop = () => {
       try {
@@ -48,10 +50,13 @@ export function Preview() {
             cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
           }
           const plan = planner(project.cuts, media, analysis, project.tempo, fs.clipStart, fs.clipStart + fs.clipDur);
-          const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs);
+          const clock = clockPlanner(project.direction, analysis, project.tempo, fs.clipStart, fs.clipStart + fs.clipDur);
+          const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs, clock);
           const item = media.find((m) => m.id === bg.mediaId) ?? null;
-          const layers = previewLayers(item, bg.layerTime, transport.isPlaying);
-          const up = upcomingBackground(plan, project.cuts.playback, fs, PREFETCH_LOOKAHEAD);
+          // Reversed stretches are drawn by seeking a paused element every frame (browsers cannot play backwards smoothly).
+          const reverse = clock ? directionAt(clock, fs.t) < 0 : false;
+          const layers = previewLayers(item, bg.layerTime, transport.isPlaying && !reverse);
+          const up = upcomingBackground(plan, project.cuts.playback, fs, PREFETCH_LOOKAHEAD, clock);
           const upItem = up ? media.find((m) => m.id === up.mediaId) : undefined;
           if (up && upItem && up.mediaId !== bg.mediaId) prefetchBackground(upItem, up.layerTime);
           const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
