@@ -65,7 +65,7 @@ export function ExportPanel() {
     <div>
       <div className="group">
         <h4>Clip</h4>
-        <p className="kv">{project.clip.length === 'full' ? 'Full song' : `${project.clip.length}s`} · {formatTime(dur)}{project.tempo && project.clip.length !== 'full' ? ` � ${Math.round(dur / barLength(project.tempo.bpm))} bars` : ''}. Change the length above the preview.</p>
+        <p className="kv">{project.clip.length === 'full' ? 'Full song' : `${project.clip.length}s`} · {formatTime(dur)}{project.tempo && project.clip.length !== 'full' ? ` \u00b7 ${Math.round(dur / barLength(project.tempo.bpm))} bars` : ''}. Change the length above the preview.</p>
       </div>
       <div className="group">
         <h4>Shapes</h4>
