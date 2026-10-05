@@ -109,5 +109,6 @@ export function upcomingBackground(plan: CutPlan, playback: Cuts['playback'], f:
   const n = cutIndexAt(plan.times, f.t);
   const next = plan.times[n];
   if (next === undefined || next - f.t > lookahead) return null;
+  // Restart: the new clip shows its frozen head (position 0) first, so the prefetch target stays time 0 even when the position then turns negative.
   return { mediaId: plan.ids[n + 1], layerTime: playback === 'running' ? (clock ? positionAt(clock, next) : next - f.clipStart) : 0 };
 }

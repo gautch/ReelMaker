@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { loopLayers } from '../src/media/loop';
+import { buildDirectionClock, positionAt } from '../src/direction/clock';
+import { triggerTimes, backgroundAt } from '../src/cuts/schedule';
 
 describe('loopLayers', () => {
   it('plays straight through the first cycle', () => {
@@ -30,8 +32,24 @@ describe('loopLayers with negative positions', () => {
   it('stays a hard start at position 0 and for small positive values', () => {
     expect(loopLayers(0, 10, 2)).toEqual([{ time: 0, alpha: 1, slot: 0 }]);
   });
-  it('folds a negative position into the previous cycle', () => {
-    expect(loopLayers(-1, 10, 2)).toEqual([{ time: 7, alpha: 1, slot: 1 }]);
+  it('blends the frozen head with the tail when crossing position 0 backwards', () => {
+    expect(loopLayers(-1, 10, 2)).toEqual([{ time: 0, alpha: 1, slot: 0 }, { time: 7, alpha: 0.5, slot: 1 }]);
+  });
+  it('is continuous across position 0 and at -fade', () => {
+    const a = loopLayers(-1e-5, 10, 2), z = loopLayers(0, 10, 2);
+    expect(a[0].time).toBe(0);
+    expect(a[1].alpha).toBeCloseTo(0, 4);
+    expect(z).toEqual([{ time: 0, alpha: 1, slot: 0 }]);
+    const m = loopLayers(-2 + 1e-9, 10, 2), e = loopLayers(-2, 10, 2);
+    expect(m[1].alpha).toBeCloseTo(1, 6);
+    expect(m[1].time).toBeCloseTo(e[0].time, 6);
+  });
+  it('snaps flip-tolerance noise just below 0 to the head', () => {
+    expect(loopLayers(-1e-14, 10, 2)).toEqual(loopLayers(0, 10, 2));
+  });
+  it('treats an infinite length as a single layer that never goes negative', () => {
+    expect(loopLayers(5, Infinity, 2)).toEqual([{ time: 5, alpha: 1, slot: 0 }]);
+    expect(loopLayers(-3, Infinity, 2)).toEqual([{ time: 0, alpha: 1, slot: 0 }]);
   });
   it('crossfades at the wrap going backwards, mirrored from the forward case', () => {
     expect(loopLayers(-7.5, 10, 2)).toEqual([
@@ -46,5 +64,29 @@ describe('loopLayers with negative positions', () => {
   });
   it('short clips hard-loop with a non-negative time for negative positions', () => {
     expect(loopLayers(-1, 3, 2)).toEqual([{ time: 2, alpha: 1, slot: 0 }]);
+  });
+});
+
+describe('exact export frames at position 0', () => {
+  const flips = triggerTimes('bar', 0.2, null, { bpm: 120, offset: 0.237 }, 16.237, 46.237);
+  const clock = buildDirectionClock(flips, 16.237);
+  it('never shows the end of the video on a frame at position 0', () => {
+    let hit = 0;
+    for (let i = 0; i < 30 * 30; i++) {
+      const t = 16.237 + i / 30;
+      const p = positionAt(clock, t);
+      const first = loopLayers(p, 10, 0.5)[0];
+      if (Math.abs(p) < 1e-6) { hit++; expect(first.time).toBeLessThanOrEqual(1); }
+    }
+    expect(hit).toBeGreaterThan(0);
+  });
+  it('backgroundAt never returns a tiny negative layerTime on cut frames', () => {
+    const times = flips.slice();
+    const plan = { times, ids: times.map((_, i) => 'm' + i).concat('mx') };
+    for (let i = 0; i < 30 * 30; i++) {
+      const t = 16.237 + i / 30;
+      const lt = backgroundAt(plan, null, 'restart', { t, clipStart: 16.237, clipT: t - 16.237 }, clock).layerTime;
+      if (Math.abs(lt) < 1e-6) expect(loopLayers(lt, 10, 0.5)[0].time).toBeLessThanOrEqual(1);
+    }
   });
 });

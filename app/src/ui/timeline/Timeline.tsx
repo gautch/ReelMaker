@@ -35,6 +35,8 @@ export function Timeline() {
   const updateProject = useStore((s) => s.updateProject);
   const cuts = useStore((s) => s.project.cuts);
   const direction = useStore((s) => s.project.direction);
+  const hasVideo = useStore((s) => s.media.some((m) => m.kind === 'video'));
+  const showFlips = direction.enabled && hasVideo;
   const area = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLDivElement>(null);
@@ -182,7 +184,7 @@ export function Timeline() {
   const cutMoments = cuts.enabled ? cutTimes(cuts, analysis, tempo, win.start, win.start + win.duration) : null;
 
   // plain call like cutMoments: needs no video or pool
-  const flips = direction.enabled ? flipTimes(direction, analysis, tempo, win.start, win.start + win.duration) : null;
+  const flips = showFlips ? flipTimes(direction, analysis, tempo, win.start, win.start + win.duration) : null;
 
   if (!audio) {
     return (
@@ -281,7 +283,7 @@ export function Timeline() {
             </div>
           )}
 
-          {direction.enabled && (
+          {showFlips && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-lab">FLIPS</div>
               <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawFlips} deps={[direction, analysis, tempo, win.start, win.duration, vp]} /></div>

@@ -53,6 +53,8 @@ describe('positionAt / directionAt', () => {
     const e = buildDirectionClock([2], 0);
     expect(directionAt(e, 2 - 1e-12)).toBe(-1);
     expect(directionAt(e, 1.9)).toBe(1);
+    expect(directionAt(e, 2 - 5e-7)).toBe(-1);
+    expect(directionAt(e, 2 - 2e-6)).toBe(1);
   });
   it('is the same in any evaluation order', () => {
     const a = positionAt(c, 3.3);
