@@ -2,11 +2,22 @@ import { create } from 'zustand';
 import type { MediaItem } from '../media/mediaTypes';
 import { releaseMedia } from '../media/sources';
 import type { Peaks } from '../audio/peaks';
-import { defaultProject, type Project, type Ratio, type RatioOverride } from '../model/types';
+import type { AnalysisResult } from '../analysis/types';
+import { formatBpm } from '../analysis/tempoMath';
+import { clipWindow } from '../model/clip';
+import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
 export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer }
+
+export type AnalysisStatus =
+  | { state: 'idle' }
+  | { state: 'running'; stage: 'spectrum' | 'tempo' | 'hits' | 'sections'; fraction: number }
+  | { state: 'done' }
+  | { state: 'failed'; message: string };
+export type GridMode = 'none' | 'bars' | 'beats';
+export type LaneName = 'kick' | 'snare' | 'hat';
 
 interface AppState {
   project: Project;
@@ -24,6 +35,13 @@ interface AppState {
   setExportProgress: (p: { overall: number; label: string; remaining: number | null } | null) => void;
   exportAbort: AbortController | null; setExportAbort: (a: AbortController | null) => void;
   exportNames: Partial<Record<Ratio, string>>; setExportNames: (n: Partial<Record<Ratio, string>>) => void;
+  analysis: AnalysisResult | null; setAnalysis: (a: AnalysisResult | null) => void;
+  analysisStatus: AnalysisStatus; setAnalysisStatus: (s: AnalysisStatus) => void;
+  tempoUserEdited: boolean; setTempoUserEdited: (v: boolean) => void;
+  setTempo: (tempo: Tempo | null, userEdited?: boolean) => void;
+  beginNewTrack: () => void;
+  grid: GridMode; setGrid: (g: GridMode) => void;
+  mutedLanes: Record<LaneName, boolean>; toggleLane: (lane: LaneName) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -55,4 +73,22 @@ export const useStore = create<AppState>((set) => ({
   exportProgress: null, setExportProgress: (exportProgress) => set({ exportProgress }),
   exportAbort: null, setExportAbort: (exportAbort) => set({ exportAbort }),
   exportNames: {}, setExportNames: (exportNames) => set({ exportNames }),
+  analysis: null, setAnalysis: (analysis) => set({ analysis }),
+  analysisStatus: { state: 'idle' }, setAnalysisStatus: (analysisStatus) => set({ analysisStatus }),
+  tempoUserEdited: false, setTempoUserEdited: (tempoUserEdited) => set({ tempoUserEdited }),
+  setTempo: (tempo, userEdited = false) => set((s) => {
+    let project: Project = { ...s.project, tempo };
+    if (s.audio && project.clip.length !== 'full') {
+      project = { ...project, clip: { ...project.clip, start: clipWindow(project, s.audio.duration).start } };
+    }
+    if (tempo && project.text.tempoAuto) project = { ...project, text: { ...project.text, tempo: `${formatBpm(tempo.bpm)} BPM` } };
+    return { project, tempoUserEdited: userEdited || s.tempoUserEdited };
+  }),
+  beginNewTrack: () => set((s) => ({
+    analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false,
+    project: { ...s.project, tempo: null, text: { ...s.project.text, tempoAuto: true } },
+  })),
+  grid: 'bars', setGrid: (grid) => set({ grid }),
+  mutedLanes: { kick: false, snare: false, hat: false },
+  toggleLane: (lane) => set((s) => ({ mutedLanes: { ...s.mutedLanes, [lane]: !s.mutedLanes[lane] } })),
 }));

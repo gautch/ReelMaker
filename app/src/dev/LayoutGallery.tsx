@@ -20,7 +20,7 @@ function Tile({ id, ratio }: { id: string; ratio: Ratio }) {
       ctx.fillStyle = '#1c4fb8'; ctx.globalAlpha = 0.5; ctx.fillRect(width * 0.5, height * 0.4, width * 0.5, height * 0.6); ctx.globalAlpha = 1;
       executeCommands(ctx, def.render({
         width, height, ratio,
-        text: { smallCaps: 'NEW RELEASE', title: 'Your Track', artist: 'Artist Name', tempo: '128 BPM', key: 'A MINOR', showTempo: true },
+        text: { smallCaps: 'NEW RELEASE', title: 'Your Track', artist: 'Artist Name', tempo: '128 BPM', key: 'A MINOR', showTempo: true, tempoAuto: true },
         typeface: tf, accent: '#8C8CFF', textScale: 1, position: def.defaultPosition,
         waveform: { style: 'dots', columns, progress: 0.3 }, timeCurrent: formatTime(4), timeTotal: formatTime(15),
       }));

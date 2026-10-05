@@ -3,7 +3,7 @@ import { typefaces } from '../../layouts/typefaces';
 import type { TextFields } from '../../model/types';
 import { useStore } from '../../state/store';
 
-const FIELDS: { key: keyof Omit<TextFields, 'showTempo'>; label: string }[] = [
+const FIELDS: { key: keyof Omit<TextFields, 'showTempo' | 'tempoAuto'>; label: string }[] = [
   { key: 'smallCaps', label: 'Small caps line' }, { key: 'title', label: 'Track title' }, { key: 'artist', label: 'Artist' },
   { key: 'tempo', label: 'Tempo' }, { key: 'key', label: 'Key' },
 ];
@@ -17,7 +17,7 @@ export function TextPanel() {
         <h4>Text</h4>
         {FIELDS.map((f) => (
           <label className="field" key={f.key}>{f.label}
-            <input type="text" value={project.text[f.key]} onChange={(e) => update((p) => ({ ...p, text: { ...p.text, [f.key]: e.target.value } }))} />
+            <input type="text" value={project.text[f.key]} onChange={(e) => update((p) => ({ ...p, text: { ...p.text, [f.key]: e.target.value, ...(f.key === 'tempo' ? { tempoAuto: false } : {}) } }))} />
           </label>
         ))}
         <div className="chips">

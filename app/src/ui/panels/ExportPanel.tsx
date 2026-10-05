@@ -3,7 +3,8 @@ import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
-import { clipDuration } from '../../model/clip';
+import { barLength } from '../../analysis/tempoMath';
+import { clipWindow } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import type { Ratio } from '../../model/types';
 import { useStore } from '../../state/store';
@@ -32,7 +33,7 @@ export function ExportPanel() {
 
   const defaults = defaultFileNames(project, ['9:16', '16:9']);
   const nameFor = (r: Ratio) => names[r] ?? defaults[r];
-  const dur = clipDuration(project.clip.length, audio.duration);
+  const dur = clipWindow(project, audio.duration).duration;
   const toggle = (r: Ratio) => setRatios((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r].sort((a) => (a === '9:16' ? -1 : 1))));
 
   async function start() {
@@ -64,7 +65,7 @@ export function ExportPanel() {
     <div>
       <div className="group">
         <h4>Clip</h4>
-        <p className="kv">{project.clip.length === 'full' ? 'Full song' : `${project.clip.length}s`} · {formatTime(dur)}. Change the length above the preview.</p>
+        <p className="kv">{project.clip.length === 'full' ? 'Full song' : `${project.clip.length}s`} · {formatTime(dur)}{project.tempo && project.clip.length !== 'full' ? ` � ${Math.round(dur / barLength(project.tempo.bpm))} bars` : ''}. Change the length above the preview.</p>
       </div>
       <div className="group">
         <h4>Shapes</h4>
