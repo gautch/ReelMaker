@@ -25,6 +25,12 @@ export interface Mapping { id: string; dial: DialId; source: SignalSource; amoun
 export interface WaveRange { rest: number; peak: number } // fractions of the waveform box: quietest and loudest bar heights
 export interface Reaction { preset: ReactionPreset; mappings: Mapping[]; textSwap: TextSwapMode }
 
+export type CutEvery = 'beat' | '2beats' | 'bar' | '2bars' | '4bars' | 'kick' | 'snare';
+export interface Cuts {
+  enabled: boolean; pool: string[]; every: CutEvery; minGap: number;
+  order: 'sequence' | 'shuffle'; seed: number; playback: 'running' | 'restart';
+}
+
 export interface Project {
   text: TextFields;
   layoutId: LayoutId;
@@ -39,6 +45,7 @@ export interface Project {
   reaction: Reaction;
   textAlternates: string[]; // two slots, may be empty strings
   waveRange: WaveRange;
+  cuts: Cuts;
 }
 
 export const defaultProject: Project = {
@@ -55,4 +62,5 @@ export const defaultProject: Project = {
   reaction: presetReaction('subtle'),
   textAlternates: ['', ''],
   waveRange: { rest: 0.25, peak: 1 },
+  cuts: { enabled: false, pool: [], every: 'bar', minGap: 1, order: 'sequence', seed: 1, playback: 'running' },
 };

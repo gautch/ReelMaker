@@ -52,7 +52,7 @@ Playback direction, crossfade or flash transitions, markers as a trigger (marker
 
 ## Rendering and performance
 
-- `frameState` gains `backgroundId: string | null` and `backgroundTime: number`; `previewLayers` / `exportLayers` take the item and the layer time they are told to show instead of choosing a single item themselves. Crop focus stays per media item, as today; the per-ratio override stays whole-background.
+- `frameState` gains `backgroundId: string | null` and `backgroundTime: number`; `previewLayers` / `exportLayers` take the item and the layer time they are told to show instead of choosing a single item themselves. Crop focus is project-level (`resolve.ts` uses `project.background.focus`) and shared by all pool clips; the Preview focus drag and the Tight-crop warning use the selected item's dimensions, not the on-screen clip's. The per-ratio override stays whole-background.
 - Preview: only the on-screen clip plays; other pool clips are paused. The next clip is pre-seeked about 0.5 s before its cut to the time it will need. If a seek is not ready at the cut, the previous frame holds instead of flashing black.
 - Export: the existing exact per-frame seek. The only extra cost is a seek into a different file on cut frames.
 - Analysis is captured once per export (as in 3a); the schedule is computed once per export and per preview when inputs change, not per frame.
@@ -85,3 +85,38 @@ Timeline: a thin **CUTS** lane under the section bands with ticks at the cut mom
 - Unit: `cutTimes` (grid math at several BPMs and offsets, drum hits, `minGap` greedy filter, window boundaries, missing tempo/analysis), `cutIndexAt`, `poolOrder` (sequence, shuffle determinism per seed and lap, no back-to-back repeat at lap boundaries), `clipAtTime` (running vs restart, empty and single pool, missing media fallback), determinism in any evaluation order.
 - Existing tests and layout snapshots unchanged with cuts off.
 - Manual checklist additions: cuts land on the beat grid at 140 BPM; no strobing at the minimum gap; Keep running vs Restart both look right; the preview hitch at a cut is small; export matches preview at a cut; an export with an 8-clip pool and Heavy reactions: record time against the 0.21x / 0.45x baselines.
+
+## Deviations and follow-ups
+
+What was built differs from the design above in these ways.
+
+- **Pure functions, not frameState fields.** `backgroundAt(plan, fallbackId, playback, frame)` and `upcomingBackground(plan, playback, frame, lookahead)` in `src/cuts/schedule.ts` are separate pure functions called by the preview and by export. They are not fields on `frameState`. With an empty plan, `backgroundAt` returns the single background and `clipT` unchanged.
+- **Memoised planner.** `createPlanner()` in `src/cuts/plan.ts` returns a function that rebuilds the cut plan only when its inputs change (cuts, usable pool derived from the media bin, analysis, tempo, clip window). The preview creates one planner; export builds the plan once per export, so every ratio cuts on the same frames.
+- **Shuffle algorithm.** Each lap is a Fisher-Yates shuffle of the usable pool driven by mulberry32 seeded with `seed * 7919 + lap`. At a lap boundary, if the first clip of the new lap equals the last clip of the previous lap, the first two entries of the new lap are swapped, so there is no back-to-back repeat. Sequence order is the pool order repeated.
+- **Hold previous frame (preview only).** In `previewLayers` (`src/media/sources.ts`), when the newly selected video has an element that is not ready (readyState below 2) and differs from the last shown item, the previous item's layers are returned for at most 500 ms instead of flashing black. This also applies when the user switches the single background with cuts off. Export is unaffected (it awaits `frameAt`). `releaseMedia` clears the hold if the held item is removed.
+- **Pre-seek.** `prefetchBackground` pre-seeks the element the loop would use at the upcoming cut when a cut is within 0.5 s (`PREFETCH_LOOKAHEAD` in `Preview.tsx`); images are preloaded. It only seeks a paused element that is more than 50 ms off. `pauseOthers(activeId)` pauses every video source except the displayed one so only the on-screen clip decodes.
+- **Cuts settings hidden while off.** In the Background tab only the "Cut with clips" switch shows while it is off; the pool toggles, Cut every, Minimum gap, Order, Playback and summary appear only when it is on.
+- **Plan test arithmetic correction.** One snare test case in the implementation plan had wrong arithmetic. The test as built uses a minimum gap of 0.5 s for that case, and its expected cut times follow the greedy filter with that gap.
+
+### Known minors and follow-ups (not fixed in 3b)
+
+Resolved in the final review fix wave:
+
+- `cutIndexAt` now compares with a 1e-6 tolerance, so an export frame sampled one ulp below an exact cut time shows the new clip on that frame.
+- `cutTimes` returns no cuts unless the grid period is finite and positive, and stops candidates at the clip end with a 1e-9 tolerance.
+- Chained holds are capped: the hold clock starts only when a hold run begins.
+- Stale hold state is cleared when an export ends (`resetPreviewHold()`), and export bitmaps are closed (`clearExportCache()`); export bitmaps are decoded with a short edge of at most 1920 px to bound memory.
+- Prefetch is skipped when the upcoming clip is the one already shown.
+- The planner returns the empty plan at once when cuts are off.
+- Pool toggles now have per-clip aria-labels ("Add <name> to cut pool"), and the "No cuts" summary is hidden while a NOTE line shows. (The toggles are still 20 px square.)
+
+Still open:
+
+- Focus is shared by all pool clips; per-clip focus and using the on-screen clip for the drag and the tight-crop warning is a follow-up.
+- Prefetch only pre-seeks the first loop layer.
+- The per-ratio override still applies to the whole background (it is not per clip).
+- Playback direction (reverse and ping-pong) is the next sub-phase; see Docs/backlog.md.
+- Transitions other than a hard cut.
+- Markers as a trigger for cuts (3c).
+- Editing individual cuts (moving or deleting single cuts).
+- **Still to be verified by the user** with the manual checklist: the preview hitch at a cut, and that export matches the preview at a cut. These have not been measured in automated tests.

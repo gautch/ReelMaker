@@ -35,6 +35,11 @@ export function visibleTicks(hits: Hit[], vp: Viewport, width: number): { x: num
   return out;
 }
 
+export function visibleCutTicks(times: number[], vp: Viewport, width: number): number[] {
+  const to = vp.start + vp.span;
+  return times.filter((t) => t >= vp.start && t <= to).map((t) => timeToX(t, vp, width));
+}
+
 export interface SectionRect { x: number; w: number; label: SectionLabel; start: number; end: number }
 
 export function sectionRects(sections: SectionGuess[], tempo: Tempo | null, duration: number, vp: Viewport, width: number): SectionRect[] {

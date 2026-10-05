@@ -4,6 +4,7 @@ import { releaseMedia } from '../media/sources';
 import type { Peaks } from '../audio/peaks';
 import type { AnalysisResult } from '../analysis/types';
 import { formatBpm } from '../analysis/tempoMath';
+import { pruneFromPool } from '../cuts/edit';
 import { clipWindow } from '../model/clip';
 import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
 
@@ -63,7 +64,7 @@ export const useStore = create<AppState>((set) => ({
   removeMedia: (id) => set((s) => {
     releaseMedia(id);
     const mediaId = s.project.background.mediaId === id ? null : s.project.background.mediaId;
-    return { media: s.media.filter((m) => m.id !== id), project: { ...s.project, background: { ...s.project.background, mediaId } } };
+    return { media: s.media.filter((m) => m.id !== id), project: { ...s.project, background: { ...s.project.background, mediaId }, cuts: pruneFromPool(s.project.cuts, id) } };
   }),
   updateMedia: (id, patch) => set((s) => ({ media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
   ratio: '9:16', setRatio: (ratio) => set({ ratio }),

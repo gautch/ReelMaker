@@ -50,3 +50,18 @@ Run on both reference tracks with the Punchy preset.
 - [ ] Text swap with two alternate lines steps every bar.
 - [ ] The exported MP4 matches the preview (watch a punchy section both ways).
 - [ ] Record export time for a 60 s clip with Heavy at 30 fps and 60 fps, against the earlier 0.21x / 0.45x numbers: 30 fps ____ , 60 fps ____ .
+
+## Phase 3b (cuts)
+
+Run on "Untitled-441 - Get Weird" with 3 or more clips in the cut pool.
+
+- [ ] Cuts land on the beat grid: with Cut every set to Bar, a cut falls on every bar line at 140 BPM.
+- [ ] Kick and Snare triggers follow the KICK / SNARE lane ticks.
+- [ ] The minimum gap stops strobing on a fast kick.
+- [ ] Sequence follows the pool order numbers; Shuffle gives a different order with no back-to-back repeat.
+- [ ] Re-shuffle changes the order.
+- [ ] Keep running and Restart at each cut both look right.
+- [ ] The hitch at a cut in the preview is small.
+- [ ] Export matches the preview at a cut (watch a cut both ways).
+- [ ] Removing a pooled clip from the bin removes it from the pool and the order numbers stay contiguous.
+- [ ] Record export time for a 60 s clip with an 8-clip pool and Heavy reactions, against the earlier 0.21x / 0.45x numbers: 30 fps ____ , 60 fps ____ .

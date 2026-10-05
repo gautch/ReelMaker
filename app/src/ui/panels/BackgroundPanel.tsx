@@ -1,11 +1,19 @@
 import { useMemo, useState } from 'react';
 import './panels.css';
+import { patchCuts, reshuffle, togglePool } from '../../cuts/edit';
+import { createPlanner, summarizePlan, usablePool } from '../../cuts/plan';
 import { cropTightness } from '../../media/crop';
 import { filesFromDataTransfer, importFiles } from '../../media/import';
 import { preloadImage } from '../../media/sources';
+import { clipWindow } from '../../model/clip';
 import { previewSize } from '../../model/ratio';
+import type { Cuts } from '../../model/types';
 import { useStore } from '../../state/store';
+import { RailSlider } from '../controls/RailSlider';
+import { CUT_EVERY, ORDERS, PLAYBACKS } from './cutsLabels';
 import { filterByTag, isOverridden, parseTags } from './helpers';
+
+const DRUM_TRIGGERS: Cuts['every'][] = ['kick', 'snare'];
 
 export function BackgroundPanel() {
   const media = useStore((s) => s.media);
@@ -18,6 +26,10 @@ export function BackgroundPanel() {
   const ratio = useStore((s) => s.ratio);
   const project = useStore((s) => s.project);
   const clearOverride = useStore((s) => s.clearOverride);
+  const audio = useStore((s) => s.audio);
+  const analysis = useStore((s) => s.analysis);
+  const cuts = project.cuts;
+  const planner = useMemo(() => createPlanner(), []);
   const selectedId = project.background.mediaId;
   const [tag, setTag] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -36,6 +48,17 @@ export function BackgroundPanel() {
     if (item) preloadImage(item);
     update((p) => ({ ...p, background: { ...p.background, mediaId: id } }));
   }
+
+  const setCuts = (fn: (c: Cuts) => Cuts) => update((p) => ({ ...p, cuts: fn(p.cuts) }));
+  const pool = usablePool(cuts, media);
+  const drum = DRUM_TRIGGERS.includes(cuts.every);
+  let summary: string | null = null;
+  if (cuts.enabled && audio) {
+    const w = clipWindow(project, audio.duration);
+    summary = summarizePlan(planner(cuts, media, analysis, project.tempo, w.start, w.start + w.duration), pool.length, w.duration);
+  }
+
+  const noteShown = pool.length < 2 || (drum && !analysis) || (!drum && !project.tempo);
 
   const size = previewSize(ratio);
   const tight = selected ? cropTightness(selected.width, selected.height, size.width, size.height) < 0.4 : false;
@@ -64,9 +87,21 @@ export function BackgroundPanel() {
           </div>
         )}
         <div className="bin">
-          {filterByTag(media, activeTag).map((m) => (
-            <button key={m.id} aria-pressed={m.id === selectedId} onClick={() => select(m.id)} title={m.name}><img src={m.thumb} alt={m.name} /></button>
-          ))}
+          {filterByTag(media, activeTag).map((m) => {
+            const at = cuts.pool.indexOf(m.id);
+            return (
+              <div key={m.id} className="bin-tile">
+                <button className="bin-pick" aria-pressed={m.id === selectedId} onClick={() => select(m.id)} title={m.name}><img src={m.thumb} alt={m.name} /></button>
+                {cuts.enabled && at >= 0 && <span className="bin-order" aria-hidden="true">{at + 1}</span>}
+                {cuts.enabled && (
+                  <button
+                    className="bin-pool" aria-pressed={at >= 0} aria-label={at >= 0 ? `Remove ${m.name} from cut pool` : `Add ${m.name} to cut pool`} disabled={exporting}
+                    onClick={(e) => { e.stopPropagation(); setCuts((c) => togglePool(c, m.id)); }}
+                  >{at >= 0 ? '\u2212' : '+'}</button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
       {selected && (
@@ -96,6 +131,50 @@ export function BackgroundPanel() {
           <button className="btn ghost" disabled={exporting} onClick={() => removeMedia(selected.id)}>Remove from bin</button>
         </div>
       )}
+      <fieldset className="direct-set cuts-set" disabled={exporting} inert={exporting} aria-disabled={exporting}>
+        <div className="group">
+          <h4>Cuts</h4>
+          <div className="chips">
+            <button className="chip" aria-pressed={cuts.enabled} onClick={() => setCuts((c) => (c.enabled ? patchCuts(c, { enabled: false }) : patchCuts(c, { enabled: true, pool: usablePool(c, media).length ? c.pool : media.map((m) => m.id) })))}>Cut with clips</button>
+          </div>
+          {cuts.enabled && (
+            <>
+              <p className="kv">Use the corner toggle on a tile to add it to the pool, or add everything at once.</p>
+              <div className="chips">
+                <button className="btn ghost cuts-small" disabled={exporting} onClick={() => setCuts((c) => ({ ...c, pool: media.map((m) => m.id) }))}>Add all clips</button>
+                <button className="btn ghost cuts-small" disabled={exporting || cuts.pool.length === 0} onClick={() => setCuts((c) => ({ ...c, pool: [] }))}>Clear pool</button>
+              </div>
+              <label className="cuts-row">
+                <span>Cut every</span>
+                <select value={cuts.every} onChange={(e) => setCuts((c) => patchCuts(c, { every: e.target.value as Cuts['every'] }))}>
+                  {CUT_EVERY.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+              <RailSlider label="Minimum gap" value={cuts.minGap} min={0.2} max={4} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => setCuts((c) => patchCuts(c, { minGap: v }))} />
+              <div className="cuts-row cuts-stack">
+                <span>Order</span>
+                <div className="chips" style={{ alignItems: 'center' }}>
+                  <div className="seg seg-tight" role="group" aria-label="Order">
+                    {ORDERS.map((o) => <button key={o.id} aria-pressed={cuts.order === o.id} onClick={() => setCuts((c) => patchCuts(c, { order: o.id }))}>{o.label}</button>)}
+                  </div>
+                  {cuts.order === 'shuffle' && <button className="btn ghost cuts-small" onClick={() => setCuts(reshuffle)}>Re-shuffle</button>}
+                </div>
+              </div>
+              <div className="cuts-row cuts-stack">
+                <span>Playback</span>
+                <div className="seg seg-tight" role="group" aria-label="Playback">
+                  {PLAYBACKS.map((o) => <button key={o.id} aria-pressed={cuts.playback === o.id} onClick={() => setCuts((c) => patchCuts(c, { playback: o.id }))}>{o.label}</button>)}
+                </div>
+              </div>
+              <p className="kv">Keep running: clips follow the song clock. Restart: each clip starts from its beginning at every cut.</p>
+              {pool.length < 2 && <p className="kv"><span className="ovr">NOTE</span> Add at least two clips to the pool.</p>}
+              {drum && !analysis && <p className="kv"><span className="ovr">NOTE</span> Run analysis (load a track) to cut on drum hits.</p>}
+              {!drum && !project.tempo && <p className="kv"><span className="ovr">NOTE</span> Set a tempo to cut on the beat grid.</p>}
+              {summary && !noteShown && <p className="readout cuts-summary">{summary}</p>}
+            </>
+          )}
+        </div>
+      </fieldset>
     </div>
   );
 }

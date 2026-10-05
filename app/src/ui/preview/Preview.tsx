@@ -5,7 +5,9 @@ import { waveformLevels, type Peaks } from '../../audio/peaks';
 import { frameState } from '../../engine/frameState';
 import { getTypeface, loadTypeface } from '../../layouts/typefaces';
 import { panFocus } from '../../media/crop';
-import { previewLayers } from '../../media/sources';
+import { prefetchBackground, previewLayers } from '../../media/sources';
+import { createPlanner } from '../../cuts/plan';
+import { backgroundAt, upcomingBackground } from '../../cuts/schedule';
 import { previewSize } from '../../model/ratio';
 import { resolveDials } from '../../model/resolve';
 import { renderFrame } from '../../renderer/renderFrame';
@@ -13,6 +15,7 @@ import { buildLayoutCommands, WAVE_COLUMNS } from '../../renderer/scene';
 import { useStore } from '../../state/store';
 
 const PLACEHOLDER_DURATION = 30;
+const PREFETCH_LOOKAHEAD = 0.5;
 
 export function Preview() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -24,6 +27,7 @@ export function Preview() {
 
   useEffect(() => {
     let raf = 0;
+    const planner = createPlanner();
     let cache: { peaks: Peaks; clipStart: number; clipDur: number; rest: number; peak: number; cols: Float32Array } | null = null;
     const loop = () => {
       try {
@@ -43,8 +47,13 @@ export function Preview() {
           } else {
             cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
           }
-          const item = media.find((m) => m.id === project.background.mediaId) ?? null;
-          const layers = previewLayers(item, fs.clipT, transport.isPlaying);
+          const plan = planner(project.cuts, media, analysis, project.tempo, fs.clipStart, fs.clipStart + fs.clipDur);
+          const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs);
+          const item = media.find((m) => m.id === bg.mediaId) ?? null;
+          const layers = previewLayers(item, bg.layerTime, transport.isPlaying);
+          const up = upcomingBackground(plan, project.cuts.playback, fs, PREFETCH_LOOKAHEAD);
+          const upItem = up ? media.find((m) => m.id === up.mediaId) : undefined;
+          if (up && upItem && up.mediaId !== bg.mediaId) prefetchBackground(upItem, up.layerTime);
           const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
           renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds);
         }
