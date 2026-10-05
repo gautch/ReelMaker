@@ -61,7 +61,7 @@ export function AudioPanel() {
           {audio ? (
             <>
               <h3>{audio.fileName}</h3>
-              <p className="kv">{formatTime(audio.duration)} \u00b7 {Math.round(audio.sampleRate / 1000)} kHz</p>
+              <p className="kv">{formatTime(audio.duration)}{' \u00b7 '}{Math.round(audio.sampleRate / 1000)} kHz</p>
             </>
           ) : (
             <>
