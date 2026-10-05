@@ -1504,6 +1504,149 @@ git add app/src app/tests app/scripts app/package.json app/package-lock.json && 
 
 ---
 
+### Task 6b: Tune detection against the Drums stems (local ground truth)
+
+Inserted after the Task 6 gate: the first real-track measurement showed Get Weird correct (140 BPM) but Shut The Whole World Out at 146.8 instead of 148, and a noisy kick lane (about 2.7 kick hits per beat, alignment to the grid no better than chance) because the low band also fires on bass notes. The user chose to tune using each track's Drums stem as ground truth.
+
+**Files:**
+- Create: `app/src/analysis/metrics.ts`, `app/tests/analysis/metrics.test.ts`
+- Modify: `app/scripts/analyze-samples.ts`
+- Modify as needed: `app/src/analysis/dsp/spectrum.ts`, `dsp/tempo.ts`, `dsp/hits.ts`
+- Modify: `app/tests/helpers/synth.ts`, `app/tests/analysis/hits.test.ts`, `app/tests/analysis/tempo.test.ts`
+- Modify: `Docs/superpowers/specs/2026-10-04-phase-2-analysis-design.md` (update the "Spike result" section with the after numbers)
+
+**Interfaces:**
+- Public API stays: `analyze`, `computeSpectrum`, `estimateTempo`, `pickHits`, `detectSections` keep their signatures and existing result fields. `Spectrum` may gain extra fields (for example a percussive-flux envelope) but existing fields stay.
+- Produces: `metrics.ts`: `matchHits(detected: Hit[], reference: Hit[], toleranceSec: number): { precision: number; recall: number; matched: number }` — one-to-one matching (a reference hit is matched by at most one detected hit, nearest first within the tolerance). `precision = matched / detected.length` and `recall = matched / reference.length`, where an empty list on that side counts as 1 (so an empty detected list with a non-empty reference gives precision 1 and recall 0, and an empty reference with a non-empty detected list gives precision 0 and recall 1).
+
+**What "ground truth" means here:** the same detector is run on the track's Drums stem (isolated drums, so band classification is clean). Its hits are the reference lists. This is a proxy, not hand-labelled truth, but it is objective and repeatable. The stems are used ONLY by the local dev script; the product analyses the mix only. Never copy, commit or upload anything from `Docs/Sample Tracks/`.
+
+**Acceptance targets (measured by the script on both tracks, mix versus Drums-stem reference, tolerance 40 ms):**
+1. BPM from the mix within 0.5 of the expected value (140 and 148).
+2. Kick lane: precision ≥ 0.6 and recall ≥ 0.7. Snare lane: precision ≥ 0.4 and recall ≥ 0.5. Hat lane: precision ≥ 0.4 and recall ≥ 0.5.
+3. All unit tests pass, including the new synthetic bass-line tests below, and `analyze()` stays under 10 s for a 4-minute track.
+If all targets are not met after honest effort (about a dozen script iterations), do NOT weaken a target: stop and report BLOCKED with the full before/after table and what you tried.
+
+- [ ] **Step 1: Metrics (test first)**
+
+`app/tests/analysis/metrics.test.ts`:
+```ts
+import { describe, it, expect } from 'vitest';
+import { matchHits } from '../../src/analysis/metrics';
+
+const h = (...ts: number[]) => ts.map((t) => ({ t, strength: 1 }));
+
+describe('matchHits', () => {
+  it('scores a perfect match as 1 and 1', () => {
+    expect(matchHits(h(1, 2, 3), h(1, 2, 3), 0.04)).toEqual({ precision: 1, recall: 1, matched: 3 });
+  });
+  it('lowers precision for extra detections', () => {
+    const r = matchHits(h(1, 2, 3, 4), h(1, 2, 3), 0.04);
+    expect(r.matched).toBe(3);
+    expect(r.precision).toBeCloseTo(0.75, 10);
+    expect(r.recall).toBe(1);
+  });
+  it('lowers recall for missed reference hits', () => {
+    const r = matchHits(h(1, 2), h(1, 2, 3, 4), 0.04);
+    expect(r.precision).toBe(1);
+    expect(r.recall).toBeCloseTo(0.5, 10);
+  });
+  it('respects the tolerance window', () => {
+    expect(matchHits(h(1.03), h(1), 0.04).matched).toBe(1);
+    expect(matchHits(h(1.05), h(1), 0.04).matched).toBe(0);
+  });
+  it('matches one-to-one: two detections near one reference count once', () => {
+    const r = matchHits(h(1.0, 1.02), h(1.01), 0.04);
+    expect(r.matched).toBe(1);
+    expect(r.precision).toBeCloseTo(0.5, 10);
+    expect(r.recall).toBe(1);
+  });
+  it('handles empty lists', () => {
+    expect(matchHits([], [], 0.04)).toEqual({ precision: 1, recall: 1, matched: 0 });
+    expect(matchHits([], h(1), 0.04)).toEqual({ precision: 1, recall: 0, matched: 0 });
+    expect(matchHits(h(1), [], 0.04)).toEqual({ precision: 0, recall: 1, matched: 0 });
+  });
+});
+```
+
+`app/src/analysis/metrics.ts`:
+```ts
+import type { Hit } from './types';
+
+export function matchHits(detected: Hit[], reference: Hit[], toleranceSec: number): { precision: number; recall: number; matched: number } {
+  const d = [...detected].sort((a, b) => a.t - b.t);
+  const r = [...reference].sort((a, b) => a.t - b.t);
+  const usedRef = new Array<boolean>(r.length).fill(false);
+  let matched = 0;
+  let start = 0;
+  for (const hit of d) {
+    while (start < r.length && r[start].t < hit.t - toleranceSec) start++;
+    let best = -1;
+    let bestDist = Infinity;
+    for (let j = start; j < r.length && r[j].t <= hit.t + toleranceSec; j++) {
+      const dist = Math.abs(r[j].t - hit.t);
+      if (!usedRef[j] && dist < bestDist) { best = j; bestDist = dist; }
+    }
+    if (best >= 0) { usedRef[best] = true; matched++; }
+  }
+  return {
+    precision: d.length === 0 ? 1 : matched / d.length,
+    recall: r.length === 0 ? 1 : matched / r.length,
+    matched,
+  };
+}
+```
+Run `npx vitest run tests/analysis/metrics.test.ts` (red first, then green).
+
+- [ ] **Step 2: Extend the real-track script with the stem reference**
+
+In `app/scripts/analyze-samples.ts`: for each track folder, also find the Drums stem (an mp3 whose name matches `/drums/i`; skip the comparison with a note if there is none), decode it the same way, run `analyze()` on it, and print, per lane (kick, snare, hat): the stem's hit count, the mix's hit count, and `matchHits(mix.hits[lane], stem.hits[lane], 0.04)` precision and recall. Also print the BPM detected on the stem next to the BPM detected on the mix and the expected BPM. Keep the existing output. Finish with a summary table (track × lane × precision/recall) and a PASS or FAIL line for each acceptance target above.
+
+- [ ] **Step 3: Baseline**
+
+Run (from `app/`): `npm run analyze:samples` and copy the full output into the report as BASELINE.
+
+- [ ] **Step 4: Reproduce the bass-line problem synthetically (tests first)**
+
+Add to `tests/helpers/synth.ts`: an optional `bassline?: boolean` on `Segment` and on `DrumOptions` (passed through `drumPattern`). When on, add a sub-bass note on every 16th note (pitch alternating between 41 Hz and 55 Hz, 0.2 s long, 25 ms linear attack then exponential decay, gain 0.7 × segment gain) in addition to the kick pattern, so low-band energy changes at many off-beat positions. Then add to `tests/analysis/hits.test.ts` (written first; it should be red against the current detector), adapting the names to the helpers already in that file (`bpm`, `offset`, `beats`, `recall`, `sr`):
+```ts
+it('does not report bass notes as kicks', () => {
+  const spec = computeSpectrum(drumPattern({ bpm, offset, seconds: 30, snare: true, hat: true, bassline: true }), sr);
+  const k = pickHits(spec).kick;
+  const trueKicks = beats(() => true);
+  expect(k.length).toBeLessThanOrEqual(1.5 * trueKicks.length);
+  expect(recall(k, trueKicks)).toBeGreaterThanOrEqual(0.8);
+  const near = k.filter((x) => trueKicks.some((t) => Math.abs(x.t - t) <= 0.04)).length;
+  expect(near / k.length).toBeGreaterThanOrEqual(0.6);
+});
+```
+Also add to `tests/analysis/tempo.test.ts`: tempo and offset are still found with `bassline: true` (140 BPM, offset 0.21, snare and hat on, 40 s, same tolerances as the other cases). Record the red numbers.
+
+- [ ] **Step 5: Tune**
+
+Iterate with `npm run analyze:samples` and the unit tests until the acceptance targets are met. Ideas, in the order I would try them (you may use any approach that keeps the public API and the pure-DSP constraint):
+1. **Separate percussive from sustained energy in the low band** ("harmonic/percussive separation", lite): bass notes are sustained ridges across time, kicks are short vertical clicks. For the low-band bins (and optionally the mid band), keep the log magnitudes per frame, estimate the sustained part with a median filter across time (about 15–31 frames), and compute the onset flux on the remainder (`max(0, value − median)`). Add this as an additional `Spectrum` field (for example `flux.lowPerc`) and use it for the kick lane and for the tempo onset function. Memory stays small (the low band is only about 5 bins).
+2. A kick should be a broadband transient: require the kick candidate to coincide with a rise in the mid or high band (a click) or to have a sharp attack, and/or a minimum prominence relative to the local sustained level.
+3. Raise the kick lane's threshold multiplier and minimum spacing (bass runs on 16th notes; kicks are rarely closer than an eighth note), or prefer hits near the tempo grid once the tempo is known (a soft prior, not a hard filter).
+4. **BPM:** investigate why Shut The Whole World Out gives 146.8. Print the scan scores around 148 and the refined grid-fit scores for 146.8 and 148, and compare with the BPM detected on its Drums stem. If the stem gives 148, the onset function from the mix is being polluted (fix with item 1); also consider refining with a finer step, normalising `gridFit` so candidates with different beat counts compare fairly (it currently compares means over different counts), and fitting over the whole track versus only strong onsets.
+Keep every existing unit test passing; never weaken a test or a target. Keep `analyze()` deterministic and under 10 s for a 4-minute track (the first measurement was 1.3–1.6 s).
+
+- [ ] **Step 6: Final measurement and docs**
+
+Run `npm run analyze:samples` and paste the full output (AFTER) into the report next to BASELINE in a before/after table (BPM, per-lane precision and recall for both tracks, analysis seconds). Update the "Spike result" section at the end of `Docs/superpowers/specs/2026-10-04-phase-2-analysis-design.md` with the after numbers, the approach used and any remaining weaknesses (for example snare and hat lanes still noisy).
+
+- [ ] **Step 7: Commit**
+
+Run `npx vitest run && npx tsc --noEmit`, then:
+```bash
+git add app/src app/tests app/scripts Docs/superpowers/specs/2026-10-04-phase-2-analysis-design.md && git commit -m "feat: tune tempo and drum detection against the Drums stems"
+```
+(Split into several commits if you prefer; each with the trailer.)
+
+**GATE (controller):** after this task, show the user the before/after table and sample sections, and ask whether to continue to the UI tasks.
+
+---
+
 ### Task 7: Project tempo, bar-snapped `clipWindow`, store additions
 
 **Files:**
