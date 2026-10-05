@@ -1,4 +1,4 @@
-import { clipPeaks } from '../audio/peaks';
+import { waveformLevels } from '../audio/peaks';
 import { frameState } from '../engine/frameState';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
 import type { MediaItem } from '../media/mediaTypes';
@@ -25,7 +25,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const w = clipWindow(project, audio.duration);
   const dur = w.duration;
   const clipStart = w.start;
-  const columns = clipPeaks(audio.peaks, clipStart, dur, WAVE_COLUMNS);
+  const columns = waveformLevels(audio.peaks, clipStart, dur, WAVE_COLUMNS);
   const analysis = useStore.getState().analysis; // captured once so the whole export uses one analysis
   const item = req.media.find((m) => m.id === project.background.mediaId) ?? null;
   const written: string[] = [];

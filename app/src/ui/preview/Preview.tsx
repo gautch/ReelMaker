@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import './preview.css';
 import { transport } from '../../audio/transport';
-import { clipPeaks, type Peaks } from '../../audio/peaks';
+import { waveformLevels, type Peaks } from '../../audio/peaks';
 import { frameState } from '../../engine/frameState';
 import { getTypeface, loadTypeface } from '../../layouts/typefaces';
 import { panFocus } from '../../media/crop';
@@ -37,7 +37,7 @@ export function Preview() {
           let cols: Float32Array;
           if (audio) {
             if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur) {
-              cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, cols: clipPeaks(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
+              cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, cols: waveformLevels(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS) };
             }
             cols = cache.cols;
           } else {
