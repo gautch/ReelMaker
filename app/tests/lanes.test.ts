@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { gridLines, visibleTicks, sectionRects, sectionColorVar, visibleCutTicks } from '../src/ui/timeline/lanes';
+import { gridLines, visibleTicks, sectionRects, sectionColorVar, visibleCutTicks, visibleSpans } from '../src/ui/timeline/lanes';
 
 const tempo = { bpm: 120, offset: 0 }; // beat 0.5 s, bar 2 s
 const vp = { start: 0, span: 20 };      // 20 s over 1000 px => 50 px/s
@@ -41,6 +41,13 @@ describe('visibleCutTicks', () => {
   it('maps cut times inside the viewport to x positions', () => {
     const v = { start: 10, span: 10 };
     expect(visibleCutTicks([5, 10, 12.5, 20, 25], v, 100)).toEqual([0, 25, 100]);
+  });
+});
+
+describe('visibleSpans', () => {
+  it('clips time spans to the viewport and maps them to x ranges', () => {
+    const v = { start: 10, span: 10 };
+    expect(visibleSpans([[0, 5], [5, 12], [14, 16], [18, 30], [30, 40]], v, 100)).toEqual([{ x: 0, w: 20 }, { x: 40, w: 20 }, { x: 80, w: 20 }]);
   });
 });
 

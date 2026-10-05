@@ -40,6 +40,17 @@ export function visibleCutTicks(times: number[], vp: Viewport, width: number): n
   return times.filter((t) => t >= vp.start && t <= to).map((t) => timeToX(t, vp, width));
 }
 
+export function visibleSpans(spans: [number, number][], vp: Viewport, width: number): { x: number; w: number }[] {
+  const to = vp.start + vp.span;
+  const out: { x: number; w: number }[] = [];
+  for (const [a, b] of spans) {
+    if (b <= vp.start || a >= to) continue;
+    const x0 = timeToX(Math.max(a, vp.start), vp, width), x1 = timeToX(Math.min(b, to), vp, width);
+    out.push({ x: x0, w: x1 - x0 });
+  }
+  return out;
+}
+
 export interface SectionRect { x: number; w: number; label: SectionLabel; start: number; end: number }
 
 export function sectionRects(sections: SectionGuess[], tempo: Tempo | null, duration: number, vp: Viewport, width: number): SectionRect[] {
