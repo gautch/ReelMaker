@@ -132,3 +132,20 @@ Analysis never blocks the app.
 | Untitled-455 - Shut The Whole World Out (172 s) | 146.8 | 148 | 85% | 1.6 s | 1338 / 238 / 370 | 20% (median 102 ms) |
 
 Reading: analysis time is far under the 10 s target. Get Weird's BPM is right; Shut The Whole World Out is 1.2 BPM low (a 0.8% error drifts the grid by about 1.4 s over the track). The kick lane has about 2.7 hits per beat (879 kicks against roughly 320 beats), and its alignment to the grid equals random (a quarter-beat median is about 107 ms), so on real music the low band fires on bass notes and sub-bass movement as well as kicks. Sections: 11 for Get Weird and 10 for Shut The Whole World Out, plausible but not yet checked against the user's knowledge of the tracks.
+
+### After tuning against the Drums stems (Task 6b, 2026-10-04)
+
+Measured with `npm run analyze:samples`: the same detector runs on each track's Drums stem and its hits are the reference for the mix (tolerance 40 ms; a proxy for ground truth, used only by the local dev script).
+
+| Track | BPM mix / stem / expected | Kick P / R | Snare P / R | Hat P / R | Hits (kick / snare / hat) | Kicks within 40 ms of the grid | Analysis (per 4 min) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Get Weird, before | 140 / 140 / 140 | 0.18 / 0.69 | 0.50 / 0.66 | 0.46 / 0.87 | 879 / 268 / 329 | 23% | 3.0 s |
+| Get Weird, after | 140 / 140 / 140 | 0.72 / 1.00 | 0.51 / 0.67 | 0.46 / 0.87 | 100 / 275 / 329 | 75% | 2.7 s |
+| Shut The Whole World Out, before | 146.8 / 146.8 / 148 | 0.44 / 0.66 | 0.75 / 0.61 | 0.59 / 0.79 | 1338 / 238 / 370 | 20% | 2.6 s |
+| Shut The Whole World Out, after | 146.8 / 146.8 / 148 | 0.79 / 0.93 | 0.75 / 0.61 | 0.59 / 0.79 | 191 / 239 / 370 | 28% | 2.6 s |
+
+Approach (kick lane only; tempo, snare and hat unchanged): the kick envelope is the low band's linear-magnitude flux (only loud low attacks count; log flux made a snare's quiet low body and every bass note look like a kick), weighted by a saturating mid-band click term; peaks must also show a 6 dB rise in the 100-165 Hz punch band over the preceding ~80 ms (a sustained or sub bass does not re-attack there) and reach within 12 dB of the track's loud low level. The baseline stem reference was itself polluted (on Get Weird a quarter of its "kicks" were the halftime snare), so the kick counts dropped on both sides; a fixed stem-kick check independent of the detector gives P 0.65 / R 0.93 (Get Weird) and P 0.80 / R 0.62 (Shut The Whole World Out).
+
+Tempo: Shut The Whole World Out does not have a constant tempo. Local grid fits on its Drums stem give about 146.7 BPM from 0:18 to 1:10, a gradual rise to about 148.9 by 2:12 (the long drop averages about 148), then about 146.5-147.5 for the last section. Every whole-track fit tried (finer phase step, wider refinement, an onset function built from the detected kick and snare hits, stem instead of mix) returns 146.75, so the "148" target is the drop's tempo, not a property of the whole track. A single grid cannot follow it (the spec excludes tempo changes); Set BPM to 148 aligns the drop but drifts in the first half.
+
+Remaining weaknesses: the snare lane still fires on many kicks' clicks (stem snare and kick lanes overlap); hat precision is about 0.46-0.59; kicks masked by a loud bass with no visible click are missed (about a third of Shut The Whole World Out's stem kicks by the fixed check); quiet kicks more than 12 dB below the loudest are dropped by design.
