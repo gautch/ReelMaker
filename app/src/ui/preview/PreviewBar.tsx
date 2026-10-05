@@ -30,7 +30,7 @@ export function PreviewBar() {
         {lengths.map((l) => <button key={l} aria-pressed={clip.length === l} onClick={() => setLength(l)}>{l === 'full' ? 'Full' : `${l}s`}</button>)}
       </div>
       {audio && lengths.length < 4 && <span className="info">Track is {formatTime(audio.duration)}; longer clips hidden.</span>}
-      {audio && <span className="info">CLIP {formatTime(w.start)} → {formatTime(w.start + w.duration)}{project.tempo && clip.length !== 'full' ? ` · ${Math.round(w.duration / barLength(project.tempo.bpm))} bars` : ''}</span>}
+      {audio && <span className="info">CLIP {formatTime(w.start)}{' \u2192 '}{formatTime(w.start + w.duration)}{project.tempo && clip.length !== 'full' ? ` \u00b7 ${Math.round(w.duration / barLength(project.tempo.bpm))} bars` : ''}</span>}
       <button className="btn outlined grow" onClick={() => setTab('export')}>Export</button>
     </div>
   );

@@ -22,7 +22,7 @@ export const editorial: LayoutDef = {
     y += 30 * U;
     const sz = 38 * U * s;
     if (i.text.artist) c.push(T(i, `by ${i.text.artist}`, B.x, y, sz));
-    const right = i.text.showTempo ? [i.text.tempo, i.text.key].filter(Boolean).join('  ·  ').toUpperCase() : '';
+    const right = i.text.showTempo ? [i.text.tempo, i.text.key].filter(Boolean).join('  \u00b7  ').toUpperCase() : '';
     if (right) c.push(T(i, right, B.x + B.w, y + sz * 0.15, 24 * U * s, { meta: true, align: 'right', spacing: 2 * U, alpha: 0.85 }));
     y += sz * 1.4 + 40 * U;
     if (i.waveform.style !== 'none') {

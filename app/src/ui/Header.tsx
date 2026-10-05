@@ -6,7 +6,7 @@ export function Header() {
   return (
     <header className="header">
       <h1>Reel Maker</h1>
-      {audio && <span className="meta">{audio.fileName} · {formatTime(audio.duration)}</span>}
+      {audio && <span className="meta">{audio.fileName}{' \u00b7 '}{formatTime(audio.duration)}</span>}
       <span className={`status ${audio ? 'ok' : ''}`}><i />{audio ? 'Nominal' : 'Offline'}</span>
     </header>
   );
