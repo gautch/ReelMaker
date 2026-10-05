@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { defaultProject } from '../src/model/types';
 import { backgroundAt, buildCutPlan, cutIndexAt, cutTimes, upcomingBackground, EMPTY_PLAN } from '../src/cuts/schedule';
 import { createPlanner, summarizePlan, usablePool } from '../src/cuts/plan';
+import { buildDirectionClock } from '../src/direction/clock';
 import type { AnalysisResult } from '../src/analysis/types';
 
 const on = { ...defaultProject.cuts, enabled: true, minGap: 0.2 };
@@ -164,5 +165,29 @@ describe('plan helpers', () => {
     expect(summarizePlan(EMPTY_PLAN, 3, 30)).toBe('No cuts');
     expect(summarizePlan({ times: [2, 4, 6], ids: ['a', 'b', 'c', 'a'] }, 3, 8)).toBe('3 clips, a cut about every 2.0 s');
     expect(summarizePlan({ times: [2], ids: ['a', 'b'] }, 1, 4)).toBe('1 clip, a cut about every 2.0 s');
+  });
+});
+
+describe('backgroundAt with a direction clock', () => {
+  const plan = { times: [2, 4], ids: ['a', 'b', 'c'] };
+  const f = (t: number) => ({ t, clipStart: 1, clipT: t - 1 });
+  const clock = buildDirectionClock([3], 1); // forward from 1, reverse from 3
+  it('keep running uses the signed position', () => {
+    expect(backgroundAt(plan, null, 'running', f(2.5), clock)).toEqual({ mediaId: 'b', layerTime: 1.5 });
+    expect(backgroundAt(plan, null, 'running', f(4), clock)).toEqual({ mediaId: 'c', layerTime: 1 });
+  });
+  it('restart is the signed time since the cut and can be negative', () => {
+    expect(backgroundAt(plan, null, 'restart', f(2.5), clock)).toEqual({ mediaId: 'b', layerTime: 0.5 });
+    expect(backgroundAt(plan, null, 'restart', f(4.5), clock)).toEqual({ mediaId: 'c', layerTime: -0.5 });
+  });
+  it('the fallback background follows the clock too', () => {
+    expect(backgroundAt(EMPTY_PLAN, 'fb', 'running', f(4), clock)).toEqual({ mediaId: 'fb', layerTime: 1 });
+  });
+  it('without a clock nothing changes', () => {
+    expect(backgroundAt(plan, null, 'running', f(2.5))).toEqual({ mediaId: 'b', layerTime: 1.5 });
+  });
+  it('upcomingBackground uses the position at the cut', () => {
+    expect(upcomingBackground(plan, 'running', f(1.8), 0.5, clock)).toEqual({ mediaId: 'b', layerTime: 1 });
+    expect(upcomingBackground(plan, 'restart', f(1.8), 0.5, clock)).toEqual({ mediaId: 'b', layerTime: 0 });
   });
 });

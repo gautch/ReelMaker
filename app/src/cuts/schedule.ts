@@ -1,6 +1,8 @@
 import type { CutEvery, Cuts, Tempo } from '../model/types';
 import type { AnalysisResult } from '../analysis/types';
 import { beatLength } from '../analysis/tempoMath';
+import { positionAt } from '../direction/clock';
+import type { DirectionClock } from '../direction/clock';
 
 export interface CutPlan { times: number[]; ids: string[] }
 export const EMPTY_PLAN: CutPlan = { times: [], ids: [] };
@@ -88,16 +90,24 @@ export function buildCutPlan(cuts: Cuts, usablePool: string[], analysis: Analysi
 
 export interface BgFrame { t: number; clipStart: number; clipT: number }
 
-export function backgroundAt(plan: CutPlan, fallbackId: string | null, playback: Cuts['playback'], f: BgFrame): { mediaId: string | null; layerTime: number } {
+export function backgroundAt(plan: CutPlan, fallbackId: string | null, playback: Cuts['playback'], f: BgFrame, clock: DirectionClock | null = null): { mediaId: string | null; layerTime: number } {
+  if (clock) {
+    const x = f.clipStart + f.clipT;
+    if (plan.ids.length === 0) return { mediaId: fallbackId, layerTime: positionAt(clock, x) };
+    const n = cutIndexAt(plan.times, f.t);
+    const lastCut = n === 0 ? f.clipStart : plan.times[n - 1];
+    const layerTime = playback === 'running' ? positionAt(clock, x) : positionAt(clock, x) - positionAt(clock, lastCut);
+    return { mediaId: plan.ids[n], layerTime };
+  }
   if (plan.ids.length === 0) return { mediaId: fallbackId, layerTime: f.clipT };
   const n = cutIndexAt(plan.times, f.t);
   const layerTime = playback === 'running' ? f.clipT : Math.max(0, f.t - (n === 0 ? f.clipStart : plan.times[n - 1]));
   return { mediaId: plan.ids[n], layerTime };
 }
 
-export function upcomingBackground(plan: CutPlan, playback: Cuts['playback'], f: BgFrame, lookahead: number): { mediaId: string; layerTime: number } | null {
+export function upcomingBackground(plan: CutPlan, playback: Cuts['playback'], f: BgFrame, lookahead: number, clock: DirectionClock | null = null): { mediaId: string; layerTime: number } | null {
   const n = cutIndexAt(plan.times, f.t);
   const next = plan.times[n];
   if (next === undefined || next - f.t > lookahead) return null;
-  return { mediaId: plan.ids[n + 1], layerTime: playback === 'running' ? next - f.clipStart : 0 };
+  return { mediaId: plan.ids[n + 1], layerTime: playback === 'running' ? (clock ? positionAt(clock, next) : next - f.clipStart) : 0 };
 }

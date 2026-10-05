@@ -24,3 +24,27 @@ describe('loopLayers', () => {
     expect(loopLayers(7, 3, 2)).toEqual([{ time: 1, alpha: 1, slot: 0 }]);
   });
 });
+
+describe('loopLayers with negative positions', () => {
+  // length 10, fade 2 -> period 8
+  it('stays a hard start at position 0 and for small positive values', () => {
+    expect(loopLayers(0, 10, 2)).toEqual([{ time: 0, alpha: 1, slot: 0 }]);
+  });
+  it('folds a negative position into the previous cycle', () => {
+    expect(loopLayers(-1, 10, 2)).toEqual([{ time: 7, alpha: 1, slot: 1 }]);
+  });
+  it('crossfades at the wrap going backwards, mirrored from the forward case', () => {
+    expect(loopLayers(-7.5, 10, 2)).toEqual([
+      { time: 8.5, alpha: 1, slot: 0 },
+      { time: 0.5, alpha: 0.25, slot: 1 },
+    ]);
+  });
+  it('is continuous across a negative cycle boundary', () => {
+    const a = loopLayers(-8 + 1e-9, 10, 2), b = loopLayers(-8 - 1e-9, 10, 2);
+    expect(a[0].time).toBeCloseTo(8, 6);     // old cycle tail
+    expect(b[0].time).toBeCloseTo(8, 6);     // same frame, single layer just before the boundary
+  });
+  it('short clips hard-loop with a non-negative time for negative positions', () => {
+    expect(loopLayers(-1, 3, 2)).toEqual([{ time: 2, alpha: 1, slot: 0 }]);
+  });
+});
