@@ -2,18 +2,34 @@ import { useEffect, useRef, useState } from 'react';
 import './timeline.css';
 import { transport } from '../../audio/transport';
 import { clipPeaks } from '../../audio/peaks';
-import { clipDuration, snapClipStart } from '../../model/clip';
+import { barIndexAt, barLength } from '../../analysis/tempoMath';
+import type { DrumLane } from '../../analysis/types';
+import { clipWindow, snapClipStart, snapStartToBars } from '../../model/clip';
 import { formatTime } from '../../model/format';
-import { useStore } from '../../state/store';
+import { useStore, type GridMode } from '../../state/store';
+import { LaneCanvas } from './LaneCanvas';
+import { gridLines, sectionColorVar, sectionRects, visibleTicks } from './lanes';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const RULER_H = 22;
+const LANE_H = 34;
+const LANES: { name: DrumLane; label: string; color: string }[] = [
+  { name: 'kick', label: 'KICK', color: '--viz-lane-kick' },
+  { name: 'snare', label: 'SNARE', color: '--viz-lane-snare' },
+  { name: 'hat', label: 'HATS', color: '--viz-lane-hat' },
+];
 
 export function Timeline() {
   const audio = useStore((s) => s.audio);
   const setTab = useStore((s) => s.setTab);
   const clip = useStore((s) => s.project.clip);
+  const tempo = useStore((s) => s.project.tempo);
+  const analysis = useStore((s) => s.analysis);
+  const grid = useStore((s) => s.grid);
+  const setGrid = useStore((s) => s.setGrid);
+  const muted = useStore((s) => s.mutedLanes);
+  const toggleLane = useStore((s) => s.toggleLane);
   const updateProject = useStore((s) => s.updateProject);
   const area = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -23,7 +39,7 @@ export function Timeline() {
   const headEl = useRef<HTMLDivElement>(null);
   const viewEl = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
-  const [height, setHeight] = useState(120);
+  const [height, setHeight] = useState(96);
   const [vp, setVp] = useState<Viewport>({ start: 0, span: 30 });
   const total = audio?.duration ?? 0;
   const zoomed = total > 0 && vp.span < total - 0.01;
@@ -37,7 +53,7 @@ export function Timeline() {
     return () => ro.disconnect();
   }, [audio]);
 
-  // waveform + ruler
+  // waveform, ruler and grid lines
   useEffect(() => {
     const canvas = wave.current;
     if (!canvas || !audio) return;
@@ -47,15 +63,20 @@ export function Timeline() {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
     const cols = clipPeaks(audio.peaks, vp.start, vp.span, width);
-    const dur = clipDuration(clip.length, audio.duration);
-    const cs = clip.length === 'full' ? 0 : clip.start;
+    const w = clipWindow({ clip, tempo }, audio.duration);
     const on = cssVar('--viz-wave'), off = cssVar('--viz-wave-dim');
     const mid = RULER_H + (height - RULER_H) / 2, maxH = height - RULER_H - 4;
     for (let x = 0; x < width; x++) {
       const t = xToTime(x, vp, width);
-      ctx.fillStyle = t >= cs && t <= cs + dur ? on : off;
+      ctx.fillStyle = t >= w.start && t <= w.start + w.duration ? on : off;
       const h = Math.max(1, cols[x] * maxH);
       ctx.fillRect(x, mid - h / 2, 1, h);
+    }
+    if (tempo) {
+      for (const g of gridLines(tempo, vp, width, grid)) {
+        ctx.strokeStyle = cssVar(g.bar ? '--viz-grid-bar' : '--viz-grid-beat');
+        ctx.beginPath(); ctx.moveTo(Math.round(g.x) + 0.5, RULER_H); ctx.lineTo(Math.round(g.x) + 0.5, height); ctx.stroke();
+      }
     }
     const step = niceStep(vp.span, width);
     ctx.fillStyle = cssVar('--color-grey-400');
@@ -64,10 +85,10 @@ export function Timeline() {
     ctx.textBaseline = 'top';
     for (let t = Math.ceil(vp.start / step) * step; t <= vp.start + vp.span; t += step) {
       const x = Math.round(timeToX(t, vp, width)) + 0.5;
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, RULER_H); ctx.stroke();
       ctx.fillText(formatTime(t), x + 4, 2);
     }
-  }, [audio, vp, width, height, clip]);
+  }, [audio, vp, width, height, clip, tempo, grid]);
 
   // minimap waveform
   useEffect(() => {
@@ -94,11 +115,10 @@ export function Timeline() {
       const t = transport.time();
       const inside = isInside(t);
       const { project } = useStore.getState();
-      const dur = clipDuration(project.clip.length, audio.duration);
-      const cs = project.clip.length === 'full' ? 0 : project.clip.start;
+      const w = clipWindow(project, audio.duration);
       if (headEl.current) headEl.current.style.left = `${timeToX(t, vp, width)}px`;
       if (clipEl.current) {
-        const x0 = timeToX(cs, vp, width), x1 = timeToX(cs + dur, vp, width);
+        const x0 = timeToX(w.start, vp, width), x1 = timeToX(w.start + w.duration, vp, width);
         clipEl.current.style.left = `${x0}px`; clipEl.current.style.width = `${Math.max(0, x1 - x0)}px`;
       }
       if (viewEl.current && mini.current) {
@@ -150,7 +170,7 @@ export function Timeline() {
   };
 
   const gripDrag = useRef<{ x: number; start: number } | null>(null);
-  const dur = audio ? clipDuration(clip.length, audio.duration) : 0;
+  const win = audio ? clipWindow({ clip, tempo }, audio.duration) : { start: 0, duration: 0 };
 
   if (!audio) {
     return (
@@ -164,36 +184,100 @@ export function Timeline() {
     );
   }
 
+  const gripLabel = tempo && clip.length !== 'full'
+    ? `CLIP bar ${barIndexAt(tempo, win.start)} \u2192 ${barIndexAt(tempo, win.start) + Math.round(win.duration / barLength(tempo.bpm))}`
+    : `CLIP ${formatTime(win.start)}`;
+  const totalBars = tempo ? Math.max(0, Math.floor((total - tempo.offset) / barLength(tempo.bpm))) : 0;
+
+  const drawSections = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    if (!analysis) return;
+    for (const r of sectionRects(analysis.sections, tempo, audio.duration, vp, w)) {
+      ctx.fillStyle = cssVar(sectionColorVar(r.label));
+      ctx.fillRect(r.x, 0, r.w, h);
+      ctx.fillStyle = cssVar('--color-black');
+      ctx.fillRect(Math.max(0, Math.min(w - 2, r.x + r.w - 2)), 0, 2, h);
+      if (r.w > 44) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(r.x, 0, r.w - 2, h); ctx.clip();
+        ctx.font = `700 14px ${cssVar('--font-display')}`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(r.label.toUpperCase(), r.x + 6, h / 2);
+        ctx.restore();
+      }
+    }
+  };
+  const drawTicks = (lane: DrumLane, color: string) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    if (!analysis || muted[lane]) return;
+    ctx.fillStyle = cssVar(color);
+    for (const tick of visibleTicks(analysis.hits[lane], vp, w)) {
+      ctx.globalAlpha = 0.4 + 0.6 * tick.strength;
+      ctx.fillRect(tick.x - 1, 6, 2, h - 12);
+    }
+    ctx.globalAlpha = 1;
+  };
+  const GRID_MODES: { id: GridMode; label: string }[] = [{ id: 'none', label: 'None' }, { id: 'bars', label: 'Bars' }, { id: 'beats', label: 'Beats' }];
+
   return (
     <div className="tl">
       <div className="tl-head">
         <span>MIX</span>
-        <span>Click or drag to scrub · Ctrl + wheel to zoom · Space to play</span>
+        {tempo && (
+          <>
+            <span>GRID</span>
+            <div className="seg" role="group" aria-label="Grid">
+              {GRID_MODES.map((m) => <button key={m.id} aria-pressed={grid === m.id} onClick={() => setGrid(m.id)}>{m.label}</button>)}
+            </div>
+            <span>{tempo.bpm} BPM{' \u00b7 '}4/4{' \u00b7 '}{totalBars} bars</span>
+          </>
+        )}
+        <span className="hint">Click or drag to scrub{' \u00b7 '}Ctrl + wheel to zoom{' \u00b7 '}Space to play</span>
         <button className="btn ghost grow" onClick={(e) => { setVp((v) => zoomViewport(v, 0.5, v.start + v.span / 2, total)); e.currentTarget.blur(); }}>Zoom in</button>
         <button className="btn ghost" onClick={(e) => { setVp((v) => zoomViewport(v, 2, v.start + v.span / 2, total)); e.currentTarget.blur(); }}>Zoom out</button>
         <button className="btn ghost" onClick={(e) => { setVp(fitViewport(total)); e.currentTarget.blur(); }}>Fit</button>
       </div>
-      <div
-        ref={area} className="tl-area"
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }}
-        onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId) && !gripDrag.current) scrub(e); }}
-      >
-        <canvas ref={wave} />
-        <div ref={clipEl} className="tl-clip">
-          {clip.length !== 'full' && (
-            <div
-              className="grip"
-              onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); gripDrag.current = { x: e.clientX, start: clip.start }; }}
-              onPointerMove={(e) => {
-                const g = gripDrag.current; if (!g) return;
-                const start = snapClipStart(g.start + ((e.clientX - g.x) / width) * vp.span, dur, total);
-                updateProject((p) => ({ ...p, clip: { ...p.clip, start } }));
-              }}
-              onPointerUp={() => { gripDrag.current = null; }}
-            >CLIP {formatTime(clip.start)}</div>
-          )}
+      <div className="tl-body">
+        <div className="tl-rows">
+          <div className="tl-lab">MIX</div>
+          <div
+            ref={area} className="tl-area"
+            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }}
+            onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId) && !gripDrag.current) scrub(e); }}
+          >
+            <canvas ref={wave} />
+          </div>
+
+          <div className="tl-lab">SECTIONS</div>
+          <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawSections} deps={[analysis, tempo, vp, audio]} /></div>
+
+          {LANES.map((l) => (
+            <div className="tl-lane-row" key={l.name} style={{ display: 'contents' }}>
+              <div className="tl-lab">
+                <span>{l.label}</span>
+                <button className="chip" aria-pressed={muted[l.name]} onClick={(e) => { toggleLane(l.name); e.currentTarget.blur(); }}>Mute</button>
+              </div>
+              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawTicks(l.name, l.color)} deps={[analysis, muted[l.name], vp]} /></div>
+            </div>
+          ))}
+
+          <div className="tl-over">
+            <div ref={clipEl} className="tl-clip">
+              {clip.length !== 'full' && (
+                <div
+                  className="grip"
+                  onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); gripDrag.current = { x: e.clientX, start: win.start }; }}
+                  onPointerMove={(e) => {
+                    const g = gripDrag.current; if (!g) return;
+                    const raw = g.start + ((e.clientX - g.x) / width) * vp.span;
+                    const start = tempo ? snapStartToBars(raw, tempo, win.duration, total) : snapClipStart(raw, win.duration, total);
+                    updateProject((p) => ({ ...p, clip: { ...p.clip, start } }));
+                  }}
+                  onPointerUp={() => { gripDrag.current = null; }}
+                >{gripLabel}</div>
+              )}
+            </div>
+            <div ref={headEl} className="tl-head-line" />
+          </div>
         </div>
-        <div ref={headEl} className="tl-head-line" />
       </div>
       {zoomed ? (
         <div
