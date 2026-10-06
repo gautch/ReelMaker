@@ -113,3 +113,24 @@ Use Chrome or Edge. Start the dev server and open `http://127.0.0.1:5173/soak.ht
 - [ ] Full-song export with a VIDEO background (same cuts, Direction and reactions): note the time and compare with the image-only run, because each video frame needs a seek. Image-only ____ , video ____ .
 - [ ] If you can, re-export the video background clip with a short keyframe interval (about 1 s) and repeat the video run: the time should drop. Time with short keyframes ____ .
 - [ ] Real full-song export with a VIDEO background while another window is in front for the whole render: it completes, note the time, and the background visibly moves (no frozen or stale frames) to the end. Repeat once on battery with Energy Saver on. Time ____ , time on battery ____ .
+
+## Phase 4c (stems)
+
+Use the real stems in `Docs/Sample Tracks` (Get Weird and Shut The Whole World Out). Load the mix first, then the stems in the Audio tab.
+
+- [ ] Audio tab, Stems group: load Drums, Bass, Vocals and Other for Get Weird. Each row shows its file name, length and "matches the mix". Note the total analysis time with all four stems (compare with the mix alone).
+- [ ] The Tempo panel says "from drums stem" with the drums stem loaded and "from the mix" after you Remove it.
+- [ ] Get Weird: compare the beat grid and the kick and snare ticks with and without the drums stem (Remove it, then load it again). With the stem they should line up at least as well, and the confidence should be higher.
+- [ ] Shut The Whole World Out (about 148 BPM): the tempo reads about 146.8 with or without the drums stem (known drift limit). Note how the grid drifts over the song.
+- [ ] Direct tab: map Bass level to Zoom and to Overlay darkness. The picture reacts to the bass line and not to the drums.
+- [ ] Direct tab: map Vocals level to a dial. It reacts when the vocal is present and relaxes in the gaps.
+- [ ] Timeline: a STEMS group with DRUMS, BASS, VOCALS and OTHER lanes under HATS. Zoom in and play: the stem lanes line up with the MIX lane (same peaks in the same columns) and the playhead crosses them. The Stems chip hides and shows the lanes.
+- [ ] Style tab: Waveform source switches the video waveform between Mix and each loaded stem, in the preview and in an export.
+- [ ] Load a stem of the wrong length (for example a stem from another song): the row shows a gold warning like "Bass is 3:12 but the mix is 3:14." and a notice appears. The stem still loads.
+- [ ] Remove one stem: the row goes back to "not loaded" and analysis runs again. Clear stems removes all of them with one analysis. A Direct row on a removed stem's level shows "no stem loaded".
+- [ ] Save the project, reload the page and Open it: with the stem files still in place they come back without the Relink panel (lanes, tempo "from drums stem", session clean).
+- [ ] Rename or move one stem file and Open again: the Relink panel lists it as a stem. Pick file or Locate folder finds it; Skip opens without it ("Opened with 1 missing").
+- [ ] Use a different track (Relink panel or Open): the new project has no stems and no stem lanes.
+- [ ] Replace the mix in the Audio tab: the stems stay loaded and analysis runs again.
+- [ ] Export a short clip with stems loaded: the audio is the mix (not a stem), and the video is otherwise unchanged except for the chosen waveform source.
+- [ ] Memory with four stems loaded: note the browser's memory use (each decoded stem is about 60-90 MB).

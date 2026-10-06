@@ -76,3 +76,75 @@ A **Stems** group under the final mix: four rows (Drums, Bass, Vocals, Other), e
 - Browser (implementer): load synthetic stems in the Audio tab, check lanes appear and align with the mix lane, Direct picker lists the level sources only for loaded stems, waveform source switch changes the preview, save then open restores stems (with stubs for pickers as in 4a).
 - Existing 679 tests unchanged and green.
 - Manual (user): your Get Weird and Shut The Whole World Out stems: grid and hits from the drums stem line up better than from the mix; Bass level drives a visible effect; lanes look right; reopen a saved project and relink stems.
+
+## Deviations and follow-ups
+
+What was actually built and measured. Where this differs from the sections above, this section wins.
+
+### Level curves (buildLevel)
+
+- Hop 20 ms, RMS window 50 ms, so the curve rate is sampleRate / hop and t0 is half a window.
+- Level in dB per window, then normalised between the 10th and 95th percentile of the stem's own values and clamped to 0..1.
+- A flat guard: if the p95 - p10 spread is under 3 dB (silence or a constant tone) the curve is all zeros.
+- Smoothed with an 80 ms moving average (prefix sums).
+- Non-finite samples (NaN, Infinity) are treated as 0 when summing a window, so a partly corrupt stem cannot poison the rest of the curve (output stays finite, 0..1).
+- Input shorter than one window gives an empty curve; an empty curve means the source has no signal (signalFn returns null).
+
+### Analysis with stems
+
+- The mix spectrum is always computed; energy and sections always come from the mix.
+- A drums stem is usable when it is at least the minimum analysis length, its peak is at least 1e-4 and the tempo estimator finds a result on it. If usable, tempo and drum hits come from the drums stem and `tempoSource` is 'drums'. Otherwise the mix is used and the note "The drums stem could not be used (silent, too short or no clear beat); using the mix." is shown (the first stem note becomes a warning notice). "No clear beat" is wider than the original "silent or too short" wording.
+- A failing buildLevel for one stem adds a note and skips that level only.
+- Client side, each stem is converted to the analysis rate in parallel with the mix. A stem whose conversion fails is dropped with a note; analysis goes on.
+- Progress weights: without stems the original weights are kept (spectrum 0-0.7, tempo 0.7-0.8, hits 0.8-0.9, sections 0.9-1.0). With stems present, spectrum takes 0-0.4 and a "Reading stems" stage takes 0.4-0.7 (the drums spectrum reports sub-progress); the later stages are unchanged. The weights live in `ui/panels/tempoView.ts`, which the plan did not list.
+- Measured on the local sample tracks (scratch script with the drums stem, not `npm run analyze:samples`):
+  - Get Weird (expected 140): mix 140 BPM, confidence 0.76; drums stem 140 BPM, confidence 0.91. Mix kicks versus stem kicks: precision 0.72, recall 1.0.
+  - Shut The Whole World Out (expected 148): 146.8 BPM from the mix and from the drums stem, confidence 0.85 both. This is a known tempo-drift limit of the estimator, not something a stem fixes. Mix kicks versus stem kicks: precision 0.79, recall 0.93.
+  - Synthetic 140 BPM, 30 s: mix and drums stem both 140.0, kick recall and precision 1.0.
+  - Analysis takes about twice as long with a drums stem (Get Weird 1.4 s to 2.7 s, Shut The Whole World Out 1.8 s to 3.3 s). Four real stems have not been timed yet.
+- A user-edited tempo is kept when a stem is added or removed (analysis re-runs without replacing the tempo).
+
+### Store and dirty state
+
+- `stems` is a `Partial<Record<StemId, StemState>>` (id, fileName, duration, sampleRate, buffer, peaks, file, optional handle). Every change makes a new object.
+- `setStem(id, null)` for an absent stem and `clearStems()` with no stems return the same state (no change, no dirty flag, no re-render).
+- Replacing the mix keeps the stems; opening a project replaces them. `showStemLanes` is a view toggle and is not part of dirty.
+- Dirty baseline: `cleanStems` is set by `markClean` and `applyLoaded`; dirty is true when project, name, media or stems differ from their baseline (identity). The session draft watcher includes stems in its dirty test, baseline-moved check and change check. `saveProject` snapshots stems, only treats the save as current if the stems are unchanged during the write, and otherwise keeps the session dirty with `cleanStems` set to the written stems.
+
+### Audio tab
+
+- A Stems group under the mix with a short note, four rows (Drums, Bass, Vocals, Other), each with Choose/Replace, Remove, a status line and a drop target; plus Clear stems when any is loaded.
+- Status text: "not loaded"; "name - m:ss" when no mix is loaded; "name - m:ss - matches the mix" within 0.1 s; otherwise the gold warning "Bass is 3:12 but the mix is 3:14." (when the two whole-second times would read the same, tenths are shown: "3:14.2" versus "3:14.0"). The same text is shown once as a warning notice when the stem is loaded.
+- Non-finite durations count as a match (no warning).
+- A stem load or removal re-runs analysis when a track is loaded (Clear stems runs it once). A stem that cannot be decoded gives an error notice and is not loaded; it never touches the mix or transport.
+- Controls are disabled while exporting; drops on a disabled row are still default-prevented so the browser does not navigate to the file.
+- The Tempo panel adds a line "from drums stem" or "from the mix".
+
+### Timeline, Style and Direct
+
+- Stem lanes: a STEMS heading and one read-only 26 px waveform lane per loaded stem under HATS, in stem order, with UPPERCASE labels (DRUMS, BASS, VOCALS, OTHER) to match KICK, SNARE and HATS (the spec text above says Drums, Bass, ...). Dimmed outside the clip like the MIX lane; no muting. A Stems chip in the header toggles them; chip and lanes only exist when a stem is loaded.
+- Style tab: a Waveform source control (Mix plus the loaded stems). The saved `waveformSource` is never overwritten when its stem is not loaded; the effective source falls back to Mix and the control shows Mix. With no stems a hint points to the Audio tab. Preview and export read the same helper (`audio/waveSource.ts`); exported audio is always the mix.
+- Direct tab: the source list gains Drums level, Bass level, Vocals level and Other level, offered only for loaded stems plus the row's current source. A row left on an unloaded stem level shows "no stem loaded" and reads zero. Known and short-lived: after a stem is removed, the old level curve stays in the analysis until the re-analysis finishes, so such a row can keep reacting for a moment.
+
+### Save, open and relink
+
+- Stems are saved as file refs only (no audio): `{ id: 'stem:<id>', role: 'stem', stem, name, size, type, lastModified }`, written after the track and before the media, in stem order. The loader forces the id to `stem:<id>`, so there is one ref per stem (the first wins), drops unknown stem ids, and rejects a media ref whose id starts with `stem:` (like the reserved id `track`). Stem ids never become media ids.
+- `finishOpen` order: track, then the stems in ref order, then the media, then `applyLoaded` (so a late failure leaves the previous stems in place; real-store tests cover this). An unresolved stem counts toward "Opened with N missing"; an undecodable stem is dropped and named in "could not be read". The template path (Use a different track) decodes no stems, passes none and `applyLoaded` clears them.
+- `decodeStem` decodes without touching the store or transport. Stem handles are stored on open and on save, so a reopen finds them without the Relink panel. A missing, size-different or unloaded stem makes the open lossy (the save handle is dropped).
+- The Relink panel shows stem rows ("Drums stem") with Pick file and Skip; Locate folder resolves stems through the same candidate search. Skip is allowed for everything except the track. The footer reads "N clips and M stems will be left out".
+
+### Other changes by the implementers
+
+- `AnalysisResult` gained `tempoSource`, `stemLevels` and `stemNotes`; `LevelCurve` lives in `analysis/types.ts` (re-exported from `level.ts`) to avoid an import cycle.
+- `ui/panels/tempoView.ts` changed (stage label and weights, above); its test was adjusted.
+- `STEM_IDS` (model) and `STEM_ID_LIST` (project enums) are separate lists; a test pins them to the same members and order.
+
+### Follow-ups
+
+- Per-stem frequency bands (low/mid/high per stem).
+- Muting of stem lanes.
+- Editing of stem hits.
+- Stem-based section looks (phase 3c).
+- Real analysis cost with four stems, to be measured by the user (the numbers above are for one drums stem).
+- Decoded stem buffers stay in memory (about 60-90 MB each for a normal song), so four stems add 250-350 MB on top of the mix.
+- The loose ends from earlier phases (Phase 3) are still open.
