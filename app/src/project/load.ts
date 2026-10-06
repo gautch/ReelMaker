@@ -6,7 +6,7 @@ import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
   LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, DIAL_IDS, SIGNAL_SOURCES, CURVES,
-  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS,
+  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES,
 } from './enums';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -150,6 +150,7 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
     layoutId: oneOf(get(raw, 'layoutId'), LAYOUT_IDS, d.layoutId),
     typefaceId: oneOf(get(raw, 'typefaceId'), TYPEFACE_IDS, d.typefaceId),
     waveformStyle: oneOf(get(raw, 'waveformStyle'), WAVEFORM_STYLES, d.waveformStyle),
+    waveformSource: oneOf(get(raw, 'waveformSource'), WAVEFORM_SOURCES, d.waveformSource),
     accent: typeof accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : d.accent,
     dials: dials(get(raw, 'dials'), d.dials),
     overrides: overrides(get(raw, 'overrides')),

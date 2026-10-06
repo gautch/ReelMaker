@@ -23,6 +23,7 @@ const result = (bpm: number): AnalysisResult => ({
   detected: { bpm, offset: 0.2, confidence: 0.9, alternatives: [] },
   hits: { kick: [], snare: [], hat: [] }, sections: [], durationSec: 100, analysisMs: 5,
   energy: { rate: 86, t0: 0, low: new Float32Array(0), mid: new Float32Array(0), high: new Float32Array(0) },
+  tempoSource: 'mix', stemLevels: {}, stemNotes: [],
 });
 const audio = { fileName: 'a.wav', duration: 100, sampleRate: 44100, peaks: { data: new Float32Array(0), perSecond: 100 }, buffer: {} as AudioBuffer };
 const tick = () => new Promise((r) => setTimeout(r, 0));

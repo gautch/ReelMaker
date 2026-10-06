@@ -32,5 +32,6 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
   return {
     detected: { bpm: est.bpm, offset: est.offset, confidence: est.confidence, alternatives: est.alternatives },
     hits, sections, energy: buildEnergy(spec), durationSec, analysisMs: performance.now() - t0,
+    tempoSource: 'mix', stemLevels: {}, stemNotes: [],
   };
 }

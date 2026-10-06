@@ -1,4 +1,5 @@
 import type { LayoutId, TypefaceId, WaveformStyle, Position, ClipLength, CutEvery, DialId, SignalSource, Curve, ReactionPreset, TextSwapMode, Ratio } from '../model/types';
+import type { StemId } from '../model/stems';
 import type { GridMode, LaneName } from '../state/store';
 
 export const LAYOUT_IDS = ['poster', 'headline', 'minimal', 'vinyl', 'editorial', 'spec-sheet', 'caption-box', 'plain-caption', 'letterbox', 'waveform-card'] as const satisfies readonly LayoutId[];
@@ -8,7 +9,9 @@ export const POSITIONS = ['top', 'center', 'bottom'] as const satisfies readonly
 export const CLIP_LENGTHS = [15, 30, 60, 'full'] as const satisfies readonly ClipLength[];
 export const CUT_EVERY = ['beat', '2beats', 'bar', '2bars', '4bars', 'kick', 'snare'] as const satisfies readonly CutEvery[];
 export const DIAL_IDS = ['darken', 'flash', 'zoom', 'textScale', 'waveGain'] as const satisfies readonly DialId[];
-export const SIGNAL_SOURCES = ['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase'] as const satisfies readonly SignalSource[];
+export const SIGNAL_SOURCES = ['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase', 'drumsLevel', 'bassLevel', 'vocalsLevel', 'otherLevel'] as const satisfies readonly SignalSource[];
+export const STEM_ID_LIST = ['drums', 'bass', 'vocals', 'other'] as const satisfies readonly StemId[];
+export const WAVEFORM_SOURCES = ['mix', 'drums', 'bass', 'vocals', 'other'] as const satisfies readonly ('mix' | StemId)[];
 export const CURVES = ['linear', 'ease', 'exp'] as const satisfies readonly Curve[];
 export const REACTION_PRESETS = ['off', 'subtle', 'punchy', 'heavy', 'custom'] as const satisfies readonly ReactionPreset[];
 export const TEXT_SWAP_MODES = ['off', 'bar', '2bars', 'kick'] as const satisfies readonly TextSwapMode[];
@@ -31,4 +34,5 @@ export const ENUMS_EXHAUSTIVE: [
   Exhaustive<GridMode, typeof GRID_MODES>, Exhaustive<LaneName, typeof LANE_NAMES>,
   Exhaustive<'sequence' | 'shuffle', typeof CUT_ORDERS>, Exhaustive<'running' | 'restart', typeof CUT_PLAYBACKS>,
   Exhaustive<'image' | 'video', typeof MEDIA_KINDS>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+  Exhaustive<StemId, typeof STEM_ID_LIST>, Exhaustive<'mix' | StemId, typeof WAVEFORM_SOURCES>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
