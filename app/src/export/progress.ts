@@ -1,21 +1,29 @@
 export function formatBytes(n: number): string {
   if (n < 1024) return `${Math.round(n)} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  // Round first, then pick the unit, so 1048575 B reads 1.0 MB and not 1024.0 KB.
+  const kb = (n / 1024).toFixed(1);
+  if (Number(kb) < 1024) return `${kb} KB`;
+  const mb = (n / 1024 / 1024).toFixed(1);
+  if (Number(mb) < 1024) return `${mb} MB`;
   return `${(n / 1024 ** 3).toFixed(2)} GB`;
 }
 
-function clock(sec: number): string {
+/** m:ss, or h:mm:ss from one hour up. */
+export function clock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const ss = String(r).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
 function count(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export function formatExportProgress(p: { ratio: string; frame: number; total: number; elapsedSec: number; remainingSec: number | null; bytes: number | null }): string {
-  const parts = [p.ratio, `frame ${count(p.frame)} / ${count(p.total)}`];
+export function formatExportProgress(p: { ratio: string; shapeIndex?: number; shapeCount?: number; frame: number; total: number; elapsedSec: number; remainingSec: number | null; bytes: number | null }): string {
+  const parts = [p.ratio];
+  if (p.shapeCount !== undefined && p.shapeCount > 1) parts.push(`shape ${(p.shapeIndex ?? 0) + 1} of ${p.shapeCount}`);
+  parts.push(`frame ${count(p.frame)} / ${count(p.total)}`);
   if (p.bytes) parts.push(formatBytes(p.bytes));
   parts.push(`elapsed ${clock(p.elapsedSec)}`);
   if (p.remainingSec !== null) parts.push(`about ${clock(p.remainingSec)} left`);

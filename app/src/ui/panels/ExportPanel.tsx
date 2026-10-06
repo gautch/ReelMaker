@@ -83,7 +83,8 @@ export function ExportPanel() {
         onProgress: ({ ratioIndex, ratio, fraction, frame, total, bytes }) => {
           const overall = overallFraction(ratioIndex, ratios.length, fraction);
           const elapsedMs = performance.now() - t0;
-          setProgress({ overall, label: formatExportProgress({ ratio, frame, total, elapsedSec: elapsedMs / 1000, remainingSec: null, bytes }), remaining: estimateRemainingSec(elapsedMs, overall) });
+          const remaining = estimateRemainingSec(elapsedMs, overall);
+          setProgress({ overall, label: formatExportProgress({ ratio, shapeIndex: ratioIndex, shapeCount: ratios.length, frame, total, elapsedSec: elapsedMs / 1000, remainingSec: remaining, bytes }), remaining });
         },
       });
       setNotice(`Exported ${written.join(', ')} to the folder you chose.`, 'success');
@@ -126,7 +127,7 @@ export function ExportPanel() {
         {progress && (
           <div style={{ marginBottom: 'var(--space-3)' }}>
             <SegBar value={progress.overall} label="Export progress" />
-            <p className="kv">{progress.label}{progress.remaining !== null ? ` \u00b7 about ${formatTime(progress.remaining)} left` : ''}</p>
+            <p className="kv">{progress.label}</p>
           </div>
         )}
         {busy

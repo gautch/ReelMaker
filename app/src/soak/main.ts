@@ -94,14 +94,18 @@ async function syntheticVideo(seconds: number, keyframeMs: number): Promise<File
   if (!type) return null;
   const ctx = c.getContext('2d')!;
   const stream = c.captureStream(30);
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let rec: MediaRecorder | null = null;
+  try {
   // Every seek decodes from the previous keyframe, so the keyframe interval sets the cost of a video frame in export.
   // Chrome's recorder otherwise emits very few keyframes; phone and camera files usually have one every 0.5-2 s.
   const opts: MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number } = { mimeType: type, videoBitsPerSecond: 4_000_000 };
   if (keyframeMs > 0) opts.videoKeyFrameIntervalDuration = keyframeMs;
-  const rec = new MediaRecorder(stream, opts);
+  rec = new MediaRecorder(stream, opts);
+  const recorder = rec;
   const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-  const done = new Promise<void>((res) => { rec.onstop = () => res(); });
+  recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const done = new Promise<void>((res) => { recorder.onstop = () => res(); });
   let f = 0;
   const draw = () => {
     f++;
@@ -110,14 +114,18 @@ async function syntheticVideo(seconds: number, keyframeMs: number): Promise<File
     ctx.fillStyle = '#fff'; ctx.font = '700 120px sans-serif'; ctx.fillText(String(f), 60, 160);
   };
   draw();
-  rec.start(250);
-  const timer = setInterval(draw, 1000 / 30); // setInterval, not requestAnimationFrame: rAF stops in a hidden pane
+  recorder.start(250);
+  timer = setInterval(draw, 1000 / 30); // setInterval, not requestAnimationFrame: rAF stops in a hidden pane
   await new Promise((r) => setTimeout(r, seconds * 1000));
-  clearInterval(timer);
-  rec.stop();
+  clearInterval(timer); timer = null;
+  recorder.stop();
   await done;
-  stream.getTracks().forEach((t) => t.stop());
   return new File(chunks, 'soak-clip.webm', { type: 'video/webm' });
+  } finally {
+    if (timer !== null) clearInterval(timer);
+    if (rec && rec.state !== 'inactive') { try { rec.stop(); } catch { /* already stopped */ } }
+    stream.getTracks().forEach((t) => t.stop());
+  }
 }
 
 /** MediaRecorder WebM has no duration in its header; seeking far past the end makes the browser find it. */
@@ -164,6 +172,11 @@ async function opfsDir(): Promise<DirLike | null> {
   } catch { return null; }
 }
 
+function freeMedia(): void {
+  for (const m of useStore.getState().media) { releaseMedia(m.id); URL.revokeObjectURL(m.url); }
+  useStore.setState({ media: [] });
+}
+
 async function run(): Promise<void> {
   out.textContent = ''; status.textContent = '';
   const secs = Math.max(8, Number($<HTMLInputElement>('secs').value) || 240);
@@ -176,9 +189,7 @@ async function run(): Promise<void> {
   log(`Soak: ${secs}s @ ${fps}fps ${ratio}, cuts ${cutsOn ? 'on' : 'off'}, Heavy ${heavy ? 'on' : 'off'}`);
   log(`UA: ${navigator.userAgent}`);
 
-  // Free the previous run's media so repeated runs start from the same state.
-  for (const m of useStore.getState().media) { releaseMedia(m.id); URL.revokeObjectURL(m.url); }
-  useStore.setState({ media: [] });
+  freeMedia(); // also done when a run ends; kept here in case a previous run died early
 
   const tSetup = performance.now();
   status.textContent = 'Generating song...';
@@ -235,7 +246,7 @@ async function run(): Promise<void> {
   const samples: FrameSample[] = [];
   const mem: MemSample[] = [];
   let frac = 0, total = 0, frame = 0, lastPaint = 0;
-  let hiddenSamples = 0, sampleCount = 0;
+  let hiddenSamples = 0, sampleCount = 0, progressCount = 0, hiddenProgress = 0;
   const t0 = performance.now();
   const takeMem = async () => {
     const hidden = document.hidden;
@@ -243,7 +254,14 @@ async function run(): Promise<void> {
     mem.push({ frac, bytes: await memoryNow(), hidden });
   };
   await takeMem();
-  const memTimer = setInterval(() => { void takeMem(); }, 1000);
+  // Self-scheduling: the next sample starts a second after the previous one finished, so calls never overlap.
+  let sampling = true;
+  const memLoop = (async () => {
+    while (sampling) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (sampling) await takeMem();
+    }
+  })();
   let error: unknown = null;
   try {
     await exportProject({
@@ -254,6 +272,7 @@ async function run(): Promise<void> {
       onProgress: (p) => {
         const now = performance.now();
         samples.push({ frame: p.frame, t: now });
+        progressCount++; if (document.hidden) hiddenProgress++; // counted here too: timers are throttled in a hidden tab
         frac = p.fraction; total = p.total; frame = p.frame;
         if (now - lastPaint > 250) {
           lastPaint = now;
@@ -264,7 +283,8 @@ async function run(): Promise<void> {
   } catch (e) {
     error = e;
   } finally {
-    clearInterval(memTimer);
+    sampling = false;
+    await memLoop;
     await takeMem();
     abort = null;
     cancelBtn.disabled = true;
@@ -274,10 +294,11 @@ async function run(): Promise<void> {
 
   if (error) {
     const e = error as Error;
-    log(`ERROR after ${(ms / 1000).toFixed(1)} s at frame ${frame}/${total}: ${e.name}: ${e.message}`);
-    if (e.stack) log(e.stack);
+    if (e.name === 'AbortError') log(`Cancelled after ${(ms / 1000).toFixed(1)} s at frame ${frame}/${total}`);
+    else log(`ERROR after ${(ms / 1000).toFixed(1)} s at frame ${frame}/${total}: ${e.name}: ${e.message}`);
+    if (e.name !== 'AbortError' && e.stack) log(e.stack);
   } else {
-    log(`Total: ${(ms / 1000).toFixed(1)} s for ${secs} s of video = ${(ms / 1000 / secs).toFixed(2)}x clip length (${total} frames)`);
+    log(`Export only (setup and analysis excluded): ${(ms / 1000).toFixed(1)} s for ${secs} s of video = ${(ms / 1000 / secs).toFixed(2)}x clip length (${total} frames)`);
   }
   // Start-up (typeface, audio resample, encoder set-up, first decodes) is reported apart so it does not mask a trend.
   if (samples.length) log(`Start-up to first frame: ${((samples[0].t - t0) / 1000).toFixed(2)} s`);
@@ -301,7 +322,7 @@ async function run(): Promise<void> {
     }
     log(`  curve (MB): ${curve.join(' ')}`);
   } else log('Memory: not available in this browser');
-  log(`Samples: ${sampleCount} memory samples, ${hiddenSamples} while the tab was hidden`);
+  log(`Samples: ${sampleCount} memory samples, ${hiddenSamples} while the tab was hidden; ${progressCount} progress callbacks, ${hiddenProgress} while hidden`);
   log(`Output: ${mb(sink.bytes())} (${sink.bytes()} bytes, ${sink.written()} bytes written incl. patches)`);
 
   if (backing) await backing.removeEntry(FILE).catch(() => undefined);
@@ -309,5 +330,5 @@ async function run(): Promise<void> {
 
 runBtn.addEventListener('click', () => {
   runBtn.disabled = true;
-  run().catch((e: Error) => log(`ERROR: ${e.name}: ${e.message}\n${e.stack ?? ''}`)).finally(() => { runBtn.disabled = false; });
+  run().catch((e: Error) => log(`ERROR: ${e.name}: ${e.message}\n${e.stack ?? ''}`)).finally(() => { freeMedia(); runBtn.disabled = false; });
 });

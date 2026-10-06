@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { countingStream } from '../src/export/countingStream';
-import { formatBytes, formatExportProgress } from '../src/export/progress';
+import { clock, formatBytes, formatExportProgress } from '../src/export/progress';
 
 function sink() {
   const calls: unknown[] = [];
@@ -26,6 +26,46 @@ describe('countingStream', () => {
   });
 });
 
+describe('countingStream sizes and identity', () => {
+  it('measures Blob, ArrayBuffer, DataView and size-only data', async () => {
+    const w = countingStream(sink());
+    await w.write({ type: 'write', data: new Blob([new Uint8Array(10)]), position: 0 });
+    expect(w.bytes).toBe(10);
+    await w.write({ type: 'write', data: new ArrayBuffer(5), position: 10 });
+    expect(w.bytes).toBe(15);
+    await w.write({ type: 'write', data: new DataView(new ArrayBuffer(3)), position: 15 });
+    expect(w.bytes).toBe(18);
+    await w.write({ type: 'write', data: { size: 4 }, position: 18 });
+    expect(w.bytes).toBe(22);
+  });
+  it('keeps instanceof and private-field methods working through the Proxy', async () => {
+    class Stream {
+      #n = 0;
+      async write(c: unknown) { this.#n += (c as Uint8Array).byteLength; }
+      async close() { /* nothing */ }
+      async abort() { /* nothing */ }
+      get total() { return this.#n; }
+    }
+    const inner = new Stream();
+    const w = countingStream(inner);
+    expect(w instanceof Stream).toBe(true);
+    await w.write(new Uint8Array(9));
+    expect(w.total).toBe(9);
+    expect(w.bytes).toBe(9);
+  });
+});
+
+describe('clock', () => {
+  it('prints m:ss and h:mm:ss from one hour', () => {
+    expect(clock(70)).toBe('1:10');
+    expect(clock(59.9)).toBe('0:59');
+    expect(clock(3599)).toBe('59:59');
+    expect(clock(3600)).toBe('1:00:00');
+    expect(clock(75 * 60)).toBe('1:15:00');
+    expect(clock(-5)).toBe('0:00');
+  });
+});
+
 describe('formatBytes', () => {
   it('uses 1024-based units', () => {
     expect(formatBytes(0)).toBe('0 B');
@@ -33,6 +73,12 @@ describe('formatBytes', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(12.4 * 1024 * 1024)).toBe('12.4 MB');
     expect(formatBytes(2.35 * 1024 ** 3)).toBe('2.35 GB');
+  });
+  it('rounds before choosing the unit at boundaries', () => {
+    expect(formatBytes(1023)).toBe('1023 B');
+    expect(formatBytes(1048575)).toBe('1.0 MB');
+    expect(formatBytes(1024 ** 3 - 1)).toBe('1.00 GB');
+    expect(formatBytes(1024 ** 2)).toBe('1.0 MB');
   });
 });
 
@@ -45,6 +91,17 @@ describe('formatExportProgress', () => {
     expect(s).toContain('12.4 MB');
     expect(s).toContain('elapsed 1:10');
     expect(s).toContain('about 2:30 left');
+  });
+  it('uses one format for hours and a thousands separator from a million', () => {
+    const s = formatExportProgress({ ...base, frame: 1234567, total: 2000000, elapsedSec: 3725, remainingSec: 75 * 60 });
+    expect(s).toContain('frame 1,234,567 / 2,000,000');
+    expect(s).toContain('elapsed 1:02:05');
+    expect(s).toContain('about 1:15:00 left');
+  });
+  it('shows the shape only with more than one ratio', () => {
+    expect(formatExportProgress({ ...base, shapeIndex: 1, shapeCount: 2 })).toContain('shape 2 of 2');
+    expect(formatExportProgress({ ...base, shapeIndex: 0, shapeCount: 1 })).not.toContain('shape');
+    expect(formatExportProgress(base)).not.toContain('shape');
   });
   it('omits size and remaining when unknown', () => {
     const s = formatExportProgress({ ...base, bytes: null, remainingSec: null });

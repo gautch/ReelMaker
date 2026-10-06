@@ -95,3 +95,30 @@ describe('createCountingDir', () => {
     expect(c.bytes()).toBe(30);
   });
 });
+
+describe('createCountingDir with a backing directory', () => {
+  it('returns a Proxy that still passes the instanceof check of the real stream class', async () => {
+    class RealWritable {
+      #written = 0;
+      async write(c: unknown) { this.#written += (c as Uint8Array).byteLength; }
+      async close() { /* nothing */ }
+      async abort() { /* nothing */ }
+      get written() { return this.#written; }
+    }
+    const made: RealWritable[] = [];
+    const backing = {
+      async getFileHandle() { return { async createWritable() { const w = new RealWritable(); made.push(w); return w; } }; },
+      async removeEntry() { /* nothing */ },
+    };
+    const c = createCountingDir(backing);
+    const h = await c.dir.getFileHandle('a.mp4', { create: true });
+    const w = await h.createWritable();
+    expect(w instanceof RealWritable).toBe(true);
+    await w.write({ type: 'write', data: new Uint8Array(40), position: 0 });
+    await w.write({ type: 'write', data: new Uint8Array(8), position: 4 });
+    expect(c.bytes()).toBe(40);
+    expect(c.written()).toBe(48);
+    expect(c.files).toEqual(['a.mp4']);
+    expect(made).toHaveLength(1);
+  });
+});
