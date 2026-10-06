@@ -1,0 +1,136 @@
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../src/audio/transport', () => ({ transport: { load: vi.fn(), pause: vi.fn() } }));
+vi.mock('../src/analysis/controller', () => ({ runAnalysis: vi.fn(), cancelAnalysis: vi.fn() }));
+vi.mock('../src/project/ingest', () => ({ ingestTrack: vi.fn(), ingestMedia: vi.fn() }));
+
+import { memoryKV } from '../src/project/kv';
+import { createHandleStore } from '../src/project/handles';
+import { resolveFiles, pruneMissingMedia, projectForOpen, applyRefMeta, isTempoOnlyChange } from '../src/project/files';
+import { buildSerializeInput, buildDraftPayload, type SessionState } from '../src/project/session';
+import type { FileRef } from '../src/project/schema';
+import type { MediaItem } from '../src/media/mediaTypes';
+import { defaultProject } from '../src/model/types';
+
+const file = (name: string, size: number): File => ({ name, size, type: 'audio/wav', lastModified: 5 } as unknown as File);
+const ref = (id: string, name: string, size: number, role: 'track' | 'media' = 'media'): FileRef => ({ id, role, name, size, type: 'x', lastModified: 1 });
+
+async function store(entries: [string, number, unknown][] = []) {
+  const s = createHandleStore(memoryKV());
+  for (const [n, z, h] of entries) await s.put(n, z, h);
+  return s;
+}
+
+describe('resolveFiles', () => {
+  it('resolves through a stored handle whose file matches by name and size', async () => {
+    const h = { id: 'h' };
+    const handles = await store([['a.wav', 10, h]]);
+    const read = vi.fn(async () => file('A.wav', 10));
+    const r = await resolveFiles([ref('track', 'a.wav', 10, 'track')], { handles, read });
+    expect(r.audio?.handle).toBe(h);
+    expect(r.unresolved).toEqual([]);
+  });
+  it('rejects a handle whose file has a different size and falls through to candidates', async () => {
+    const handles = await store([['a.wav', 10, {}]]);
+    const read = vi.fn(async () => file('a.wav', 99));
+    const cand = file('a.wav', 10);
+    const r = await resolveFiles([ref('track', 'a.wav', 10, 'track')], { handles, read, candidates: [cand] });
+    expect(r.audio?.file).toBe(cand);
+    expect(r.audio?.handle).toBeUndefined();
+  });
+  it('rejects a handle whose file has a different name, and a handle that cannot be read', async () => {
+    const handles = await store([['a.wav', 10, {}], ['b.png', 3, {}]]);
+    const read = vi.fn(async (h: unknown) => (h === undefined ? null : file('other.wav', 10)));
+    const r = await resolveFiles([ref('track', 'a.wav', 10, 'track'), ref('m1', 'b.png', 3)], { handles, read: read as never });
+    expect(r.audio).toBeNull();
+    expect(r.unresolved.map((x) => x.id)).toEqual(['track', 'm1']);
+  });
+  it('matches candidates by name and size, resolving track and media independently', async () => {
+    const handles = await store();
+    const t = file('t.wav', 1); const m = file('p.png', 2);
+    const r = await resolveFiles([ref('track', 't.wav', 1, 'track'), ref('m1', 'p.png', 2), ref('m2', 'gone.png', 7)], { handles, candidates: [m, t] });
+    expect(r.audio?.file).toBe(t);
+    expect(r.media.get('m1')?.file).toBe(m);
+    expect(r.media.has('m2')).toBe(false);
+    expect(r.unresolved.map((x) => x.id)).toEqual(['m2']);
+  });
+  it('reports same-name different-size files as mismatches and does not use them', async () => {
+    const handles = await store();
+    const c = file('p.png', 5);
+    const r = await resolveFiles([ref('m1', 'p.png', 2)], { handles, candidates: [c] });
+    expect(r.media.size).toBe(0);
+    expect(r.sizeMismatch.get('m1')).toBe(c);
+    expect(r.unresolved.map((x) => x.id)).toEqual(['m1']);
+  });
+  it('survives a handle store or reader that throws', async () => {
+    const handles = { get: async () => { throw new Error('x'); }, put: async () => {} } as unknown as ReturnType<typeof createHandleStore>;
+    const r = await resolveFiles([ref('m1', 'p.png', 2)], { handles });
+    expect(r.unresolved).toHaveLength(1);
+  });
+});
+
+const state = (over: Partial<SessionState> = {}): SessionState => ({
+  projectName: 'My reel', project: defaultProject, ratio: '9:16', grid: 'beats',
+  mutedLanes: { kick: true, snare: false, hat: false },
+  audio: { file: { name: 'song.wav', size: 100, type: 'audio/wav', lastModified: 7 } as File },
+  media: [
+    { id: 'a', name: 'one.png', kind: 'image', tags: ['x'], inPoint: 0, outPoint: 0, file: { size: 11, type: 'image/png', lastModified: 1 } as File },
+    { id: 'b', name: 'two.mp4', kind: 'video', tags: [], inPoint: 1, outPoint: 4, file: { size: 22, type: 'video/mp4', lastModified: 2 } as File },
+  ],
+  ...over,
+});
+
+describe('buildSerializeInput / buildDraftPayload', () => {
+  it('maps the store state, with sizes from each File', () => {
+    const i = buildSerializeInput(state());
+    expect(i.name).toBe('My reel');
+    expect(i.track).toEqual({ name: 'song.wav', size: 100, type: 'audio/wav', lastModified: 7 });
+    expect(i.media.map((m) => [m.id, m.file.size])).toEqual([['a', 11], ['b', 22]]);
+    expect(i.view).toEqual({ ratio: '9:16', grid: 'beats', mutedLanes: { kick: true, snare: false, hat: false } });
+  });
+  it('has no track when no audio is loaded', () => expect(buildSerializeInput(state({ audio: null })).track).toBeNull());
+  it('the draft carries the serialized file, name and timestamp (track first, then media)', () => {
+    const d = buildDraftPayload(state(), () => 123);
+    expect(d.savedAt).toBe(123);
+    expect(d.name).toBe('My reel');
+    const f = d.file as { files: { id: string; size: number }[] };
+    expect(f.files.map((x) => [x.id, x.size])).toEqual([['track', 100], ['a', 11], ['b', 22]]);
+  });
+});
+
+describe('finishOpen decisions', () => {
+  const withMedia = { ...defaultProject, background: { ...defaultProject.background, mediaId: 'b' }, cuts: { ...defaultProject.cuts, pool: ['a', 'b', 'c'] } };
+  it('prunes unresolved media from the pool and the background', () => {
+    const p = pruneMissingMedia(withMedia, new Set(['b', 'c']));
+    expect(p.cuts.pool).toEqual(['a']);
+    expect(p.background.mediaId).toBeNull();
+  });
+  it('keeps the same project object when nothing is missing, and the background when it survives', () => {
+    expect(pruneMissingMedia(withMedia, new Set())).toBe(withMedia);
+    expect(pruneMissingMedia(withMedia, new Set(['a'])).background.mediaId).toBe('b');
+  });
+  it('the template path resets tempo and retitles from the new file name; the plain path keeps the project', () => {
+    const p = { ...defaultProject, tempo: { bpm: 100, offset: 0.1 }, clip: { start: 9, length: 'full' as const } };
+    const t = projectForOpen(p, { template: true }, 'New Song.mp3');
+    expect(t.tempo).toBeNull();
+    expect(t.clip.start).toBe(0);
+    expect(t.text.title).toBe('New Song');
+    expect(projectForOpen(p, { template: false }, 'New Song.mp3')).toBe(p);
+  });
+  it('restores tags and in/out points onto imported items, clamped to the duration', () => {
+    const vid = { id: 'v', kind: 'video', duration: 10, tags: [], inPoint: 0, outPoint: 10 } as unknown as MediaItem;
+    const r = applyRefMeta(vid, { ...ref('v', 'v.mp4', 1), tags: ['t'], inPoint: 2, outPoint: 50 });
+    expect([r.tags, r.inPoint, r.outPoint]).toEqual([['t'], 2, 10]);
+    const img = applyRefMeta({ id: 'i', kind: 'image', duration: 0, tags: [], inPoint: 0, outPoint: 0 } as unknown as MediaItem, { ...ref('i', 'i.png', 1), tags: ['u'] });
+    expect([img.tags, img.inPoint, img.outPoint]).toEqual([['u'], 0, 0]);
+  });
+  it('recognises a tempo-only change (what analysis writes) and nothing else', () => {
+    const start = defaultProject;
+    const tempo = { ...start, tempo: { bpm: 90, offset: 0 }, text: { ...start.text, tempo: '90 BPM' }, clip: { ...start.clip, start: 1 } };
+    expect(isTempoOnlyChange(start, tempo)).toBe(true);
+    expect(isTempoOnlyChange(start, { ...tempo, text: { ...tempo.text, title: 'edited' } })).toBe(false);
+    expect(isTempoOnlyChange(start, { ...tempo, clip: { ...tempo.clip, length: 'full' } })).toBe(start.clip.length === 'full');
+    expect(isTempoOnlyChange(start, { ...tempo, background: { ...start.background, mediaId: 'x' } })).toBe(false);
+    expect(isTempoOnlyChange(start, start)).toBe(false);
+  });
+});
