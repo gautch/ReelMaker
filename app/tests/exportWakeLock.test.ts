@@ -82,6 +82,52 @@ describe('acquireWakeLock', () => {
   });
 });
 
+describe('acquireWakeLock in-flight requests', () => {
+  function deferred<T>() {
+    let resolve!: (v: T) => void; let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((a, b) => { resolve = a; reject = b; });
+    return { promise, resolve, reject };
+  }
+
+  it('releases a late sentinel when release() was called while the request was pending', async () => {
+    const s1 = fakeSentinel(); const s2 = fakeSentinel();
+    const d = deferred<ReturnType<typeof fakeSentinel>>();
+    const request = vi.fn().mockResolvedValueOnce(s1).mockReturnValueOnce(d.promise);
+    const doc = fakeDoc();
+    const h = await acquireWakeLock({ nav: { wakeLock: { request } }, doc });
+    s1.fire(); doc.emit();
+    expect(request).toHaveBeenCalledTimes(2);
+    await h.release();
+    d.resolve(s2); await tick();
+    expect(s2.release).toHaveBeenCalled();
+    expect(h.held).toBe(false);
+  });
+
+  it('issues one request for two quick visible events while one is pending', async () => {
+    const s1 = fakeSentinel(); const s2 = fakeSentinel();
+    const d = deferred<ReturnType<typeof fakeSentinel>>();
+    const request = vi.fn().mockResolvedValueOnce(s1).mockReturnValueOnce(d.promise);
+    const doc = fakeDoc();
+    const h = await acquireWakeLock({ nav: { wakeLock: { request } }, doc });
+    s1.fire(); doc.emit(); doc.emit();
+    d.resolve(s2); await tick();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(h.held).toBe(true);
+  });
+
+  it('retries once when the in-flight request fails and the tab is visible', async () => {
+    const s1 = fakeSentinel(); const s3 = fakeSentinel();
+    const d = deferred<ReturnType<typeof fakeSentinel>>();
+    const request = vi.fn().mockResolvedValueOnce(s1).mockReturnValueOnce(d.promise).mockResolvedValueOnce(s3);
+    const doc = fakeDoc();
+    const h = await acquireWakeLock({ nav: { wakeLock: { request } }, doc });
+    s1.fire(); doc.emit(); doc.emit();
+    d.reject(new Error('hidden')); await tick(); await tick();
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(h.held).toBe(true);
+  });
+});
+
 describe('shouldWarnKeepAwake', () => {
   it('warns only for long clips without a held lock', () => {
     expect(shouldWarnKeepAwake(89, false)).toBe(false);

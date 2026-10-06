@@ -18,10 +18,12 @@ export async function acquireWakeLock(deps?: WakeDeps): Promise<WakeLockHandle> 
   let sentinel: Sentinel | null = null;
   let released = false;
   let pending = false;
+  let again = false; // a visible event arrived while a request was in flight
 
   const request = async () => {
     const api = nav?.wakeLock;
-    if (!api || pending) return;
+    if (!api) return;
+    if (pending) return;
     pending = true;
     try {
       const s = await api.request('screen');
@@ -33,10 +35,15 @@ export async function acquireWakeLock(deps?: WakeDeps): Promise<WakeLockHandle> 
     } finally {
       pending = false;
     }
+    if (again) {
+      again = false;
+      if (!released && !sentinel && doc?.visibilityState === 'visible') await request();
+    }
   };
 
   const onVisibility = () => {
     if (released || doc?.visibilityState !== 'visible' || sentinel) return;
+    if (pending) { again = true; return; }
     void request();
   };
 

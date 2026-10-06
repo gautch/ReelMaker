@@ -29,7 +29,7 @@ export function ExportPanel() {
   const [fade, setFade] = useState(true);
   const lockRef = useRef<WakeLockHandle | null>(null);
   const [lockHeld, setLockHeld] = useState(false);
-  const exportDur = audio ? clipWindow(project, audio.duration).duration : 0;
+  const dur = audio ? clipWindow(project, audio.duration).duration : 0;
 
   // Keep the live wake-lock state in view while exporting (the browser can drop it when the tab is hidden).
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ExportPanel() {
 
   // One-time notice if the tab is hidden during a long export (off unless the soak test shows it matters).
   useEffect(() => {
-    if (!WARN_WHEN_HIDDEN || !busy || exportDur <= 90) return;
+    if (!WARN_WHEN_HIDDEN || !busy || dur <= 90) return;
     let warned = false;
     const onVis = () => {
       if (!warned && document.visibilityState === 'hidden') {
@@ -50,7 +50,7 @@ export function ExportPanel() {
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [busy, exportDur, setNotice]);
+  }, [busy, dur, setNotice]);
 
   if (!audio) {
     return <div className="group"><div className="empty"><h3>Nothing to export</h3><p>Load your final mix first.</p></div></div>;
@@ -58,7 +58,6 @@ export function ExportPanel() {
 
   const defaults = defaultFileNames(project, ['9:16', '16:9']);
   const nameFor = (r: Ratio) => names[r] ?? defaults[r];
-  const dur = clipWindow(project, audio.duration).duration;
   const toggle = (r: Ratio) => setRatios((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r].sort((a) => (a === '9:16' ? -1 : 1))));
 
   async function start() {
@@ -71,11 +70,11 @@ export function ExportPanel() {
     const defaults = defaultFileNames(project, ['9:16', '16:9']);
     const controller = new AbortController();
     setAbort(controller);
+    const lock = await acquireWakeLock().catch(() => null);
+    lockRef.current = lock;
+    setLockHeld(lock?.held ?? false);
     transport.pause(); setExporting(true); setNotice(null);
     const t0 = performance.now();
-    const lock = await acquireWakeLock();
-    lockRef.current = lock;
-    setLockHeld(lock.held);
     try {
       const written = await exportProject({
         project, audio, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
@@ -90,9 +89,9 @@ export function ExportPanel() {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
       else setNotice('Export cancelled. No file was kept.', 'warning');
     } finally {
-      await lock.release();
       lockRef.current = null;
       setExporting(false); setProgress(null); setAbort(null);
+      void lock?.release().catch(() => {});
     }
   }
 
