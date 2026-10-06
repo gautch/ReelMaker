@@ -4,6 +4,8 @@ import { AnalysisError } from './errors';
 import { STEM_IDS, type StemId } from '../model/stems';
 
 let current: AnalysisJob | null = null;
+// The last stem note shown and the stem files it was for, so a re-analysis does not repeat it.
+let shown: { text: string; files: File[] } | null = null;
 
 export function cancelAnalysis(): void {
   const job = current;
@@ -44,7 +46,12 @@ export function runAnalysis(audio: Pick<AudioState, 'buffer'>, opts: { replaceTe
         if (opts.replaceTempo) s.setTempoUserEdited(false);
       }
       const notes = result.stemNotes;
-      if (notes.length) s.setNotice(notes.length > 1 ? `${notes[0]} (+${notes.length - 1} more)` : notes[0], 'warning');
+      if (notes.length) {
+        const text = notes.length > 1 ? `${notes[0]} (+${notes.length - 1} more)` : notes[0];
+        const files = STEM_IDS.flatMap((id) => (s.stems[id] ? [s.stems[id]!.file] : []));
+        const same = shown !== null && shown.text === text && shown.files.length === files.length && shown.files.every((f, i) => f === files[i]);
+        if (!same) { shown = { text, files }; s.setNotice(text, 'warning'); }
+      } else shown = null;
     },
     (err) => {
       if (current !== job) return;

@@ -68,6 +68,12 @@ describe('analyze with stems', () => {
     expect(r.stemNotes[0].toLowerCase()).toContain('drums stem');
   });
 
+  it('falls back to the mix with a note when the drums stem is much shorter than the mix', () => {
+    const r = analyze(mix, sr, undefined, [{ id: 'drums', samples: drums.slice(0, sr * 10), sampleRate: sr }]);
+    expect(r.tempoSource).toBe('mix');
+    expect(r.stemNotes).toEqual(['The drums stem is too short compared with the mix; using the mix.']);
+  });
+
   it('builds a level curve for a bass stem but keeps the mix as the tempo source', () => {
     const r = analyze(mix, sr, undefined, [{ id: 'bass', samples: bass, sampleRate: sr }]);
     expect(r.tempoSource).toBe('mix');
@@ -103,16 +109,17 @@ describe('analyze with stems', () => {
     expect(offsetError(r.detected.offset)).toBeLessThanOrEqual(0.03);
     expect(matchHits(r.hits.kick.filter((h) => h.t < seconds - 0.2), trueKicks, 0.04).recall).toBeGreaterThanOrEqual(0.9);
     expect(r.durationSec).toBeCloseTo(mix.length / sr, 6);
+    for (const lane of ['kick', 'snare', 'hat'] as const) expect(r.hits[lane].every((h) => h.t <= r.durationSec)).toBe(true);
   });
 
   it('uses a drums stem shorter than the mix', () => {
-    const shorter = drums.slice(0, sr * 20);
+    const shorter = drums.slice(0, sr * 28);
     const r = analyze(mix, sr, undefined, [{ id: 'drums', samples: shorter, sampleRate: sr }]);
     expect(r.tempoSource).toBe('drums');
     expect(Math.abs(r.detected.bpm - bpm)).toBeLessThanOrEqual(0.5);
     expect(offsetError(r.detected.offset)).toBeLessThanOrEqual(0.03);
-    expect(matchHits(r.hits.kick, trueKicks.filter((h) => h.t < 19.8), 0.04).recall).toBeGreaterThanOrEqual(0.9);
-    expect(r.hits.kick.every((h) => h.t <= 20.1)).toBe(true);
+    expect(matchHits(r.hits.kick, trueKicks.filter((h) => h.t < 27.8), 0.04).recall).toBeGreaterThanOrEqual(0.9);
+    expect(r.hits.kick.every((h) => h.t <= 28.1)).toBe(true);
   });
 
   it('skips only the level of a stem whose level curve fails, with a note', () => {

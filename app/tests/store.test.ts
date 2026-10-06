@@ -8,7 +8,7 @@ vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import(
 
 const NO_MEDIA: never[] = [];
 const NO_STEMS = {};
-beforeEach(() => useStore.setState({ stems: NO_STEMS, cleanStems: NO_STEMS, showStemLanes: true, project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
+beforeEach(() => useStore.setState({ stems: NO_STEMS, cleanStemFiles: {}, showStemLanes: true, project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
 
 describe('store', () => {
   it('toggles the exporting flag', () => {
@@ -293,7 +293,7 @@ describe('stems in the store', () => {
     expect(useStore.getState().dirty).toBe(true);
     useStore.getState().markClean();
     expect(useStore.getState().dirty).toBe(false);
-    expect(useStore.getState().cleanStems).toBe(useStore.getState().stems);
+    expect(useStore.getState().cleanStemFiles).toEqual({ drums: useStore.getState().stems.drums!.file });
     useStore.getState().setStem('drums', null);
     expect(useStore.getState().dirty).toBe(true);
     useStore.getState().setStem('bass', stem('bass'));
@@ -302,6 +302,37 @@ describe('stems in the store', () => {
     expect(useStore.getState().dirty).toBe(true);
     useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [] });
     expect(useStore.getState().dirty).toBe(false);
+  });
+  it('keeps no reference to a removed or replaced stem (its buffer) in any baseline field', () => {
+    const d = stem('drums');
+    useStore.getState().setStem('drums', d);
+    useStore.getState().markClean();
+    const reachable = (target: object) => Object.values(useStore.getState()).some((v) => v === target || (v && typeof v === 'object' && Object.values(v as object).includes(target)));
+    expect(reachable(d)).toBe(true);
+    useStore.getState().setStem('drums', null);
+    expect(reachable(d)).toBe(false);
+    expect(useStore.getState().dirty).toBe(true);
+    const d2 = stem('drums');
+    useStore.getState().setStem('drums', d2);
+    useStore.getState().markClean();
+    useStore.getState().setStem('drums', stem('drums'));
+    expect(reachable(d2)).toBe(false);
+    expect(useStore.getState().dirty).toBe(true);
+  });
+  it('removing a stem drops its level curve from the analysis at once, keeping everything else', () => {
+    const lv = { rate: 10, t0: 0, values: new Float32Array(3) };
+    const analysis = { tempoSource: 'drums', hits: { kick: [], snare: [], hat: [] }, stemLevels: { drums: lv, bass: lv } } as never as import('../src/analysis/types').AnalysisResult;
+    useStore.getState().setStem('drums', stem('drums'));
+    useStore.getState().setStem('bass', stem('bass'));
+    useStore.setState({ analysis });
+    useStore.getState().setStem('bass', null);
+    const a = useStore.getState().analysis!;
+    expect(Object.keys(a.stemLevels)).toEqual(['drums']);
+    expect(a.tempoSource).toBe('drums');
+    expect(a.hits).toBe(analysis.hits);
+    expect(Object.keys(analysis.stemLevels)).toEqual(['drums', 'bass']);
+    useStore.getState().clearStems();
+    expect(useStore.getState().analysis!.stemLevels).toEqual({});
   });
   it('applyLoaded replaces the stems (none by default) and takes them as the clean baseline', () => {
     useStore.getState().setStem('drums', stem('drums'));
@@ -312,7 +343,7 @@ describe('stems in the store', () => {
     useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [], stems: { bass } });
     const s = useStore.getState();
     expect(s.stems).toEqual({ bass });
-    expect(s.cleanStems).toBe(s.stems);
+    expect(s.cleanStemFiles).toEqual({ bass: bass.file });
     expect(s.dirty).toBe(false);
   });
   it('replacing the mix (beginNewTrack) keeps the stems', () => {

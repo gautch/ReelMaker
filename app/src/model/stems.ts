@@ -29,3 +29,18 @@ export function stemLengthWarning(id: StemId, mixDuration: number, stemDuration:
   if (a === b) { a = mssTenths(stemDuration); b = mssTenths(mixDuration); } // a sub-second gap would read as equal
   return `${STEM_LABELS[id]} is ${a} but the mix is ${b}.`;
 }
+
+/** The File of each loaded stem: a light dirty baseline that does not keep the decoded buffers alive. */
+export type StemFiles = Partial<Record<StemId, File>>;
+
+export function stemFilesOf(stems: Partial<Record<StemId, { file: File }>>): StemFiles {
+  const out: StemFiles = {};
+  for (const id of STEM_IDS) { const s = stems[id]; if (s) out[id] = s.file; }
+  return out;
+}
+
+/** True when `stems` holds exactly the clean baseline's ids, each with the same File. */
+export function sameStemFiles(stems: Partial<Record<StemId, { file: File }>>, clean: StemFiles): boolean {
+  for (const id of STEM_IDS) if (stems[id]?.file !== clean[id]) return false;
+  return true;
+}

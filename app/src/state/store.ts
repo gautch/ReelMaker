@@ -8,7 +8,8 @@ import { pruneFromPool } from '../cuts/edit';
 import { clipWindow } from '../model/clip';
 import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
 import type { ViewState } from '../project/schema';
-import type { StemId } from '../model/stems';
+import { bumpStemGeneration } from './stemGeneration';
+import { sameStemFiles, stemFilesOf, type StemFiles, type StemId } from '../model/stems';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
@@ -61,7 +62,8 @@ interface AppState {
   cleanProject: Project | null;
   cleanName: string;
   cleanMedia: MediaItem[];
-  cleanStems: StemsState;
+  /** The File of each stem at the last open or save (not the buffers, which are dropped with the stem). */
+  cleanStemFiles: StemFiles;
   dirty: boolean;
   markClean: () => void;
   /** Replaces the session with an opened project in one step; leaves the store clean. */
@@ -70,6 +72,7 @@ interface AppState {
 
 const NO_MEDIA: MediaItem[] = [];
 const NO_STEMS: StemsState = {};
+const NO_STEM_FILES: StemFiles = {};
 
 /** Frees the object URL of a media item that left the session (guarded for environments without it). */
 function revokeMediaUrl(item: MediaItem | undefined): void {
@@ -94,12 +97,22 @@ export const useStore = create<AppState>((set) => ({
   audio: null, setAudio: (audio) => set({ audio }),
   stems: NO_STEMS,
   setStem: (id, stem) => set((s) => {
+    bumpStemGeneration(id);
     if (!stem && !(id in s.stems)) return s;
     const stems = { ...s.stems };
     if (stem) stems[id] = stem; else delete stems[id];
+    // A removed stem stops contributing at once (the re-analysis that follows rebuilds the rest).
+    if (!stem && s.analysis && id in s.analysis.stemLevels) {
+      const stemLevels = { ...s.analysis.stemLevels };
+      delete stemLevels[id];
+      return { stems, analysis: { ...s.analysis, stemLevels } };
+    }
     return { stems };
   }),
-  clearStems: () => set((s) => (Object.keys(s.stems).length ? { stems: {} } : s)),
+  clearStems: () => set((s) => {
+    bumpStemGeneration();
+    return Object.keys(s.stems).length ? { stems: {}, ...(s.analysis ? { analysis: { ...s.analysis, stemLevels: {} } } : {}) } : s;
+  }),
   showStemLanes: true, setShowStemLanes: (showStemLanes) => set({ showStemLanes }),
   media: NO_MEDIA,
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),
@@ -144,10 +157,11 @@ export const useStore = create<AppState>((set) => ({
   cleanProject: defaultProject,
   cleanName: '',
   cleanMedia: NO_MEDIA,
-  cleanStems: NO_STEMS,
+  cleanStemFiles: NO_STEM_FILES,
   dirty: false,
-  markClean: () => set((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media, cleanStems: s.stems, dirty: false })),
+  markClean: () => set((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media, cleanStemFiles: sameStemFiles(s.stems, s.cleanStemFiles) ? s.cleanStemFiles : stemFilesOf(s.stems), dirty: false })),
   applyLoaded: ({ project, name, view, audio, media, stems = {} }) => set((s) => {
+    bumpStemGeneration();
     const kept = new Set(media);
     const before = new Set(s.media);
     // release what the opened project drops (or replaces under the same id); ids it brings back may have been released before
@@ -158,12 +172,12 @@ export const useStore = create<AppState>((set) => ({
       audio, media, stems,
       analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: project.tempo !== null,
       notice: null, noticeKind: 'error',
-      cleanProject: project, cleanName: name, cleanMedia: media, cleanStems: stems, dirty: false,
+      cleanProject: project, cleanName: name, cleanMedia: media, cleanStemFiles: stemFilesOf(stems), dirty: false,
     };
   }),
 }));
 
 useStore.subscribe((s) => {
-  const dirty = s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia || s.stems !== s.cleanStems;
+  const dirty = s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia || !sameStemFiles(s.stems, s.cleanStemFiles);
   if (dirty !== s.dirty) useStore.setState({ dirty });
 });

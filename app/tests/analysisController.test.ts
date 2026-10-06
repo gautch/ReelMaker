@@ -156,4 +156,24 @@ describe('runAnalysis', () => {
     await tick();
     expect(useStore.getState().notice).toBe('First note. (+2 more)');
   });
+
+  it('does not repeat the same stem note on a later analysis of the same stems, and shows it again when the stems change', async () => {
+    const note = ['Dedupe note.'];
+    const f1 = {} as File;
+    useStore.setState({ stems: { drums: { ...stemOf('drums', {} as AudioBuffer), file: f1 } } });
+    runAnalysis(audio);
+    jobs[0].resolve({ ...result(140), stemNotes: note });
+    await tick();
+    expect(useStore.getState().notice).toBe('Dedupe note.');
+    useStore.getState().setNotice(null);
+    runAnalysis(audio);
+    jobs[1].resolve({ ...result(140), stemNotes: note });
+    await tick();
+    expect(useStore.getState().notice).toBeNull();
+    useStore.setState({ stems: { drums: { ...stemOf('drums', {} as AudioBuffer), file: {} as File } } });
+    runAnalysis(audio);
+    jobs[2].resolve({ ...result(140), stemNotes: note });
+    await tick();
+    expect(useStore.getState().notice).toBe('Dedupe note.');
+  });
 });

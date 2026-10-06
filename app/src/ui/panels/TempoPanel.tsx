@@ -4,7 +4,7 @@ import { runAnalysis } from '../../analysis/controller';
 import { doubleTempo, formatBpm, formatSignedSeconds, halveTempo, nudgeOffset, parseBpm, setBpm, signedOffsetDelta } from '../../analysis/tempoMath';
 import { useStore } from '../../state/store';
 import { SegBar } from '../controls/SegBar';
-import { confidenceState, overallProgress, stageLabel } from './tempoView';
+import { confidenceState, overallProgress, showTempoSource, stageLabel } from './tempoView';
 
 export function TempoPanel() {
   const audio = useStore((s) => s.audio);
@@ -12,7 +12,8 @@ export function TempoPanel() {
   const analysis = useStore((s) => s.analysis);
   const status = useStore((s) => s.analysisStatus);
   const userEdited = useStore((s) => s.tempoUserEdited);
-  const withStems = useStore((s) => Object.keys(s.stems).length > 0);
+  const withStems = useStore((s) => Boolean(s.stems.drums));
+  const stemCount = useStore((s) => Object.keys(s.stems).length);
   const setTempo = useStore((s) => s.setTempo);
   const [bpmText, setBpmText] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -54,7 +55,7 @@ export function TempoPanel() {
           {cs === 'user' ? 'SET BY YOU' : cs === 'none' ? (running ? 'ANALYZING' : 'NO DETECTION') : `CONFIDENCE ${Math.round((conf ?? 0) * 100)}%`}
           {cs === 'low' && ' \u00b7 CHECK THE TEMPO'}
         </p>
-        {analysis && <p className="kv">{analysis.tempoSource === 'drums' ? 'from drums stem' : 'from the mix'}</p>}
+        {analysis && showTempoSource(userEdited, stemCount) && <p className="kv">{analysis.tempoSource === 'drums' ? 'from drums stem' : 'from the mix'}</p>}
         {conf !== null && <SegBar value={conf} label="Detection confidence" />}
         <div className="chips" style={{ marginTop: 'var(--space-3)' }}>
           <button className="btn ghost" disabled={!half} onClick={() => half && setTempo(half, true)}>{half ? `Half (${formatBpm(half.bpm)})` : 'Half'}</button>

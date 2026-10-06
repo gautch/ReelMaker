@@ -1,6 +1,7 @@
 import type { DraftPayload } from '../project/draft';
 import type { SessionState } from '../project/session';
 import type { Project } from '../model/types';
+import { sameStemFiles, type StemFiles, type StemId } from '../model/stems';
 
 /** The store fields the draft watcher reads. */
 export interface DraftWatchState extends Omit<SessionState, 'stems'> {
@@ -9,9 +10,9 @@ export interface DraftWatchState extends Omit<SessionState, 'stems'> {
   cleanProject: Project | null;
   cleanName: string;
   cleanMedia: unknown[];
-  /** Loaded stems and their clean baseline (compared by identity, like media). */
-  stems: unknown;
-  cleanStems: unknown;
+  /** Loaded stems and the Files of the clean baseline (compared by file identity). */
+  stems: Partial<Record<StemId, { file: File }>>;
+  cleanStemFiles: StemFiles;
 }
 
 export interface DraftWatchStore<S extends DraftWatchState> {
@@ -26,7 +27,7 @@ export interface DraftWriter {
 
 /** Same rule as the store's `dirty`, computed from the state itself (the `dirty` field may lag inside a notification). */
 export function isSessionDirty(s: DraftWatchState): boolean {
-  return s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia || s.stems !== s.cleanStems;
+  return s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia || !sameStemFiles(s.stems, s.cleanStemFiles);
 }
 
 /**
@@ -47,7 +48,7 @@ export function watchSessionDraft<S extends DraftWatchState>(
     return now.exporting || !isSessionDirty(now) ? null : build(now);
   });
   return store.subscribe((s, prev) => {
-    const baselineMoved = s.cleanProject !== prev.cleanProject || s.cleanName !== prev.cleanName || s.cleanMedia !== prev.cleanMedia || s.cleanStems !== prev.cleanStems;
+    const baselineMoved = s.cleanProject !== prev.cleanProject || s.cleanName !== prev.cleanName || s.cleanMedia !== prev.cleanMedia || s.cleanStemFiles !== prev.cleanStemFiles;
     const dirty = isSessionDirty(s);
     if (baselineMoved && !dirty) { void drafts.clearMine(); pendingWhileExporting = false; return; }
     const changed = s.project !== prev.project || s.media !== prev.media || s.audio !== prev.audio || s.projectName !== prev.projectName || s.stems !== prev.stems;

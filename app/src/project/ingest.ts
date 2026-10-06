@@ -9,6 +9,7 @@ import { defaultProject, type Project } from '../model/types';
 import { formatTime } from '../model/format';
 import { STEM_LABELS, stemLengthWarning, type StemId } from '../model/stems';
 import { useStore, type AudioState, type StemState } from '../state/store';
+import { bumpStemGeneration, stemGeneration } from '../state/stemGeneration';
 
 /** Fits the clip to a track of `duration` seconds: keeps a valid length and in-range start exactly, otherwise (a length the track cannot hold falls back to the next shorter one). */
 export function fitClip(project: Project, duration: number): Project {
@@ -52,11 +53,20 @@ export async function ingestTrack(file: File, handle?: FileSystemFileHandle, opt
     });
     runAnalysis(state);
     store.setNotice(null);
+    const stale = staleStemsNotice(prevName !== undefined, Object.keys(useStore.getState().stems).length);
+    if (stale) store.setNotice(stale, 'warning');
     return state;
   } catch (err) {
     if (!opts.keepProject) store.setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`, 'error');
     throw err;
   }
+}
+
+export const STALE_STEMS_NOTICE = 'Stems from the previous track are still loaded. Clear stems if they belong to another song.';
+
+/** The warning for replacing the mix while stems stay loaded (none when there was no mix before or no stems). */
+export function staleStemsNotice(hadMix: boolean, stemCount: number): string | null {
+  return hadMix && stemCount > 0 ? STALE_STEMS_NOTICE : null;
 }
 
 /** The status line of a stem row: name, length and how it compares with the mix (`warning` when the lengths differ). */
@@ -89,13 +99,16 @@ export async function decodeStem(id: StemId, file: File, handle?: FileSystemFile
  * track the stem is kept and the track's own analysis picks it up. A read failure shows a notice and gives null.
  */
 export async function ingestStem(id: StemId, file: File, handle?: FileSystemFileHandle): Promise<StemState | null> {
+  // The newest load for a row wins; a result is dropped when this row, or the whole session, changed while decoding.
+  const token = bumpStemGeneration(id);
   let state: StemState;
   try {
     state = await decodeStem(id, file, handle);
   } catch {
-    useStore.getState().setNotice(`Couldn't read "${file.name}" as the ${STEM_LABELS[id]} stem.`, 'error');
+    if (stemGeneration(id) === token) useStore.getState().setNotice(`Couldn't read "${file.name}" as the ${STEM_LABELS[id]} stem.`, 'error');
     return null;
   }
+  if (stemGeneration(id) !== token) return null;
   const store = useStore.getState();
   store.setStem(id, state);
   const mix = store.audio;

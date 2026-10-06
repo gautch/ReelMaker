@@ -34,6 +34,7 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
   const stemNotes: string[] = [];
   let drums: { spec: Spectrum; est: TempoEstimate } | null = null;
   let drumsSupplied = false;
+  let drumsTooShort = false;
   const list = stems ?? [];
   if (list.length > 0) {
     onProgress?.({ stage: 'stems', fraction: 0 });
@@ -48,7 +49,9 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
       if (stem.id === 'drums') {
         drumsSupplied = true;
         try {
-          if (stem.samples.length / stem.sampleRate >= MIN_SECONDS && peakOf(stem.samples) >= 1e-4) {
+          const stemSec = stem.samples.length / stem.sampleRate;
+          if (stemSec >= MIN_SECONDS && stemSec < 0.9 * durationSec) drumsTooShort = true;
+          else if (stemSec >= MIN_SECONDS && peakOf(stem.samples) >= 1e-4) {
             const dSpec = computeSpectrum(stem.samples, stem.sampleRate, (f) => step(0.9 * f));
             const dEst = estimateTempo(dSpec);
             if (hasTempo(dEst)) drums = { spec: dSpec, est: dEst };
@@ -58,7 +61,8 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
       step(1);
     }
   }
-  if (drumsSupplied && !drums) stemNotes.push('The drums stem could not be used (silent, too short or no clear beat); using the mix.');
+  if (drumsSupplied && !drums && drumsTooShort) stemNotes.push('The drums stem is too short compared with the mix; using the mix.');
+  else if (drumsSupplied && !drums) stemNotes.push('The drums stem could not be used (silent, too short or no clear beat); using the mix.');
 
   onProgress?.({ stage: 'tempo', fraction: 0 });
   const chosen: { spec: Spectrum; est: TempoEstimate } | null = drums;
@@ -66,7 +70,9 @@ export function analyze(samples: Float32Array, sampleRate: number, onProgress?: 
   if (!hasTempo(est)) throw new AnalysisError('failed', 'No tempo could be detected.');
   onProgress?.({ stage: 'tempo', fraction: 1 });
   onProgress?.({ stage: 'hits', fraction: 0 });
-  const hits = pickHits(chosen ? chosen.spec : spec);
+  const rawHits = pickHits(chosen ? chosen.spec : spec);
+  // A drums stem longer than the mix must not put hits past the end of the song.
+  const hits = chosen ? { kick: rawHits.kick.filter((h) => h.t <= durationSec), snare: rawHits.snare.filter((h) => h.t <= durationSec), hat: rawHits.hat.filter((h) => h.t <= durationSec) } : rawHits;
   onProgress?.({ stage: 'hits', fraction: 1 });
   onProgress?.({ stage: 'sections', fraction: 0 });
   const sections = detectSections(spec, { bpm: est.bpm, offset: est.offset }, durationSec);

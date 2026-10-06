@@ -17,3 +17,6 @@ export function overallProgress(stage: Stage, fraction: number, withStems = fals
   const [base, weight] = (withStems ? WEIGHTS_WITH_STEMS : WEIGHTS)[stage];
   return base + weight * Math.max(0, Math.min(1, fraction));
 }
+
+/** The 'from drums stem' / 'from the mix' line shows only for a detected (not user-set) tempo and when stems are in use. */
+export const showTempoSource = (userEdited: boolean, stemCount: number): boolean => !userEdited && stemCount > 0;

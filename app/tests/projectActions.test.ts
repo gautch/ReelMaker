@@ -136,7 +136,7 @@ describe('saveProject and stems', () => {
     });
     await saveProject(false);
     const s = useStore.getState();
-    expect(s.cleanStems).toBe(written);
+    expect(s.cleanStemFiles).toEqual({ bass: written.bass!.file });
     expect(s.dirty).toBe(true);
   });
 
@@ -157,7 +157,7 @@ describe('saveProject and stems', () => {
     });
     await saveProject(false);
     const s = useStore.getState();
-    expect(s.cleanStems).toBe(written);
+    expect(s.cleanStemFiles).toEqual({ bass: written.bass!.file });
     expect(s.stems).toBe(written);
     expect(s.dirty).toBe(true);
     expect(s.cleanProject).not.toBe(s.project);

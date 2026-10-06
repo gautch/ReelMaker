@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { mediaIdentity } from '../src/media/import';
 import { pickAudio, pickMedia, pickFolderFiles, fileFromDrop } from '../src/project/pickers';
-import { ingestStem, removeStem, clearAllStems, stemStatusText } from '../src/project/ingest';
+import { ingestStem, removeStem, clearAllStems, stemStatusText, staleStemsNotice, STALE_STEMS_NOTICE } from '../src/project/ingest';
 import { decodeAudioFile } from '../src/audio/decode';
 import { runAnalysis } from '../src/analysis/controller';
 import { transport } from '../src/audio/transport';
@@ -181,5 +181,55 @@ describe('ingestStem and removeStem', () => {
     clearAllStems();
     expect(useStore.getState().stems).toEqual({});
     expect(runAnalysis).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ingestStem races and the stale-stems notice', () => {
+  const buffer = (duration: number) => ({ duration, sampleRate: 44100 }) as AudioBuffer;
+  const deferred = () => { let resolve!: (v: { buffer: AudioBuffer; peaks: never }) => void; const promise = new Promise<{ buffer: AudioBuffer; peaks: never }>((r) => { resolve = r; }); return { promise, resolve }; };
+  beforeEach(() => {
+    vi.mocked(runAnalysis).mockClear();
+    vi.mocked(decodeAudioFile).mockReset();
+    useStore.setState({ stems: {}, audio: null, notice: null, noticeKind: 'error' });
+  });
+
+  it('the newest load into a row wins when an older decode finishes later', async () => {
+    const a = deferred(), b = deferred();
+    vi.mocked(decodeAudioFile).mockReturnValueOnce(a.promise as never).mockReturnValueOnce(b.promise as never);
+    const first = ingestStem('drums', new File(['x'], 'a.wav'));
+    const second = ingestStem('drums', new File(['x'], 'b.wav'));
+    b.resolve({ buffer: buffer(10), peaks: {} as never });
+    expect((await second)?.fileName).toBe('b.wav');
+    a.resolve({ buffer: buffer(10), peaks: {} as never });
+    expect(await first).toBeNull();
+    expect(useStore.getState().stems.drums?.fileName).toBe('b.wav');
+  });
+  it('does not mix rows: a decode for another row is unaffected', async () => {
+    const a = deferred();
+    vi.mocked(decodeAudioFile).mockReturnValueOnce(a.promise as never).mockResolvedValueOnce({ buffer: buffer(10), peaks: {} as never });
+    const first = ingestStem('drums', new File(['x'], 'a.wav'));
+    await ingestStem('bass', new File(['x'], 'b.wav'));
+    a.resolve({ buffer: buffer(10), peaks: {} as never });
+    expect((await first)?.id).toBe('drums');
+  });
+  it('drops a decode that finishes after Clear stems or an opened project', async () => {
+    const a = deferred(), b = deferred();
+    vi.mocked(decodeAudioFile).mockReturnValueOnce(a.promise as never).mockReturnValueOnce(b.promise as never);
+    const p1 = ingestStem('drums', new File(['x'], 'a.wav'));
+    useStore.getState().clearStems();
+    a.resolve({ buffer: buffer(10), peaks: {} as never });
+    expect(await p1).toBeNull();
+    const p2 = ingestStem('bass', new File(['x'], 'b.wav'));
+    useStore.getState().applyLoaded({ project: useStore.getState().project, name: 'n', view: { ratio: '9:16', grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }, audio: null, media: [] });
+    b.resolve({ buffer: buffer(10), peaks: {} as never });
+    expect(await p2).toBeNull();
+    expect(useStore.getState().stems).toEqual({});
+    expect(runAnalysis).not.toHaveBeenCalled();
+  });
+  it('staleStemsNotice warns only when a mix is replaced while stems are loaded', () => {
+    expect(staleStemsNotice(true, 2)).toBe(STALE_STEMS_NOTICE);
+    expect(STALE_STEMS_NOTICE).toBe('Stems from the previous track are still loaded. Clear stems if they belong to another song.');
+    expect(staleStemsNotice(false, 2)).toBeNull();
+    expect(staleStemsNotice(true, 0)).toBeNull();
   });
 });
