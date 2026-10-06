@@ -216,4 +216,22 @@ describe('dirty flag and applyLoaded', () => {
     expect(vi.mocked(releaseMedia).mock.calls.map((c) => c[0])).toEqual(['gone']);
     expect(vi.mocked(retainMedia).mock.calls.map((c) => c[0])).toEqual(['new']);
   });
+  it('revokes object URLs of released media only', () => {
+    const spy = vi.fn();
+    const orig = URL.revokeObjectURL;
+    URL.revokeObjectURL = spy as never;
+    try {
+      const keep = { ...(item('keep') as object), url: 'blob:keep' } as never;
+      const gone = { ...(item('gone') as object), url: 'blob:gone' } as never;
+      const rm = { ...(item('rm') as object), url: 'blob:rm' } as never;
+      useStore.setState({ media: [keep, gone, rm] });
+      useStore.getState().removeMedia('rm');
+      expect(spy.mock.calls.map((c) => c[0])).toEqual(['blob:rm']);
+      spy.mockClear();
+      useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [keep] });
+      expect(spy.mock.calls.map((c) => c[0])).toEqual(['blob:gone']);
+    } finally {
+      URL.revokeObjectURL = orig;
+    }
+  });
 });

@@ -97,7 +97,10 @@ function RelinkDialog() {
     if (!refs.length) return;
     const res = await resolveFiles(refs, { handles: handleStore });
     setState((s) => mergeResolution(s, res));
-    setWithHandle(0);
+    // Keep the button while some of the still-unresolved files have a stored handle.
+    const still = res.unresolved;
+    const hs = await Promise.all(still.map((r) => handleStore.get(r.name, r.size).catch(() => null)));
+    setWithHandle(hs.filter(Boolean).length);
     if (res.unresolved.length === refs.length) setError('The browser did not allow access. Locate the files instead.');
   });
 

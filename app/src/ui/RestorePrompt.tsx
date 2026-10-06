@@ -20,7 +20,13 @@ export function RestorePrompt() {
   const dirty = useStore((s) => s.dirty);
   const [confirming, setConfirming] = useState(false);
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const restoreBtn = useRef<HTMLButtonElement>(null);
+  const unsubs = useRef(new Set<() => void>());
+  useEffect(() => () => {
+    mounted.current = false;
+    for (const u of unsubs.current) u();
+    unsubs.current.clear();
+  }, []);
   useEffect(() => { if (!dirty) setConfirming(false); }, [dirty]);
 
   useEffect(() => {
@@ -37,7 +43,8 @@ export function RestorePrompt() {
     try {
       if (useProjectFlow.getState().relink) {
         await new Promise<void>((done) => {
-          const unsub = useProjectFlow.subscribe((s) => { if (!s.relink) { unsub(); done(); } });
+          const unsub = useProjectFlow.subscribe((s) => { if (!s.relink) { unsub(); unsubs.current.delete(unsub); done(); } });
+          unsubs.current.add(unsub);
         });
       }
       if (mounted.current && await draftStore.has(d)) setDraft(d);
@@ -53,6 +60,10 @@ export function RestorePrompt() {
     setDraft(null);
     // The click is the user gesture: restoreDraft reaches resolveFiles with no await before it.
     void restoreDraft(d).then(() => offerAgainIfKept(d), () => offerAgainIfKept(d));
+  };
+  const cancelConfirm = () => {
+    setConfirming(false);
+    setTimeout(() => restoreBtn.current?.focus(), 0);
   };
   const discard = () => {
     setConfirming(false);
@@ -71,11 +82,11 @@ export function RestorePrompt() {
             {confirming ? (
               <>
                 <button className="hbtn primary" autoFocus disabled={busy} onClick={restore}>Restore anyway</button>
-                <button className="hbtn" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
+                <button className="hbtn" disabled={busy} onClick={cancelConfirm}>Cancel</button>
               </>
             ) : (
               <>
-                <button className="hbtn primary" disabled={busy} onClick={restore}>Restore</button>
+                <button ref={restoreBtn} className="hbtn primary" disabled={busy} onClick={restore}>Restore</button>
                 <button className="hbtn" disabled={busy} onClick={discard}>Discard</button>
               </>
             )}

@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../src/audio/transport', () => ({ transport: { load: vi.fn(), pause: vi.fn(), unload: vi.fn() } }));
 vi.mock('../src/analysis/controller', () => ({ runAnalysis: vi.fn(), cancelAnalysis: vi.fn() }));
-vi.mock('../src/project/ingest', () => ({ ingestTrack: vi.fn(), ingestMedia: vi.fn() }));
+vi.mock('../src/project/ingest', async (orig) => ({ ...(await orig<typeof import('../src/project/ingest')>()), ingestTrack: vi.fn(), ingestMedia: vi.fn() }));
 
 import { memoryKV } from '../src/project/kv';
 import { createHandleStore } from '../src/project/handles';
-import { finishOpen, resolveFiles, pruneMissingMedia, projectForOpen, applyRefMeta, isTempoOnlyChange } from '../src/project/files';
+import { fitClip } from '../src/project/ingest';
+import { finishOpen, openIsLossy, safeFileStem, resolveFiles, pruneMissingMedia, projectForOpen, applyRefMeta, isTempoOnlyChange } from '../src/project/files';
 import { buildSerializeInput, buildDraftPayload, type SessionState } from '../src/project/session';
 import type { FileRef } from '../src/project/schema';
 import type { MediaItem } from '../src/media/mediaTypes';
@@ -161,7 +162,7 @@ describe('finishOpen', () => {
   const applyLoaded = vi.fn((a: unknown) => { log.push('apply'); void a; });
   const putSpy = vi.fn(async () => {});
   const handles = { put: putSpy, get: async () => null } as unknown as ReturnType<typeof createHandleStore>;
-  const audioState = { fileName: 'new.wav', file: file('new.wav', 1), buffer: {} } as never;
+  const audioState = { fileName: 'new.wav', file: file('new.wav', 1), buffer: {}, duration: 100 } as never;
   const mkItem = (id: string) => ({ id, name: id + '.png', kind: 'image', duration: 0, tags: [], inPoint: 0, outPoint: 0, file: file(id + '.png', 1) });
   const proj = { ...defaultProject, background: { ...defaultProject.background, mediaId: 'b' }, cuts: { ...defaultProject.cuts, pool: ['a', 'b'] } };
   const loaded = (files: FileRef[]) => ({ ok: true as const, name: 'P', project: proj, files, view: { ratio: '9:16', grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } } as never });
@@ -182,6 +183,17 @@ describe('finishOpen', () => {
     vi.mocked(cancelAnalysis).mockImplementation(() => { log.push('cancel'); });
   });
 
+  it('returns true when applied and false when the track could not be read', async () => {
+    expect(await finishOpen(loaded(refs), full(), { template: false }, { handles })).toBe(true);
+    vi.mocked(ingestTrack).mockRejectedValueOnce(new Error('bad'));
+    expect(await finishOpen(loaded(refs), full(), { template: false }, { handles })).toBe(false);
+  });
+  it('fits the clip to the loaded track on every path (template or size-mismatched track)', async () => {
+    vi.mocked(ingestTrack).mockImplementationOnce((async () => ({ ...(audioState as object), duration: 40 })) as never);
+    const long = { ...loaded(refs), project: { ...proj, clip: { start: 30, length: 60 as const } } };
+    await finishOpen(long, full(), { template: false }, { handles });
+    expect(applied().project.clip).toEqual({ start: 10, length: 30 });
+  });
   it('applies last, after the track and media decode; analysis runs once; handles are stored', async () => {
     await finishOpen(loaded(refs), full(), { template: false }, { handles });
     expect(log).toEqual(['track', 'media', 'apply']);
@@ -245,5 +257,63 @@ describe('finishOpen', () => {
     expect(ingestTrack).not.toHaveBeenCalled();
     expect(runAnalysis).not.toHaveBeenCalled();
     expect(applied().audio).toBeNull();
+  });
+});
+
+describe('fitClip', () => {
+  const p = (start: number, length: 15 | 30 | 60 | 'full') => ({ ...defaultProject, clip: { start, length } });
+  it('keeps a length the track can hold and snaps the start into range', () => {
+    expect(fitClip(p(50, 30), 100).clip).toEqual({ start: 50, length: 30 });
+    expect(fitClip(p(90, 30), 100).clip).toEqual({ start: 70, length: 30 });
+  });
+  it('falls back to the next shorter length for a short track', () => {
+    expect(fitClip(p(30, 60), 40).clip).toEqual({ start: 10, length: 30 });
+    expect(fitClip(p(5, 30), 10).clip).toEqual({ start: 0, length: 'full' });
+  });
+  it('does not touch the rest of the project', () => {
+    expect(fitClip(p(0, 30), 100).text).toBe(defaultProject.text);
+  });
+});
+
+describe('safeFileStem', () => {
+  it('replaces reserved, control and bidi characters', () => {
+    expect(safeFileStem('a/b\\c:d*e?f"g<h>i|j')).toBe('a_b_c_d_e_f_g_h_i_j');
+    expect(safeFileStem('x\u0001y\u202ez\u200f')).toBe('x_y_z_');
+  });
+  it('trims and falls back to project', () => {
+    expect(safeFileStem('  Song  ')).toBe('Song');
+    expect(safeFileStem('   ')).toBe('project');
+    expect(safeFileStem('')).toBe('project');
+    expect(safeFileStem('name.')).toBe('name');
+  });
+});
+
+describe('openIsLossy', () => {
+  const lo = { ok: true as const, name: 'P', project: defaultProject, files: [ref('track', 'n.wav', 1, 'track'), ref('a', 'a.png', 1)], view: {} as never };
+  const res = (over: { audioSize?: number; media?: boolean } = {}) => ({
+    audio: { file: file('n.wav', over.audioSize ?? 1) }, media: new Map(over.media === false ? [] : [['a', { file: file('a.png', 1) }]]),
+    unresolved: [] as FileRef[], sizeMismatch: new Map<string, File>(),
+  });
+  it('is false when everything came back with the saved sizes', () => expect(openIsLossy(lo, res(), new Set(['a']))).toBe(false));
+  it('is true for a skipped ref, a size mismatch or an unreadable media file', () => {
+    expect(openIsLossy(lo, res({ media: false }), new Set())).toBe(true);
+    expect(openIsLossy(lo, res({ audioSize: 2 }), new Set(['a']))).toBe(true);
+    expect(openIsLossy(lo, res(), new Set())).toBe(true);
+  });
+});
+
+describe('openProjectFile size cap', () => {
+  it('refuses an oversized file before reading it', async () => {
+    const text = vi.fn(async () => '{}');
+    const handle = { getFile: async () => ({ name: 'big.json', size: 6 * 1024 * 1024, text }) };
+    (globalThis as unknown as { window: unknown }).window = { showOpenFilePicker: async () => [handle] };
+    try {
+      const { openProjectFile } = await import('../src/project/files');
+      expect(await openProjectFile()).toBeNull();
+      expect(text).not.toHaveBeenCalled();
+      expect(useStore.getState().notice).toBe('This file is too large to be a project.');
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    }
   });
 });

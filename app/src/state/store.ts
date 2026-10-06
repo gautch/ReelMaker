@@ -60,6 +60,13 @@ interface AppState {
 
 const NO_MEDIA: MediaItem[] = [];
 
+/** Frees the object URL of a media item that left the session (guarded for environments without it). */
+function revokeMediaUrl(item: MediaItem | undefined): void {
+  try {
+    if (item && item.url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(item.url);
+  } catch { /* ignore */ }
+}
+
 export const useStore = create<AppState>((set) => ({
   project: defaultProject,
   updateProject: (fn) => set((s) => ({ project: fn(s.project) })),
@@ -78,6 +85,7 @@ export const useStore = create<AppState>((set) => ({
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),
   removeMedia: (id) => set((s) => {
     releaseMedia(id);
+    revokeMediaUrl(s.media.find((m) => m.id === id));
     const mediaId = s.project.background.mediaId === id ? null : s.project.background.mediaId;
     return { media: s.media.filter((m) => m.id !== id), project: { ...s.project, background: { ...s.project.background, mediaId }, cuts: pruneFromPool(s.project.cuts, id) } };
   }),
@@ -122,7 +130,7 @@ export const useStore = create<AppState>((set) => ({
     const kept = new Set(media);
     const before = new Set(s.media);
     // release what the opened project drops (or replaces under the same id); ids it brings back may have been released before
-    for (const m of s.media) if (!kept.has(m)) releaseMedia(m.id);
+    for (const m of s.media) if (!kept.has(m)) { releaseMedia(m.id); revokeMediaUrl(m); }
     for (const m of media) if (!before.has(m)) retainMedia(m.id);
     return {
       project, projectName: name, ratio: view.ratio, grid: view.grid, mutedLanes: { ...view.mutedLanes },

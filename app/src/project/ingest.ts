@@ -5,8 +5,16 @@ import { importFiles, type ImportOptions } from '../media/import';
 import { preloadImage } from '../media/sources';
 import type { MediaItem } from '../media/mediaTypes';
 import { availableLengths, snapClipStart, clipDuration } from '../model/clip';
-import { defaultProject } from '../model/types';
+import { defaultProject, type Project } from '../model/types';
 import { useStore, type AudioState } from '../state/store';
+
+/** Fits the clip length and start to a track of `duration` seconds (a length the track cannot hold falls back to the next shorter one). */
+export function fitClip(project: Project, duration: number): Project {
+  const lengths = availableLengths(duration);
+  const length = lengths.includes(project.clip.length) ? project.clip.length : lengths[lengths.length - 2] ?? 'full';
+  const start = snapClipStart(project.clip.start, clipDuration(length, duration), duration);
+  return { ...project, clip: { start, length } };
+}
 
 /**
  * Decodes a track and loads it into the transport, keeping the original file and handle.
@@ -33,13 +41,8 @@ export async function ingestTrack(file: File, handle?: FileSystemFileHandle, opt
     // follow the file name unless the user has typed their own title
     const autoTitles = [defaultProject.text.title, ...(prevName ? [titleOf(prevName)] : [])];
     store.updateProject((p) => {
-      const lengths = availableLengths(buffer.duration);
-      const length = lengths.includes(p.clip.length) ? p.clip.length : lengths[lengths.length - 2] ?? 'full';
-      const start = snapClipStart(p.clip.start, clipDuration(length, buffer.duration), buffer.duration);
-      return {
-        ...p, clip: { start, length },
-        text: autoTitles.includes(p.text.title) ? { ...p.text, title } : p.text,
-      };
+      const fitted = fitClip(p, buffer.duration);
+      return { ...fitted, text: autoTitles.includes(p.text.title) ? { ...p.text, title } : p.text };
     });
     runAnalysis(state);
     store.setNotice(null);

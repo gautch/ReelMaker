@@ -154,7 +154,7 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
     dials: dials(get(raw, 'dials'), d.dials),
     overrides: overrides(get(raw, 'overrides')),
     clip: {
-      start: num(get(clip, 'start'), 0, Number.MAX_VALUE, d.clip.start),
+      start: num(get(clip, 'start'), 0, 86400, d.clip.start),
       length: oneOf(get(clip, 'length'), CLIP_LENGTHS, d.clip.length),
     },
     background: {
@@ -200,6 +200,7 @@ function fileRefs(v: unknown): FileRef[] {
   const out: FileRef[] = [];
   if (!Array.isArray(v)) return out;
   const seen = new Set<string>();
+  let haveTrack = false;
   for (const e of v) {
     if (out.length >= 300) break;
     if (!isObj(e)) continue;
@@ -207,6 +208,7 @@ function fileRefs(v: unknown): FileRef[] {
     const size = get(e, 'size'), lm = get(e, 'lastModified');
     if (typeof id !== 'string' || id.length < 1 || id.length > 64 || seen.has(id)) continue;
     if (role !== 'track' && role !== 'media') continue;
+    if (role === 'track' ? haveTrack : id === 'track') continue; // one track; 'track' is its reserved id
     if (typeof name !== 'string' || name.length > 260 || typeof type !== 'string' || type.length > 100) continue;
     if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) continue;
     if (typeof lm !== 'number' || !Number.isFinite(lm) || lm < 0) continue;
@@ -220,6 +222,7 @@ function fileRefs(v: unknown): FileRef[] {
       const a = get(e, 'inPoint'), b = get(e, 'outPoint');
       if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a) { ref.inPoint = a; ref.outPoint = b; }
     }
+    if (role === 'track') haveTrack = true;
     seen.add(id);
     out.push(ref);
   }

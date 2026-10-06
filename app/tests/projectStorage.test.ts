@@ -21,7 +21,10 @@ describe('memoryKV', () => {
 });
 
 describe('handle store', () => {
-  it('keys by lower-cased name and size', () => expect(handleKey('A.WAV', 5)).toBe('h:a.wav|5'));
+  it('keys by NFC-normalised, lower-cased name and size', () => {
+    expect(handleKey('A.WAV', 5)).toBe('h:a.wav|5');
+    expect(handleKey('Cafe\u0301.wav', 5)).toBe(handleKey('Caf\u00e9.wav', 5));
+  });
   it('round trips and reports absence as null', async () => {
     const s = createHandleStore(memoryKV());
     const h = { kind: 'file' };
@@ -79,7 +82,7 @@ describe('draft store', () => {
     await kv.set('draft:old', payload(1, 'old'));
     await kv.set('draft:new', payload(9, 'new'));
     await kv.set('other', 5);
-    const d = createDraftStore(kv, 'me');
+    const d = createDraftStore(kv, 'me', { now: () => 10 });
     expect((await d.latest())!.name).toBe('new');
     await d.discardAll();
     expect(await d.latest()).toBeNull();
@@ -137,5 +140,50 @@ describe('draft store', () => {
     await expect(d.clearMine()).resolves.toBeUndefined();
     await expect(d.discardAll()).resolves.toBeUndefined();
     await expect(d.forget(payload(1))).resolves.toBeUndefined();
+  });
+  it('latest skips malformed values, a failing get and a NaN savedAt', async () => {
+    const kv = memoryKV();
+    await kv.set('draft:str', 'junk'); await kv.set('draft:nul', null);
+    await kv.set('draft:nan', { savedAt: Number.NaN, name: 'nan', file: {} });
+    await kv.set('draft:inf', { savedAt: Infinity, name: 'inf', file: {} });
+    await kv.set('draft:bad', payload(8, 'bad')); await kv.set('draft:good', payload(7, 'good'));
+    const flaky: KV = { ...kv, get: (k) => (k === 'draft:bad' ? Promise.reject(new Error('x')) : kv.get(k)) };
+    const d = createDraftStore(flaky, 'me', { now: () => 10 });
+    expect((await d.latest())!.name).toBe('good');
+  });
+  it('latest deletes drafts older than 14 days and keeps only the newest 10', async () => {
+    const DAY = 86400000;
+    const kv = memoryKV();
+    const now = 100 * DAY;
+    await kv.set('draft:ancient', payload(now - 15 * DAY, 'ancient'));
+    for (let i = 0; i < 12; i++) await kv.set(`draft:n${i}`, payload(now - i * 1000, `n${i}`));
+    const d = createDraftStore(kv, 'me', { now: () => now });
+    expect((await d.latest())!.name).toBe('n0');
+    const left = (await kv.keys()).sort();
+    expect(left).toHaveLength(10);
+    expect(left).not.toContain('draft:ancient');
+    expect(left).not.toContain('draft:n10');
+    expect(left).not.toContain('draft:n11');
+    expect(left).toContain('draft:n9');
+  });
+  it('latest returns null when every draft is expired', async () => {
+    const kv = memoryKV();
+    await kv.set('draft:old', payload(1, 'old'));
+    expect(await createDraftStore(kv, 'me', { now: () => 15 * 86400000 }).latest()).toBeNull();
+    expect(await kv.get('draft:old')).toBeUndefined();
+  });
+  it('a failing storage write from the timer causes no unhandled rejection', async () => {
+    vi.useFakeTimers();
+    const seen: unknown[] = [];
+    const onRej = (e: unknown) => { seen.push(e); };
+    const proc = (globalThis as unknown as { process: { on(e: string, f: (x: unknown) => void): void; off(e: string, f: (x: unknown) => void): void } }).process;
+    proc.on('unhandledRejection', onRej);
+    const d = createDraftStore(failing(), 'me', { delayMs: 10 });
+    d.schedule(() => payload(1));
+    await vi.advanceTimersByTimeAsync(50);
+    vi.useRealTimers();
+    await new Promise((r) => setTimeout(r, 5));
+    proc.off('unhandledRejection', onRej);
+    expect(seen).toEqual([]);
   });
 });

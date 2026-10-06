@@ -1,7 +1,7 @@
 import type { KV } from './kv';
 
 export function handleKey(name: string, size: number): string {
-  return `h:${name.toLowerCase()}|${size}`;
+  return `h:${name.normalize('NFC').toLowerCase()}|${size}`;
 }
 
 export function createHandleStore(kv: KV) {

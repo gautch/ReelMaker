@@ -5,8 +5,8 @@ import type { Project } from '../model/types';
 import { useStore, type AudioState } from '../state/store';
 import { idbKV } from './kv';
 import { createHandleStore, readWithPermission } from './handles';
-import { ingestMedia, ingestTrack } from './ingest';
-import type { LoadResult } from './load';
+import { fitClip, ingestMedia, ingestTrack } from './ingest';
+import { MAX_FILE_BYTES, type LoadResult } from './load';
 import { applyTemplate, matchFiles, titleFromFileName } from './refs';
 import type { FileRef, ProjectFile } from './schema';
 
@@ -137,8 +137,9 @@ export async function finishOpen(
   resolution: Resolution,
   opts: { template: boolean },
   deps: { handles?: ReturnType<typeof createHandleStore> } = {},
-): Promise<void> {
+): Promise<boolean> {
   const store = useStore.getState();
+  let applied = false;
   const prevBuffer = store.audio?.buffer ?? null;
   let trackLoaded = false;
   try {
@@ -149,7 +150,7 @@ export async function finishOpen(
         trackLoaded = true;
       } catch {
         store.setNotice(`Couldn't open the project: "${resolution.audio.file.name}" could not be read. Nothing was changed.`, 'error');
-        return;
+        return false;
       }
     } else {
       // No track to load: stop the previous track's analysis (it would write its tempo into the opened project)
@@ -165,9 +166,13 @@ export async function finishOpen(
     const items = imported.items.map((m) => applyRefMeta(m, refById.get(m.id)!));
     const kept = new Set(items.map((m) => m.id));
     const missing = new Set(mediaRefs.map((r) => r.id).filter((id) => !kept.has(id)));
-    const project = pruneMissingMedia(projectForOpen(loaded.project, opts, audio ? audio.fileName : null), missing);
+    const pruned = pruneMissingMedia(projectForOpen(loaded.project, opts, audio ? audio.fileName : null), missing);
+    // The clip length and start must fit the track that is actually loaded (template path, size-mismatched track).
+    const fitted = audio ? fitClip(pruned, audio.duration) : pruned;
+    const project = fitted.clip.start === pruned.clip.start && fitted.clip.length === pruned.clip.length ? pruned : fitted;
 
     store.applyLoaded({ project, name: loaded.name, view: loaded.view, audio, media: items });
+    applied = true;
     trackLoaded = false; // committed
     const hadTrackRef = loaded.files.some((r) => r.role === 'track');
     const unreadable = imported.rejected.map((r) => r.name);
@@ -184,10 +189,24 @@ export async function finishOpen(
     if (resolution.audio?.handle) puts.push(handles.put(resolution.audio.file.name, resolution.audio.file.size, resolution.audio.handle));
     for (const r of resolution.media.values()) if (r.handle) puts.push(handles.put(r.file.name, r.file.size, r.handle));
     await Promise.all(puts);
+    return true;
   } catch {
     if (trackLoaded && prevBuffer) { try { transport.load(prevBuffer); } catch { /* ignore */ } }
     useStore.getState().setNotice("Couldn't finish opening the project.", 'error');
+    return applied;
   }
+}
+
+/**
+ * True when the opened session does not match the saved file's references: a ref left out, a file of another
+ * size in use, or a media file that failed to import (`openedMediaIds` = ids now in the store).
+ */
+export function openIsLossy(loaded: Extract<LoadResult, { ok: true }>, resolution: Resolution, openedMediaIds: ReadonlySet<string>): boolean {
+  return loaded.files.some((ref) => {
+    const r = ref.role === 'track' ? resolution.audio : resolution.media.get(ref.id);
+    if (!r || r.file.size !== ref.size) return true;
+    return ref.role === 'media' && !openedMediaIds.has(ref.id);
+  });
 }
 
 // ---- the project file itself: open and save ----
@@ -200,6 +219,8 @@ const fsWindow = (): FsWindow | null => (typeof window === 'undefined' ? null : 
 const errName = (e: unknown): unknown => (typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : undefined);
 const isAbort = (e: unknown): boolean => errName(e) === 'AbortError';
 const isTypeError = (e: unknown): boolean => e instanceof TypeError || errName(e) === 'TypeError';
+
+const TOO_LARGE = 'This file is too large to be a project.';
 
 const projectTypes = (exts: string[]): FilePickerAcceptType[] => [{ description: 'Reel Maker project', accept: { 'application/json': exts as `.${string}`[] } }];
 
@@ -240,6 +261,7 @@ function inputFallback(): Promise<{ text: string; name: string } | null> {
     input.addEventListener('change', () => {
       const f = input.files?.[0];
       if (!f) { done(null); return; }
+      if (f.size > MAX_FILE_BYTES) { useStore.getState().setNotice(TOO_LARGE, 'error'); done(null); return; }
       f.text().then((text) => done({ text, name: f.name }), () => done(null));
     });
     input.addEventListener('cancel', () => done(null));
@@ -259,6 +281,7 @@ export async function openProjectFile(): Promise<{ text: string; handle?: FileSy
       const handle = handles?.[0];
       if (!handle) return null;
       const file = await handle.getFile();
+      if (file.size > MAX_FILE_BYTES) { useStore.getState().setNotice(TOO_LARGE, 'error'); return null; }
       return { text: await file.text(), handle, name: file.name };
     }
     return await inputFallback();
@@ -290,6 +313,12 @@ async function writeTo(handle: FileSystemFileHandle, text: string): Promise<void
   }
 }
 
+/** A file-name stem from the project name: path, reserved, control and bidi characters become '_'. */
+export function safeFileStem(name: string): string {
+  const cleaned = (name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '_').trim().replace(/[. ]+$/, '');
+  return cleaned || 'project';
+}
+
 /**
  * Writes the project. With a handle and `saveAs: false` it writes straight to it; otherwise it asks where
  * (showSaveFilePicker, or a download when the API is absent). `null` = cancelled or failed (failures set a notice).
@@ -299,7 +328,7 @@ export async function saveProjectFile(
   opts: { handle?: FileSystemFileHandle; saveAs: boolean },
 ): Promise<{ handle?: FileSystemFileHandle; name: string } | null> {
   const text = JSON.stringify(file, null, 2);
-  const suggestedName = `${file.name || 'project'}.mvproj.json`;
+  const suggestedName = `${safeFileStem(file.name)}.mvproj.json`;
   try {
     if (opts.handle && !opts.saveAs) {
       await writeTo(opts.handle, text);

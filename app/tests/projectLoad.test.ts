@@ -164,3 +164,19 @@ describe('enum lists match the registries', () => {
     expect(new Set(TYPEFACE_IDS)).toEqual(new Set(typefaces.map((f) => f.id)));
   });
 });
+
+describe('file refs and clip start hardening', () => {
+  const base = { app: 'mvt', version: 1 };
+  const r = (id: string, role: string, extra: object = {}) => ({ id, role, name: `${id}.x`, size: 1, type: 't', lastModified: 1, ...extra });
+  it('keeps only the first track ref', () => {
+    const out = loadProject(JSON.stringify({ ...base, files: [r('track', 'track'), r('t2', 'track'), r('a', 'media', { kind: 'image' })] }));
+    expect(out.ok && out.files.map((f) => f.id)).toEqual(['track', 'a']);
+  });
+  it("rejects a media ref whose id is 'track'", () => {
+    const out = loadProject(JSON.stringify({ ...base, files: [r('track', 'media', { kind: 'image' }), r('a', 'media', { kind: 'image' })] }));
+    expect(out.ok && out.files.map((f) => f.id)).toEqual(['a']);
+  });
+  it('caps clip.start at 86400', () => {
+    expect(sanitizeProject({ clip: { start: 1e12, length: 30 } }, new Set()).clip.start).toBe(86400);
+  });
+});

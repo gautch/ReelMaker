@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createDraftStore, type DraftPayload } from '../project/draft';
-import { finishOpen, openProjectFile, resolveFiles, saveProjectFile, type Resolution } from '../project/files';
+import { finishOpen, openIsLossy, openProjectFile, resolveFiles, saveProjectFile, type Resolution } from '../project/files';
 import { createHandleStore } from '../project/handles';
 import { idbKV } from '../project/kv';
 import { loadProject, type LoadResult } from '../project/load';
@@ -61,22 +61,31 @@ async function openText(text: string, fileHandle: FileSystemFileHandle | undefin
 }
 
 /**
- * Runs `finishOpen`; on success remembers the file for Save (not for a template open) and clears this tab's draft.
- * A restored draft is also removed from the tab that wrote it: the session now lives in this tab.
+ * Runs `finishOpen`. On success it remembers the file for Save (not for a template open, and not when the open
+ * left something out or used a file of another size: a plain Save then asks where) and settles the drafts:
+ * - a file open clears this tab's draft (the session now matches a file);
+ * - a restored draft is still unsaved work: the baseline is dropped so the session is dirty, this tab writes its
+ *   own fresh draft first, and only then is the draft of the tab that wrote it removed.
+ * A failed open changes nothing (the old draft stays).
  */
 export async function completeOpen(
   loaded: Loaded, resolution: Resolution, opts: { template: boolean }, fileHandle?: FileSystemFileHandle, draft?: DraftPayload,
 ): Promise<boolean> {
-  const before = useStore.getState().cleanProject;
-  await finishOpen(loaded, resolution, opts, { handles: handleStore });
-  // applyLoaded always installs a freshly built project as the clean baseline; finishOpen leaves it alone on failure.
-  const ok = useStore.getState().cleanProject !== before;
-  if (ok) {
-    useProjectFlow.setState({ fileHandle: opts.template ? undefined : fileHandle });
+  const ok = await finishOpen(loaded, resolution, opts, { handles: handleStore });
+  if (!ok) return false;
+  const lossy = openIsLossy(loaded, resolution, new Set(useStore.getState().media.map((m) => m.id)));
+  useProjectFlow.setState({ fileHandle: opts.template || lossy ? undefined : fileHandle });
+  if (draft) {
+    // Wait for the watcher's own clearMine (started by applyLoaded) so it cannot delete the new draft.
     await draftStore.clearMine();
-    if (draft) await draftStore.forget(draft);
+    useStore.setState({ cleanProject: null });
+    draftStore.schedule(() => buildDraftPayload(useStore.getState()));
+    await draftStore.flush();
+    await draftStore.forget(draft);
+  } else {
+    await draftStore.clearMine();
   }
-  return ok;
+  return true;
 }
 
 /** The header's Open button. Call it straight from the click handler. Never throws. */
