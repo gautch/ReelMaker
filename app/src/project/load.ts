@@ -1,12 +1,12 @@
 import { defaultProject } from '../model/types';
 import type { Project, Mapping, Focus, Position, Dials, RatioOverride, Tempo } from '../model/types';
-import { newMappingId, reseedMappingIds } from '../model/reactionPresets';
+import { reseedMappingIds } from '../model/reactionPresets';
 import { normalizeOffset } from '../analysis/tempoMath';
 import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
   LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, DIAL_IDS, SIGNAL_SOURCES, CURVES,
-  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES,
+  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS,
 } from './enums';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -73,8 +73,10 @@ function mappings(v: unknown): Mapping[] {
   const out: Mapping[] = [];
   if (!Array.isArray(v)) return out;
   const seen = new Set<string>();
-  const fresh = () => { let id = newMappingId(); while (seen.has(id)) id = newMappingId(); return id; };
-  for (const e of v) {
+  // Local, bounded id source: independent of the global counter, skips everything already used.
+  let n = 0;
+  const fresh = () => { let id: string; do { id = `m${++n}`; } while (seen.has(id)); return id; };
+  for (const e of v.slice(0, 1024)) {
     if (out.length >= 64) break;
     if (!isObj(e)) continue;
     const dial = oneOf(get(e, 'dial'), DIAL_IDS, undefined);
@@ -168,9 +170,9 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
       pool: idList(get(cuts, 'pool'), mediaIds),
       every: oneOf(get(cuts, 'every'), CUT_EVERY, d.cuts.every),
       minGap: num(get(cuts, 'minGap'), 0.2, 4, d.cuts.minGap),
-      order: oneOf(get(cuts, 'order'), ['sequence', 'shuffle'] as const, d.cuts.order),
+      order: oneOf(get(cuts, 'order'), CUT_ORDERS, d.cuts.order),
       seed: Math.round(num(get(cuts, 'seed'), 0, 1e9, d.cuts.seed)),
-      playback: oneOf(get(cuts, 'playback'), ['running', 'restart'] as const, d.cuts.playback),
+      playback: oneOf(get(cuts, 'playback'), CUT_PLAYBACKS, d.cuts.playback),
     },
     direction: {
       enabled: bool(get(dir, 'enabled'), d.direction.enabled),
@@ -210,11 +212,11 @@ function fileRefs(v: unknown): FileRef[] {
     if (typeof lm !== 'number' || !Number.isFinite(lm) || lm < 0) continue;
     const ref: FileRef = { id, role, name, size, type, lastModified: lm };
     if (role === 'media') {
-      const kind = oneOf(get(e, 'kind'), ['image', 'video'] as const, undefined);
+      const kind = oneOf(get(e, 'kind'), MEDIA_KINDS, undefined);
       if (!kind) continue;
       ref.kind = kind;
       const tags = get(e, 'tags');
-      if (Array.isArray(tags)) ref.tags = tags.filter((t): t is string => typeof t === 'string').slice(0, 50).map((t) => t.slice(0, 40));
+      if (Array.isArray(tags)) ref.tags = tags.slice(0, 50).filter((t): t is string => typeof t === 'string').map((t) => t.slice(0, 40));
       const a = get(e, 'inPoint'), b = get(e, 'outPoint');
       if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a) { ref.inPoint = a; ref.outPoint = b; }
     }

@@ -15,3 +15,20 @@ export const TEXT_SWAP_MODES = ['off', 'bar', '2bars', 'kick'] as const satisfie
 export const RATIOS = ['9:16', '16:9'] as const satisfies readonly Ratio[];
 export const GRID_MODES = ['none', 'bars', 'beats'] as const satisfies readonly GridMode[];
 export const LANE_NAMES = ['kick', 'snare', 'hat'] as const satisfies readonly LaneName[];
+export const CUT_ORDERS = ['sequence', 'shuffle'] as const satisfies readonly ('sequence' | 'shuffle')[];
+export const CUT_PLAYBACKS = ['running', 'restart'] as const satisfies readonly ('running' | 'restart')[];
+export const MEDIA_KINDS = ['image', 'video'] as const satisfies readonly ('image' | 'video')[];
+
+// Compile-time exhaustiveness: tsc fails here when a union gains a member that a list above lacks.
+type Exhaustive<U, L extends readonly unknown[]> = [Exclude<U, L[number]>] extends [never] ? true : never;
+export const ENUMS_EXHAUSTIVE: [
+  Exhaustive<LayoutId, typeof LAYOUT_IDS>, Exhaustive<TypefaceId, typeof TYPEFACE_IDS>,
+  Exhaustive<WaveformStyle, typeof WAVEFORM_STYLES>, Exhaustive<Position, typeof POSITIONS>,
+  Exhaustive<ClipLength, typeof CLIP_LENGTHS>, Exhaustive<CutEvery, typeof CUT_EVERY>,
+  Exhaustive<DialId, typeof DIAL_IDS>, Exhaustive<SignalSource, typeof SIGNAL_SOURCES>,
+  Exhaustive<Curve, typeof CURVES>, Exhaustive<ReactionPreset, typeof REACTION_PRESETS>,
+  Exhaustive<TextSwapMode, typeof TEXT_SWAP_MODES>, Exhaustive<Ratio, typeof RATIOS>,
+  Exhaustive<GridMode, typeof GRID_MODES>, Exhaustive<LaneName, typeof LANE_NAMES>,
+  Exhaustive<'sequence' | 'shuffle', typeof CUT_ORDERS>, Exhaustive<'running' | 'restart', typeof CUT_PLAYBACKS>,
+  Exhaustive<'image' | 'video', typeof MEDIA_KINDS>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

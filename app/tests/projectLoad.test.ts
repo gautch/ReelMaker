@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { defaultProject } from '../src/model/types';
 import { presetReaction, newMappingId, reseedMappingIds } from '../src/model/reactionPresets';
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
+import { layouts } from '../src/layouts/registry';
+import { typefaces } from '../src/layouts/typefaces';
+import { LAYOUT_IDS, TYPEFACE_IDS } from '../src/project/enums';
 import { loadProject, migrate, sanitizeProject, MAX_FILE_BYTES } from '../src/project/load';
 
 const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
@@ -132,5 +135,32 @@ describe('mapping id reseeding', () => {
     expect(new Set(ids).size).toBe(ids.length);
     reseedMappingIds([{ id: 'm2' }]);
     expect(Number(newMappingId().slice(1))).toBeGreaterThan(40); // never lowers the counter
+  });
+});
+
+describe('hostile mapping ids', () => {
+  const hostile = () => JSON.stringify({ app: 'mvt', version: 1, project: { reaction: { preset: 'custom', mappings: [
+    { id: 'm100000000000000000000', dial: 'zoom', source: 'kick' },
+    { id: 'm100000000000000000000', dial: 'zoom', source: 'kick' },
+    { id: 'a', dial: 'flash', source: 'snare' }, { id: 'a', dial: 'flash', source: 'snare' },
+  ] } } });
+  it('terminates, keeps ids unique, and newMappingId still advances', () => {
+    for (let i = 0; i < 2; i++) {
+      const r = loadProject(hostile());
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const ids = r.project.reaction.mappings.map((m) => m.id);
+      expect(ids).toHaveLength(4);
+      expect(new Set(ids).size).toBe(4);
+    }
+    const a = newMappingId(), b = newMappingId();
+    expect(a).not.toBe(b);
+  });
+});
+
+describe('enum lists match the registries', () => {
+  it('layouts and typefaces', () => {
+    expect(new Set(LAYOUT_IDS)).toEqual(new Set(layouts.map((l) => l.id)));
+    expect(new Set(TYPEFACE_IDS)).toEqual(new Set(typefaces.map((f) => f.id)));
   });
 });

@@ -3,11 +3,11 @@ import type { DialId, Mapping, Reaction, SignalSource } from './types';
 let counter = 0;
 export const newMappingId = () => `m${++counter}`;
 
-// After loading a project, make newMappingId() exceed every loaded `m<N>` id. Never lowers the counter.
+// After loading a project, make newMappingId() exceed every loaded `m<N>` id. Never lowers the counter; ignores suffixes above 1e9 (a huge counter would stop ++ from changing it).
 export function reseedMappingIds(mappings: { id: string }[]): void {
   for (const mp of mappings) {
     const hit = /^m(\d+)$/.exec(mp.id);
-    if (hit) counter = Math.max(counter, Number(hit[1]));
+    if (hit && Number(hit[1]) <= 1e9) counter = Math.max(counter, Number(hit[1]));
   }
 }
 
