@@ -2,6 +2,8 @@ import './shell.css';
 import { useStore } from '../state/store';
 import { Header } from './Header';
 import { NoticeBar } from './NoticeBar';
+import { RelinkPanel } from './RelinkPanel';
+import { RestorePrompt } from './RestorePrompt';
 import { TABS } from './tabs';
 
 export function Shell({ center, timeline }: { center: React.ReactNode; timeline: React.ReactNode }) {
@@ -11,7 +13,10 @@ export function Shell({ center, timeline }: { center: React.ReactNode; timeline:
   return (
     <div className="shell">
       <Header />
-      <NoticeBar />
+      <div className="bars">
+        <RestorePrompt />
+        <NoticeBar />
+      </div>
       <aside className="side">
         <div className="tabs" role="tablist">
           {TABS.map((t) => (
@@ -22,6 +27,7 @@ export function Shell({ center, timeline }: { center: React.ReactNode; timeline:
       </aside>
       <main className="center">{center}</main>
       <section className="timeline">{timeline}</section>
+      <RelinkPanel />
     </div>
   );
 }

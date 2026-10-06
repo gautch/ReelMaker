@@ -46,6 +46,16 @@ export function createDraftStore(kv: KV, tabId: string, opts: { delayMs?: number
       cancel();
       try { await kv.delete(myKey); } catch { /* best effort */ }
     },
+    /** Deletes the stored drafts with this payload's timestamp (a restored draft now lives in this tab). */
+    async forget(payload: DraftPayload): Promise<void> {
+      try {
+        for (const k of await kv.keys()) {
+          if (!k.startsWith(PREFIX) || k === myKey) continue;
+          const v = await kv.get(k) as DraftPayload | undefined;
+          if (v && v.savedAt === payload.savedAt) await kv.delete(k);
+        }
+      } catch { /* best effort */ }
+    },
     async discardAll(): Promise<void> {
       cancel();
       try {

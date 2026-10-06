@@ -96,6 +96,17 @@ describe('draft store', () => {
     expect(await kv.get('draft:me')).toBeUndefined();
     expect(await kv.get('draft:other')).toBeDefined();
   });
+  it('forget removes the drafts with that timestamp from other tabs only', async () => {
+    const kv = memoryKV();
+    await kv.set('draft:old', payload(4, 'old'));
+    await kv.set('draft:keep', payload(6, 'keep'));
+    await kv.set('draft:me', payload(4, 'mine'));
+    const d = createDraftStore(kv, 'me');
+    await d.forget(payload(4));
+    expect(await kv.get('draft:old')).toBeUndefined();
+    expect(await kv.get('draft:keep')).toBeDefined();
+    expect(await kv.get('draft:me')).toBeDefined();
+  });
   it('flush writes immediately', async () => {
     const kv = memoryKV();
     const d = createDraftStore(kv, 'me', { delayMs: 60000 });
@@ -110,5 +121,6 @@ describe('draft store', () => {
     await expect(d.latest()).resolves.toBeNull();
     await expect(d.clearMine()).resolves.toBeUndefined();
     await expect(d.discardAll()).resolves.toBeUndefined();
+    await expect(d.forget(payload(1))).resolves.toBeUndefined();
   });
 });
