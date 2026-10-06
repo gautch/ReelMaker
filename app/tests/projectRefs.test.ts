@@ -33,6 +33,31 @@ describe('matchFiles', () => {
     expect(r.matched.get('1')).toBe(right);
     expect(r.sizeMismatch.size).toBe(0);
   });
+  it('an earlier mismatch cannot steal a later exact match', () => {
+    const f = file('a.png', 20);
+    const r = matchFiles([ref('1', 'a.png', 10), ref('2', 'a.png', 20)], [f]);
+    expect(r.matched.get('2')).toBe(f);
+    expect(r.sizeMismatch.size).toBe(0);
+    expect(r.missing.map((m) => m.id)).toEqual(['1']);
+  });
+  it('same-name refs with one non-matching candidate: first gets the mismatch, second is missing', () => {
+    const f = file('a.png', 99);
+    const r = matchFiles([ref('1', 'a.png', 10), ref('2', 'a.png', 20)], [f]);
+    expect(r.sizeMismatch.get('1')).toBe(f);
+    expect(r.missing.map((m) => m.id)).toEqual(['2']);
+    expect(r.matched.size).toBe(0);
+  });
+  it('matches NFC and NFD names', () => {
+    const f = file('caf\u0065\u0301.png', 10);
+    const r = matchFiles([ref('1', 'caf\u00e9.png', 10)], [f]);
+    expect(r.matched.get('1')).toBe(f);
+  });
+  it('handles empty inputs', () => {
+    const e = matchFiles([], []);
+    expect(e.matched.size + e.sizeMismatch.size + e.missing.length).toBe(0);
+    expect(matchFiles([ref('1', 'a.png', 1)], []).missing.map((m) => m.id)).toEqual(['1']);
+    expect(matchFiles([], [file('a.png', 1)]).matched.size).toBe(0);
+  });
 });
 
 describe('applyTemplate / titleFromFileName', () => {
@@ -46,6 +71,16 @@ describe('applyTemplate / titleFromFileName', () => {
     expect(t.text.tempoAuto).toBe(true);
     expect(t.accent).toBe('#112233');
     expect(t.reaction).toBe(p.reaction);
+  });
+  it('does not mutate its input', () => {
+    const p = { ...defaultProject, tempo: { bpm: 140, offset: 0.3 }, clip: { start: 12, length: 30 as const } };
+    const snap = JSON.stringify(p);
+    applyTemplate(p, 'X');
+    expect(JSON.stringify(p)).toBe(snap);
+  });
+  it('keeps dotfiles and strips only the last extension', () => {
+    expect(titleFromFileName('.env')).toBe('.env');
+    expect(titleFromFileName('a.b.c')).toBe('a.b');
   });
   it('strips the extension', () => {
     expect(titleFromFileName('My Track.final.wav')).toBe('My Track.final');
