@@ -279,7 +279,9 @@ async function run(): Promise<void> {
   } else {
     log(`Total: ${(ms / 1000).toFixed(1)} s for ${secs} s of video = ${(ms / 1000 / secs).toFixed(2)}x clip length (${total} frames)`);
   }
-  const tr = trendSummary([{ frame: 0, t: t0 }, ...samples], total || frame);
+  // Start-up (typeface, audio resample, encoder set-up, first decodes) is reported apart so it does not mask a trend.
+  if (samples.length) log(`Start-up to first frame: ${((samples[0].t - t0) / 1000).toFixed(2)} s`);
+  const tr = trendSummary(samples, total || frame);
   log('');
   log('Trend (ms per frame):');
   log('  range       ms/frame');
