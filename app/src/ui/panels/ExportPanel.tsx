@@ -1,14 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
+import { formatExportDone, formatExportProgress } from '../../export/progress';
+import { acquireWakeLock, shouldWarnKeepAwake, WARN_WHEN_HIDDEN, type WakeLockHandle } from '../../export/wakeLock';
 import { barLength } from '../../analysis/tempoMath';
 import { clipWindow } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import type { Ratio } from '../../model/types';
 import { useStore } from '../../state/store';
 import { SegBar } from '../controls/SegBar';
+
+// Shell mounts only the active tab, so the lock handle outlives any one panel instance.
+let activeLock: WakeLockHandle | null = null;
 
 export function ExportPanel() {
   const project = useStore((s) => s.project);
@@ -26,6 +31,31 @@ export function ExportPanel() {
   const [ratios, setRatios] = useState<Ratio[]>(['9:16']);
   const [fps, setFps] = useState<30 | 60>(30);
   const [fade, setFade] = useState(true);
+  const [lockHeld, setLockHeld] = useState(() => activeLock?.held ?? false);
+  const [acquiring, setAcquiring] = useState(false);
+  const dur = audio ? clipWindow(project, audio.duration).duration : 0;
+
+  // Keep the live wake-lock state in view while exporting (the browser can drop it when the tab is hidden).
+  useEffect(() => {
+    if (!busy) { setLockHeld(false); return; }
+    setLockHeld(activeLock?.held ?? false);
+    const id = window.setInterval(() => setLockHeld(activeLock?.held ?? false), 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
+
+  // One-time notice if the tab is hidden during a long export (off unless the soak test shows it matters).
+  useEffect(() => {
+    if (!WARN_WHEN_HIDDEN || !busy || dur <= 90) return;
+    let warned = false;
+    const onVis = () => {
+      if (!warned && document.visibilityState === 'hidden') {
+        warned = true;
+        setNotice('The tab is hidden, so this render may slow down. Bring it back to the front to speed it up.', 'warning');
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [busy, dur, setNotice]);
 
   if (!audio) {
     return <div className="group"><div className="empty"><h3>Nothing to export</h3><p>Load your final mix first.</p></div></div>;
@@ -33,7 +63,6 @@ export function ExportPanel() {
 
   const defaults = defaultFileNames(project, ['9:16', '16:9']);
   const nameFor = (r: Ratio) => names[r] ?? defaults[r];
-  const dur = clipWindow(project, audio.duration).duration;
   const toggle = (r: Ratio) => setRatios((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r].sort((a) => (a === '9:16' ? -1 : 1))));
 
   async function start() {
@@ -47,22 +76,33 @@ export function ExportPanel() {
     const controller = new AbortController();
     setAbort(controller);
     transport.pause(); setExporting(true); setNotice(null);
+    setAcquiring(true); // hides the keep-awake warning until the lock result is known
+    const lock = await acquireWakeLock().catch(() => null);
+    activeLock = lock;
+    setLockHeld(lock?.held ?? false);
+    setAcquiring(false);
     const t0 = performance.now();
     try {
       const written = await exportProject({
         project, audio, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
         fileNames: sanitizeFileNames(names, ratios, defaults), signal: controller.signal,
-        onProgress: ({ ratioIndex, ratio, fraction }) => {
+        onProgress: ({ ratioIndex, ratio, fraction, frame, total, bytes }) => {
           const overall = overallFraction(ratioIndex, ratios.length, fraction);
-          setProgress({ overall, label: `${ratio} \u00b7 ${Math.round(fraction * 100)}%`, remaining: estimateRemainingSec(performance.now() - t0, overall) });
+          const elapsedMs = performance.now() - t0;
+          const remaining = estimateRemainingSec(elapsedMs, overall);
+          setProgress({ overall, label: formatExportProgress({ ratio, shapeIndex: ratioIndex, shapeCount: ratios.length, frame, total, elapsedSec: elapsedMs / 1000, remainingSec: remaining, bytes }), remaining });
         },
       });
-      setNotice(`Exported ${written.join(', ')} to the folder you chose.`, 'success');
+      const clipSec = clipWindow(project, audio.duration).duration;
+      setNotice(formatExportDone({ names: written, clipSec, elapsedSec: (performance.now() - t0) / 1000, shapes: ratios.length }), 'success');
     } catch (err) {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
       else setNotice('Export cancelled. No file was kept.', 'warning');
     } finally {
+      activeLock = null;
+      setAcquiring(false);
       setExporting(false); setProgress(null); setAbort(null);
+      void lock?.release().catch(() => {});
     }
   }
 
@@ -95,12 +135,15 @@ export function ExportPanel() {
         {progress && (
           <div style={{ marginBottom: 'var(--space-3)' }}>
             <SegBar value={progress.overall} label="Export progress" />
-            <p className="kv">{progress.label}{progress.remaining !== null ? ` \u00b7 about ${formatTime(progress.remaining)} left` : ''}</p>
+            <p className="kv">{progress.label}</p>
           </div>
         )}
         {busy
           ? <button className="btn ghost" onClick={() => exportAbort?.abort()}>Cancel</button>
           : <button className="btn" disabled={ratios.length === 0 || busy || analyzing} onClick={() => void start()}>Export</button>}
+        {(busy ? !acquiring && shouldWarnKeepAwake(dur, lockHeld) : (typeof navigator !== 'undefined' && typeof navigator.wakeLock === 'undefined' && shouldWarnKeepAwake(dur, false))) && (
+          <p className="kv">Keep this tab visible and your computer awake during a full-song render.</p>
+        )}
         {analyzing && !busy && <p className="kv">Analysis is still running; export is available when it finishes.</p>}
       </div>
     </div>

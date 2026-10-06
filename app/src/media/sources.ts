@@ -11,14 +11,13 @@ const videoSources = new Map<string, VideoSource>();
 const failedImages = new Set<string>();
 const released = new Set<string>();
 
-function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000): Promise<void> {
+function seekOnce(el: HTMLVideoElement, t: number, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (Math.abs(el.currentTime - t) < 0.001 && el.readyState >= 2) return resolve();
-    let timer = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const cleanup = () => {
       el.removeEventListener('seeked', onSeeked);
       el.removeEventListener('error', onError);
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
     };
     const onSeeked = () => {
       if (Math.abs(el.currentTime - t) < 0.1) { cleanup(); resolve(); }
@@ -26,9 +25,19 @@ function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000): Promise<void
     const onError = () => { cleanup(); reject(new Error('Video seek failed')); };
     el.addEventListener('seeked', onSeeked);
     el.addEventListener('error', onError);
-    timer = window.setTimeout(onError, timeoutMs);
+    timer = setTimeout(onError, timeoutMs);
     el.currentTime = t;
   });
+}
+
+/** Seeks and waits for the picture. A seek that times out is retried once before the render fails. */
+export async function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000): Promise<void> {
+  if (Math.abs(el.currentTime - t) < 0.001 && el.readyState >= 2) return;
+  try {
+    await seekOnce(el, t, timeoutMs);
+  } catch {
+    await seekOnce(el, t, timeoutMs);
+  }
 }
 
 /** Maps layer time to media time, honouring the in point and staying just inside the out point. */

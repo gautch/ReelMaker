@@ -1,12 +1,13 @@
 import { Muxer, ArrayBufferTarget, FileSystemWritableFileStreamTarget } from 'mp4-muxer';
 import { resampleSlice } from '../audio/resample';
+import { waitForQueue } from './waits';
 
 export interface EncodeOptions {
   width: number; height: number; fps: number; durationSec: number;
   audio: { buffer: AudioBuffer; startSec: number; fadeOutSec: number } | null;
   drawFrame: (ctx: OffscreenCanvasRenderingContext2D, tSec: number, index: number) => void | Promise<void>;
   target: { kind: 'memory' } | { kind: 'stream'; stream: FileSystemWritableFileStream };
-  onProgress?: (fraction: number) => void;
+  onProgress?: (fraction: number, frame: number, total: number) => void;
   signal?: AbortSignal;
 }
 
@@ -100,8 +101,8 @@ export async function encodeClip(o: EncodeOptions): Promise<Blob | null> {
       videoEncoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
       pumpAudio((i + 1) / fps);
-      while (videoEncoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 0));
-      o.onProgress?.((i + 1) / total);
+      await waitForQueue(videoEncoder, 6, o.signal);
+      o.onProgress?.((i + 1) / total, i + 1, total);
     }
     pumpAudio(durationSec);
     await videoEncoder.flush();

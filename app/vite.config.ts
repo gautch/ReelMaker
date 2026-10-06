@@ -5,7 +5,7 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   build: {
-    rollupOptions: { input: { main: 'index.html', spike: 'spike.html' } },
+    rollupOptions: { input: { main: 'index.html', spike: 'spike.html', soak: 'soak.html' } },
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

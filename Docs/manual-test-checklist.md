@@ -97,3 +97,19 @@ Use Chrome or Edge unless a step says otherwise. Use a project with a track, 3 o
 - [ ] Unsaved-work confirm: with unsaved edits, Open shows the inline confirm; Cancel keeps the work, confirming opens. The same on Restore.
 - [ ] Renaming the project marks it unsaved (dot on); Save clears the dot.
 - [ ] Firefox or Safari: the note "Reopening will ask you to locate your files." shows, Save downloads a file and Open uses a file pick.
+
+## Phase 4b (long renders)
+
+Use Chrome or Edge. Start the dev server and open `http://127.0.0.1:5173/soak.html`.
+
+- [ ] Soak page, foreground: run 240 s at 1080x1920 / 60 fps with cuts, Direction and Heavy reactions, keeping the tab in front. Note export time ("Export only"), trend ratio, peak memory and output size: time ____ , ratio ____ , peak ____ MB, size ____ MB.
+- [ ] Soak page, window in front: repeat the same run but keep another window in front of the browser for the whole run. Compare the time and the trend with the foreground run, and check the hidden counts at the bottom of the log: foreground ____ , other window in front ____ . If the hidden run is much slower, set WARN_WHEN_HIDDEN to true in src/export/wakeLock.ts.
+- [ ] Real full-song export with cuts, Direction and Heavy reactions and image backgrounds: the progress text shows frames, size, elapsed and remaining, and "shape 1 of 2" style text when both shapes are selected.
+- [ ] During that export Task Manager memory for the browser stays flat (no steady climb).
+- [ ] The exported file plays in sync with the music to the very end.
+- [ ] Cancel part way: the export stops and no partial file is left in the folder.
+- [ ] The screen stays awake for the whole export (no sleep or screen saver).
+- [ ] The keep-awake warning appears only when expected: for renders over 90 s when the browser has no wake lock or it was refused or dropped, and not otherwise.
+- [ ] Full-song export with a VIDEO background (same cuts, Direction and reactions): note the time and compare with the image-only run, because each video frame needs a seek. Image-only ____ , video ____ .
+- [ ] If you can, re-export the video background clip with a short keyframe interval (about 1 s) and repeat the video run: the time should drop. Time with short keyframes ____ .
+- [ ] Real full-song export with a VIDEO background while another window is in front for the whole render: it completes, note the time, and the background visibly moves (no frozen or stale frames) to the end. Repeat once on battery with Energy Saver on. Time ____ , time on battery ____ .
