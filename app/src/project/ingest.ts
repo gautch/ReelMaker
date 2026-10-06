@@ -8,12 +8,16 @@ import { availableLengths, snapClipStart, clipDuration } from '../model/clip';
 import { defaultProject, type Project } from '../model/types';
 import { useStore, type AudioState } from '../state/store';
 
-/** Fits the clip length and start to a track of `duration` seconds (a length the track cannot hold falls back to the next shorter one). */
+/** Fits the clip to a track of `duration` seconds: keeps a valid length and in-range start exactly, otherwise (a length the track cannot hold falls back to the next shorter one). */
 export function fitClip(project: Project, duration: number): Project {
   const lengths = availableLengths(duration);
-  const length = lengths.includes(project.clip.length) ? project.clip.length : lengths[lengths.length - 2] ?? 'full';
-  const start = snapClipStart(project.clip.start, clipDuration(length, duration), duration);
-  return { ...project, clip: { start, length } };
+  const valid = lengths.includes(project.clip.length);
+  const length = valid ? project.clip.length : lengths[lengths.length - 2] ?? 'full';
+  const len = clipDuration(length, duration);
+  const { start: saved } = project.clip;
+  // A valid length and a start that already fits are kept exactly (bar-aligned starts are fractional).
+  if (valid && Number.isFinite(saved) && saved >= 0 && saved + len <= duration + 1e-9) return { ...project, clip: { start: saved, length } };
+  return { ...project, clip: { start: snapClipStart(saved, len, duration), length } };
 }
 
 /**

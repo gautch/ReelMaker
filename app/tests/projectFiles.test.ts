@@ -270,6 +270,13 @@ describe('fitClip', () => {
     expect(fitClip(p(30, 60), 40).clip).toEqual({ start: 10, length: 30 });
     expect(fitClip(p(5, 30), 10).clip).toEqual({ start: 0, length: 'full' });
   });
+  it('keeps a fractional bar-aligned start on a long enough track exactly', () => {
+    expect(fitClip(p(12.345, 30), 100).clip).toEqual({ start: 12.345, length: 30 });
+  });
+  it('replaces a length longer than the track and clamps a start beyond the end', () => {
+    expect(fitClip(p(0, 60), 40).clip.length).toBe(30);
+    expect(fitClip(p(500, 30), 100).clip).toEqual({ start: 70, length: 30 });
+  });
   it('does not touch the rest of the project', () => {
     expect(fitClip(p(0, 30), 100).text).toBe(defaultProject.text);
   });
