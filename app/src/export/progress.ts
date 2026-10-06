@@ -29,3 +29,8 @@ export function formatExportProgress(p: { ratio: string; shapeIndex?: number; sh
   if (p.remainingSec !== null) parts.push(`about ${clock(p.remainingSec)} left`);
   return parts.join(' \u00b7 ');
 }
+
+export function formatExportDone(p: { names: string[]; clipSec: number; elapsedSec: number; shapes: number }): string {
+  const each = p.shapes > 1 ? ' each' : '';
+  return `Exported ${p.names.join(', ')} to the folder you chose. Video length ${clock(p.clipSec)}${each}, rendered in ${clock(p.elapsedSec)}.`;
+}

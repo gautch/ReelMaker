@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { countingStream } from '../src/export/countingStream';
-import { clock, formatBytes, formatExportProgress } from '../src/export/progress';
+import { clock, formatBytes, formatExportDone, formatExportProgress } from '../src/export/progress';
 
 function sink() {
   const calls: unknown[] = [];
@@ -107,5 +107,20 @@ describe('formatExportProgress', () => {
     const s = formatExportProgress({ ...base, bytes: null, remainingSec: null });
     expect(s).not.toContain('MB');
     expect(s).not.toContain('left');
+  });
+});
+
+describe('formatExportDone', () => {
+  it('names the file, the video length and the render time', () => {
+    expect(formatExportDone({ names: ['song-9x16.mp4'], clipSec: 240, elapsedSec: 69.1, shapes: 1 }))
+      .toBe('Exported song-9x16.mp4 to the folder you chose. Video length 4:00, rendered in 1:09.');
+  });
+  it('keeps one sentence for several shapes', () => {
+    expect(formatExportDone({ names: ['a.mp4', 'b.mp4'], clipSec: 95, elapsedSec: 200, shapes: 2 }))
+      .toBe('Exported a.mp4, b.mp4 to the folder you chose. Video length 1:35 each, rendered in 3:20.');
+  });
+  it('uses h:mm:ss over an hour', () => {
+    expect(formatExportDone({ names: ['a.mp4'], clipSec: 3725, elapsedSec: 7300, shapes: 1 }))
+      .toContain('Video length 1:02:05, rendered in 2:01:40.');
   });
 });

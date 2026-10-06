@@ -66,6 +66,15 @@ In the 240 s / 30 fps foreground run the JS heap stayed at 233-264 MB and the pe
 
 soak.html ships in dist like spike.html (it is not linked from the app).
 
+### Measured by the user (Opera, Chromium 152)
+
+- Soak page, 240 s at 30 fps 9:16 with cuts, Direction and Heavy reactions and a 1 s-keyframe WebM, foreground: 69.1 s = 0.29x clip length (7200 frames). Trend flat (first 5% 11.13 ms, last 5% 9.83 ms, ratio 0.88). JS heap 142-282 MB. Output 331.7 MB.
+- Same run with the tab hidden for almost the whole export (6908 of 7200 progress callbacks hidden): 131.1 s = 0.55x clip length, about 1.9x slower than foreground. Trend flat (ratio 0.84). JS heap peak 271 MB, final 140 MB. Output identical in size.
+- Conclusion: a hidden tab is slower but does not collapse, so WARN_WHEN_HIDDEN stays false.
+- The user's real full-song exports (with and without a video background) completed smoothly, Task Manager memory stayed flat and the files played in sync to the end.
+- The soak page's own media generation (MediaRecorder driven by setInterval) stalls or crawls when the page is hidden, so start a soak run in the foreground and only then switch away. This is a dev-tool quirk, not an app issue.
+- The export success notice now includes the video length and the render time ("Video length m:ss, rendered in m:ss.", "each" with several shapes).
+
 ### Audit of other timers
 
 The encode queue wait was the only pacing timer in the export path. The 5 s seek timeout in sources.ts is not a pacing wait but it is a hard failure: a seek that never completes would abort a long render with "Video seek failed". It is now retried once (the seek is assigned again and waited on for up to the same 5 s) before the render fails.

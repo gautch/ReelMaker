@@ -3,7 +3,7 @@ import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
-import { formatExportProgress } from '../../export/progress';
+import { formatExportDone, formatExportProgress } from '../../export/progress';
 import { acquireWakeLock, shouldWarnKeepAwake, WARN_WHEN_HIDDEN, type WakeLockHandle } from '../../export/wakeLock';
 import { barLength } from '../../analysis/tempoMath';
 import { clipWindow } from '../../model/clip';
@@ -93,7 +93,8 @@ export function ExportPanel() {
           setProgress({ overall, label: formatExportProgress({ ratio, shapeIndex: ratioIndex, shapeCount: ratios.length, frame, total, elapsedSec: elapsedMs / 1000, remainingSec: remaining, bytes }), remaining });
         },
       });
-      setNotice(`Exported ${written.join(', ')} to the folder you chose.`, 'success');
+      const clipSec = clipWindow(project, audio.duration).duration;
+      setNotice(formatExportDone({ names: written, clipSec, elapsedSec: (performance.now() - t0) / 1000, shapes: ratios.length }), 'success');
     } catch (err) {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
       else setNotice('Export cancelled. No file was kept.', 'warning');
