@@ -6,7 +6,8 @@ import { releaseMedia, retainMedia } from '../src/media/sources';
 
 vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import('../src/media/sources')>()), releaseMedia: vi.fn(), retainMedia: vi.fn() }));
 
-beforeEach(() => useStore.setState({ project: defaultProject, media: [], ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
+const NO_MEDIA: never[] = [];
+beforeEach(() => useStore.setState({ project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
 
 describe('store', () => {
   it('toggles the exporting flag', () => {
@@ -162,6 +163,45 @@ describe('dirty flag and applyLoaded', () => {
     useStore.getState().setGrid('none');
     useStore.getState().setTab('text');
     expect(useStore.getState().dirty).toBe(false);
+  });
+  it('becomes dirty on a rename and clean again on markClean', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [] });
+    useStore.getState().setProjectName('other');
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    expect(useStore.getState().dirty).toBe(false);
+    expect(useStore.getState().cleanName).toBe('other');
+  });
+  it('becomes dirty when media are added or removed', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [item('a')] });
+    useStore.getState().addMedia([item('b')]);
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    expect(useStore.getState().dirty).toBe(false);
+    useStore.getState().removeMedia('a');
+    expect(useStore.getState().dirty).toBe(true);
+  });
+  it('counts tag and in/out edits as changes, but not a patch that changes nothing', () => {
+    const v = { id: 'v', name: 'v.mp4', kind: 'video', tags: ['x'], inPoint: 0, outPoint: 5 } as never;
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [v] });
+    useStore.getState().updateMedia('v', { tags: ['x'] });
+    useStore.getState().updateMedia('v', { inPoint: 0 });
+    expect(useStore.getState().dirty).toBe(false);
+    useStore.getState().updateMedia('v', { tags: ['x', 'y'] });
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    useStore.getState().updateMedia('v', { outPoint: 4 });
+    expect(useStore.getState().dirty).toBe(true);
+  });
+  it('applyLoaded takes the name and media as the clean baseline', () => {
+    useStore.getState().setProjectName('before');
+    useStore.getState().addMedia([item('z')]);
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [item('a')] });
+    const s = useStore.getState();
+    expect(s.dirty).toBe(false);
+    expect(s.cleanName).toBe('n');
+    expect(s.cleanMedia).toBe(s.media);
   });
   it('sets the project name', () => {
     useStore.getState().setProjectName('Song');

@@ -115,7 +115,10 @@ function RelinkDialog() {
     } else {
       const picked = await pickMedia();
       if (picked === undefined) { target.current = t; mediaInput.current?.click(); return; }
-      if (picked) await pickedFor(t, { file: picked.files[0], handle: picked.handles[0] });
+      if (!picked) return;
+      const file = picked.files[0];
+      if (!file) { setError('No file was chosen.'); return; }
+      await pickedFor(t, { file, handle: picked.handles[0] });
     }
   });
 
@@ -132,19 +135,48 @@ function RelinkDialog() {
     if (ok) closeRelink(); else setError("Couldn't open the project with these files.");
   });
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape' && !working) { e.stopPropagation(); closeRelink(); return; }
-    if (e.key !== 'Tab' || !dialog.current) return;
-    const items = Array.from(dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled)'));
-    if (!items.length) return;
-    const first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  };
+  // Escape and the Tab trap listen on the document, so they keep working when the focused button unmounts
+  // or becomes disabled (focus then sits on body, outside the dialog).
+  const workingRef = useRef(working);
+  workingRef.current = working;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const box = dialog.current;
+      if (!box) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!workingRef.current) closeRelink();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = Array.from(box.querySelectorAll<HTMLElement>('button:not(:disabled)'));
+      const active = document.activeElement;
+      if (!items.length) { e.preventDefault(); box.focus(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (!box.contains(active) || active === box) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  // After any render that left focus outside the dialog (a Skip or Pick button that unmounted, a button that
+  // became disabled while working), bring it back: the first enabled button, else the dialog itself.
+  useEffect(() => {
+    const box = dialog.current;
+    if (!box) return;
+    const active = document.activeElement;
+    if (active && active !== box && box.contains(active)) return;
+    const first = box.querySelector<HTMLElement>('button:not(:disabled)');
+    if (first) first.focus();
+    else if (active !== box) box.focus();
+  });
 
   return (
     <div className="relink-scrim">
-      <div className="relink" role="dialog" aria-modal="true" aria-labelledby="relink-title" aria-describedby="relink-desc" ref={dialog} onKeyDown={onKeyDown}>
+      <div className="relink" role="dialog" aria-modal="true" aria-labelledby="relink-title" aria-describedby="relink-desc" ref={dialog} tabIndex={-1}>
         <div className="relink-head">
           <h2 id="relink-title">Relink files</h2>
           <span className="relink-count">{left.length ? `${left.length} missing` : 'All found'}</span>

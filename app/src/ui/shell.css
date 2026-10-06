@@ -44,6 +44,7 @@ input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow
 .projbar-name input[type='text']:disabled { opacity: 0.5; }
 .projbar-dot { flex: none; width: 8px; height: 8px; display: block; border: 1px solid var(--color-grey-600); margin-right: var(--space-2); }
 .projbar-dot.on { background: var(--color-gold); border-color: var(--color-gold); }
+.projbar-confirm { display: flex; align-items: center; gap: var(--space-2); font: 400 var(--text-label) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-gold); white-space: nowrap; }
 .hbtn { flex: none; font: 400 var(--text-label) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; line-height: 1.2; padding: var(--space-1) var(--space-3); background: transparent !important; color: var(--color-white); border: 1px solid var(--color-grey-600); border-radius: var(--radius-sm); cursor: pointer; }
 .hbtn:hover:not(:disabled) { border-color: var(--color-gold); color: var(--color-gold); }
 .hbtn:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
@@ -55,8 +56,9 @@ input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow
 .restore-meta { font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-200); }
 .restore-actions { margin-left: auto; display: flex; gap: var(--space-2); }
 .notice .restore-actions button { margin-left: 0; }
-.relink-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); background: rgba(10, 10, 10, 0.6); }
+.relink-scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); background: color-mix(in srgb, var(--surface-dark) 60%, transparent); }
 .relink { width: min(640px, 100%); max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto; background: var(--surface-card); border: var(--border-bold); border-top: 3px solid var(--color-gold); box-shadow: var(--shadow-lg); }
+.relink:focus { outline: none; }
 .relink-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-4) 0; }
 .relink-head h2 { margin: 0; font: 700 var(--text-display-md) var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; }
 .relink-count { font: 400 var(--text-label) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-grey-400); }

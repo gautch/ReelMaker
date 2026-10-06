@@ -107,6 +107,21 @@ describe('draft store', () => {
     expect(await kv.get('draft:keep')).toBeDefined();
     expect(await kv.get('draft:me')).toBeDefined();
   });
+  it('skips the write when the build returns null at fire time', async () => {
+    const kv = memoryKV();
+    const d = createDraftStore(kv, 'me', { delayMs: 60000 });
+    d.schedule(() => null);
+    await d.flush();
+    expect(await kv.get('draft:me')).toBeUndefined();
+  });
+  it('has reports whether a draft with that timestamp is stored', async () => {
+    const kv = memoryKV();
+    await kv.set('draft:x', payload(4));
+    const d = createDraftStore(kv, 'me');
+    expect(await d.has(payload(4))).toBe(true);
+    expect(await d.has(payload(5))).toBe(false);
+    expect(await createDraftStore(failing(), 'me').has(payload(4))).toBe(false);
+  });
   it('flush writes immediately', async () => {
     const kv = memoryKV();
     const d = createDraftStore(kv, 'me', { delayMs: 60000 });

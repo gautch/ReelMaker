@@ -7,13 +7,13 @@ import { PreviewBar } from './ui/preview/PreviewBar';
 import { TransportBar } from './ui/preview/TransportBar';
 import { Timeline } from './ui/timeline/Timeline';
 import { useTransportSync } from './ui/useTransportSync';
-import { askPersistentStorage, watchSessionDraft } from './ui/projectActions';
+import { askPersistentStorage, startSessionDraft } from './ui/projectActions';
 
 export function App() {
   useTransportSync();
   useEffect(() => {
     askPersistentStorage();
-    return watchSessionDraft();
+    return startSessionDraft();
   }, []);
   if (location.hash === '#controls') return <ControlsGallery />;
   if (location.hash === '#layouts') return <LayoutGallery />;

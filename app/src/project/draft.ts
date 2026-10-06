@@ -8,7 +8,7 @@ export function createDraftStore(kv: KV, tabId: string, opts: { delayMs?: number
   const delayMs = opts.delayMs ?? 2000;
   const myKey = `${PREFIX}${tabId}`;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let pending: (() => DraftPayload) | null = null;
+  let pending: (() => DraftPayload | null) | null = null;
 
   const cancel = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
@@ -19,11 +19,15 @@ export function createDraftStore(kv: KV, tabId: string, opts: { delayMs?: number
     const build = pending;
     cancel();
     if (!build) return;
-    try { await kv.set(myKey, build()); } catch { /* best effort */ }
+    try {
+      const payload = build();
+      if (payload) await kv.set(myKey, payload);
+    } catch { /* best effort */ }
   }
 
   return {
-    schedule(build: () => DraftPayload): void {
+    /** `build` runs when the timer fires; returning null skips that write. */
+    schedule(build: () => DraftPayload | null): void {
       pending = build;
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(() => { timer = null; void write(); }, delayMs);
@@ -45,6 +49,17 @@ export function createDraftStore(kv: KV, tabId: string, opts: { delayMs?: number
     async clearMine(): Promise<void> {
       cancel();
       try { await kv.delete(myKey); } catch { /* best effort */ }
+    },
+    /** True when a draft with this payload's timestamp is still stored (in any tab's key). */
+    async has(payload: DraftPayload): Promise<boolean> {
+      try {
+        for (const k of await kv.keys()) {
+          if (!k.startsWith(PREFIX)) continue;
+          const v = await kv.get(k) as DraftPayload | undefined;
+          if (v && v.savedAt === payload.savedAt) return true;
+        }
+      } catch { /* treat as gone */ }
+      return false;
     },
     /** Deletes the stored drafts with this payload's timestamp (a restored draft now lives in this tab). */
     async forget(payload: DraftPayload): Promise<void> {

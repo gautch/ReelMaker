@@ -6,6 +6,7 @@ import { idbKV } from '../project/kv';
 import { loadProject, type LoadResult } from '../project/load';
 import { buildDraftPayload, buildProjectFile } from '../project/session';
 import { useStore } from '../state/store';
+import { watchSessionDraft } from './sessionDraft';
 
 type Loaded = Extract<LoadResult, { ok: true }>;
 
@@ -118,13 +119,14 @@ export async function saveProject(saveAs: boolean): Promise<void> {
   useProjectFlow.setState({ busy: true });
   try {
     const s = useStore.getState();
-    const snap = s.project;
+    const snap = { project: s.project, name: s.projectName, media: s.media };
     const file = buildProjectFile({ ...s, projectName: s.projectName.trim() || 'Untitled' });
     const res = await saveProjectFile(file, { handle: saveAs ? undefined : useProjectFlow.getState().fileHandle, saveAs });
     if (!res) return;
     const now = useStore.getState();
-    // Only what was written becomes the clean baseline; an edit made while writing stays unsaved.
-    if (now.project === snap) now.markClean(); else useStore.setState({ cleanProject: snap, dirty: true });
+    // Only what was written becomes the clean baseline; an edit made while writing stays unsaved (and keeps its pending draft).
+    const current = now.project === snap.project && now.projectName === snap.name && now.media === snap.media;
+    if (current) now.markClean(); else useStore.setState({ cleanProject: snap.project, cleanName: snap.name, cleanMedia: snap.media });
     const first = !useProjectFlow.getState().savedOnce;
     useProjectFlow.setState({ fileHandle: res.handle, savedOnce: true });
     if (first) now.setNotice(FIRST_SAVE_NOTE, 'success');
@@ -132,7 +134,7 @@ export async function saveProject(saveAs: boolean): Promise<void> {
     if (s.audio?.handle) puts.push(handleStore.put(s.audio.file.name, s.audio.file.size, s.audio.handle));
     for (const m of s.media) if (m.handle) puts.push(handleStore.put(m.file.name, m.file.size, m.handle));
     await Promise.all(puts);
-    await draftStore.clearMine();
+    if (current) await draftStore.clearMine();
   } catch {
     useStore.getState().setNotice("Couldn't save the project.", 'error');
   } finally {
@@ -140,22 +142,9 @@ export async function saveProject(saveAs: boolean): Promise<void> {
   }
 }
 
-/**
- * Writes the session draft about two seconds after the last change to the project, the media, the track or
- * the name (never per frame: playback does not touch these). Paused while exporting; a change made during an
- * export is drafted when it ends. Returns the unsubscribe.
- */
-export function watchSessionDraft(): () => void {
-  let pendingWhileExporting = false;
-  const schedule = () => draftStore.schedule(() => buildDraftPayload(useStore.getState()));
-  return useStore.subscribe((s, prev) => {
-    const changed = s.project !== prev.project || s.media !== prev.media || s.audio !== prev.audio || s.projectName !== prev.projectName;
-    if (s.exporting) { if (changed) pendingWhileExporting = true; return; }
-    if (changed || (prev.exporting && pendingWhileExporting)) {
-      pendingWhileExporting = false;
-      schedule();
-    }
-  });
+/** Starts the session-draft watcher on the app store (see `watchSessionDraft`). Returns the unsubscribe. */
+export function startSessionDraft(): () => void {
+  return watchSessionDraft(useStore, draftStore, buildDraftPayload);
 }
 
 let persistAsked = false;
