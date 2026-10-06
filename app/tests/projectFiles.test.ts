@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../src/audio/transport', () => ({ transport: { load: vi.fn(), pause: vi.fn() } }));
 vi.mock('../src/analysis/controller', () => ({ runAnalysis: vi.fn(), cancelAnalysis: vi.fn() }));
@@ -6,11 +6,15 @@ vi.mock('../src/project/ingest', () => ({ ingestTrack: vi.fn(), ingestMedia: vi.
 
 import { memoryKV } from '../src/project/kv';
 import { createHandleStore } from '../src/project/handles';
-import { resolveFiles, pruneMissingMedia, projectForOpen, applyRefMeta, isTempoOnlyChange } from '../src/project/files';
+import { finishOpen, resolveFiles, pruneMissingMedia, projectForOpen, applyRefMeta, isTempoOnlyChange } from '../src/project/files';
 import { buildSerializeInput, buildDraftPayload, type SessionState } from '../src/project/session';
 import type { FileRef } from '../src/project/schema';
 import type { MediaItem } from '../src/media/mediaTypes';
 import { defaultProject } from '../src/model/types';
+import { useStore } from '../src/state/store';
+import { transport } from '../src/audio/transport';
+import { runAnalysis, cancelAnalysis } from '../src/analysis/controller';
+import { ingestTrack, ingestMedia } from '../src/project/ingest';
 
 const file = (name: string, size: number): File => ({ name, size, type: 'audio/wav', lastModified: 5 } as unknown as File);
 const ref = (id: string, name: string, size: number, role: 'track' | 'media' = 'media'): FileRef => ({ id, role, name, size, type: 'x', lastModified: 1 });
@@ -61,6 +65,22 @@ describe('resolveFiles', () => {
     expect(r.media.size).toBe(0);
     expect(r.sizeMismatch.get('m1')).toBe(c);
     expect(r.unresolved.map((x) => x.id)).toEqual(['m1']);
+  });
+  it('starts every handle read before any is awaited, and keeps ref order', async () => {
+    const handles = await store([['a.wav', 1, { n: 'a' }], ['b.png', 2, { n: 'b' }]]);
+    const started: string[] = [];
+    const releases: (() => void)[] = [];
+    const read = vi.fn((h: unknown) => new Promise<File>((res) => {
+      const n = (h as { n: string }).n;
+      started.push(n);
+      releases.push(() => res(n === 'a' ? file('a.wav', 1) : file('b.png', 2)));
+    }));
+    const p = resolveFiles([ref('track', 'a.wav', 1, 'track'), ref('m1', 'b.png', 2)], { handles, read: read as never });
+    await vi.waitFor(() => expect(started).toEqual(['a', 'b']));
+    releases.reverse().forEach((r) => r());
+    const r = await p;
+    expect(r.audio?.file.name).toBe('a.wav');
+    expect(r.media.get('m1')?.file.name).toBe('b.png');
   });
   it('survives a handle store or reader that throws', async () => {
     const handles = { get: async () => { throw new Error('x'); }, put: async () => {} } as unknown as ReturnType<typeof createHandleStore>;
@@ -129,8 +149,94 @@ describe('finishOpen decisions', () => {
     const tempo = { ...start, tempo: { bpm: 90, offset: 0 }, text: { ...start.text, tempo: '90 BPM' }, clip: { ...start.clip, start: 1 } };
     expect(isTempoOnlyChange(start, tempo)).toBe(true);
     expect(isTempoOnlyChange(start, { ...tempo, text: { ...tempo.text, title: 'edited' } })).toBe(false);
-    expect(isTempoOnlyChange(start, { ...tempo, clip: { ...tempo.clip, length: 'full' } })).toBe(start.clip.length === 'full');
+    const otherLength = start.clip.length === 'full' ? '8' : 'full';
+    expect(isTempoOnlyChange(start, { ...tempo, clip: { ...tempo.clip, length: otherLength as never } })).toBe(false);
     expect(isTempoOnlyChange(start, { ...tempo, background: { ...start.background, mediaId: 'x' } })).toBe(false);
     expect(isTempoOnlyChange(start, start)).toBe(false);
+  });
+});
+
+describe('finishOpen', () => {
+  const log: string[] = [];
+  const applyLoaded = vi.fn((a: unknown) => { log.push('apply'); void a; });
+  const putSpy = vi.fn(async () => {});
+  const handles = { put: putSpy, get: async () => null } as unknown as ReturnType<typeof createHandleStore>;
+  const audioState = { fileName: 'new.wav', file: file('new.wav', 1), buffer: {} } as never;
+  const mkItem = (id: string) => ({ id, name: id + '.png', kind: 'image', duration: 0, tags: [], inPoint: 0, outPoint: 0, file: file(id + '.png', 1) });
+  const proj = { ...defaultProject, background: { ...defaultProject.background, mediaId: 'b' }, cuts: { ...defaultProject.cuts, pool: ['a', 'b'] } };
+  const loaded = (files: FileRef[]) => ({ ok: true as const, name: 'P', project: proj, files, view: { ratio: '9:16', grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } } as never });
+  const refs = [ref('track', 'new.wav', 1, 'track'), ref('a', 'a.png', 1), ref('b', 'b.png', 1)];
+  const handleA = { h: 'a' } as unknown as FileSystemFileHandle;
+  const full = () => ({ audio: { file: file('new.wav', 1), handle: handleA } as { file: File; handle?: FileSystemFileHandle } | null, media: new Map([['a', { file: file('a.png', 1) }], ['b', { file: file('b.png', 1) }]]), unresolved: [] as FileRef[], sizeMismatch: new Map<string, File>() });
+  const applied = () => (applyLoaded.mock.calls[0][0] as { project: typeof proj; media: { id: string }[]; audio: unknown });
+
+  beforeEach(() => {
+    log.length = 0;
+    vi.clearAllMocks();
+    useStore.setState({ applyLoaded: applyLoaded as never, notice: null, audio: null });
+    vi.mocked(ingestTrack).mockImplementation(async () => { log.push('track'); return audioState; });
+    vi.mocked(ingestMedia).mockImplementation((async (files: File[], o: { ids?: string[] } = {}) => {
+      log.push('media');
+      return { items: files.map((_, i) => mkItem(o.ids![i])), rejected: [] };
+    }) as never);
+    vi.mocked(cancelAnalysis).mockImplementation(() => { log.push('cancel'); });
+  });
+
+  it('applies last, after the track and media decode; analysis runs once; handles are stored', async () => {
+    await finishOpen(loaded(refs), full(), { template: false }, { handles });
+    expect(log).toEqual(['track', 'media', 'apply']);
+    expect(runAnalysis).toHaveBeenCalledTimes(1);
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(putSpy).toHaveBeenCalledWith('new.wav', 1, handleA);
+    expect(applied().project).toBe(proj);
+  });
+  it('a track decode failure sets a notice and applies nothing', async () => {
+    vi.mocked(ingestTrack).mockRejectedValueOnce(new Error('bad'));
+    await finishOpen(loaded(refs), full(), { template: false }, { handles });
+    expect(applyLoaded).not.toHaveBeenCalled();
+    expect(ingestMedia).not.toHaveBeenCalled();
+    expect(useStore.getState().notice).toMatch(/could not be read/);
+    expect(runAnalysis).not.toHaveBeenCalled();
+  });
+  it('a late failure after the track loaded restores the previous buffer and applies nothing', async () => {
+    const prev = { prev: true } as unknown as AudioBuffer;
+    useStore.setState({ audio: { buffer: prev } as never });
+    vi.mocked(ingestMedia).mockRejectedValueOnce(new Error('boom'));
+    await finishOpen(loaded(refs), full(), { template: false }, { handles });
+    expect(applyLoaded).not.toHaveBeenCalled();
+    expect(transport.load).toHaveBeenCalledWith(prev);
+    expect(useStore.getState().notice).toBeTruthy();
+  });
+  it('prunes unresolved media and reports them in the notice', async () => {
+    const res = full();
+    res.media.delete('b');
+    await finishOpen(loaded(refs), res, { template: false }, { handles });
+    expect(applied().project.cuts.pool).toEqual(['a']);
+    expect(applied().project.background.mediaId).toBeNull();
+    expect(applied().media.map((m) => m.id)).toEqual(['a']);
+    expect(useStore.getState().notice).toBe('Opened with 1 missing.');
+  });
+  it('reports files that could not be decoded separately and prunes them too', async () => {
+    vi.mocked(ingestMedia).mockImplementationOnce((async () => ({ items: [mkItem('a')], rejected: [{ name: 'b.png', reason: 'x' }] })) as never);
+    await finishOpen(loaded(refs), full(), { template: false }, { handles });
+    expect(applied().project.cuts.pool).toEqual(['a']);
+    expect(useStore.getState().notice).toBe('Opened with b.png could not be read.');
+  });
+  it('the template path retitles from the new track file name and clears the tempo', async () => {
+    vi.mocked(ingestTrack).mockImplementationOnce((async () => ({ ...(audioState as object), fileName: 'Fresh Song.wav' })) as never);
+    await finishOpen(loaded(refs), full(), { template: true }, { handles });
+    expect(applied().project.text.title).toBe('Fresh Song');
+    expect(applied().project.tempo).toBeNull();
+  });
+  it('with no track, cancels analysis and pauses before applying, and does not start analysis', async () => {
+    const res = full();
+    res.audio = null;
+    await finishOpen(loaded(refs), res, { template: false }, { handles });
+    expect(log[0]).toBe('cancel');
+    expect(log.indexOf('cancel')).toBeLessThan(log.indexOf('apply'));
+    expect(transport.pause).toHaveBeenCalled();
+    expect(ingestTrack).not.toHaveBeenCalled();
+    expect(runAnalysis).not.toHaveBeenCalled();
+    expect(applied().audio).toBeNull();
   });
 });

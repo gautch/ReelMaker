@@ -1,5 +1,5 @@
 import { transport } from '../audio/transport';
-import { runAnalysis } from '../analysis/controller';
+import { runAnalysis, cancelAnalysis } from '../analysis/controller';
 import type { MediaItem } from '../media/mediaTypes';
 import type { Project } from '../model/types';
 import { useStore, type AudioState } from '../state/store';
@@ -33,19 +33,24 @@ export async function resolveFiles(
   deps: { handles: ReturnType<typeof createHandleStore>; read?: typeof readWithPermission; candidates?: File[] },
 ): Promise<Resolution> {
   const read = deps.read ?? readWithPermission;
-  const found = new Map<string, Resolved>();
-  const rest: FileRef[] = [];
-  for (const ref of refs) {
-    let hit: Resolved | null = null;
+  // All reads start together so every permission prompt begins inside the same user activation;
+  // results are then processed in ref order.
+  const hits = await Promise.all(refs.map(async (ref): Promise<Resolved | null> => {
     try {
       const handle = await deps.handles.get(ref.name, ref.size);
-      if (handle) {
-        const file = await read(handle);
-        if (file && file.size === ref.size && norm(file.name) === norm(ref.name)) hit = { file, handle: handle as FileSystemFileHandle };
-      }
-    } catch { /* fall through to candidates */ }
+      if (!handle) return null;
+      const file = await read(handle);
+      return file && file.size === ref.size && norm(file.name) === norm(ref.name) ? { file, handle: handle as FileSystemFileHandle } : null;
+    } catch {
+      return null;
+    }
+  }));
+  const found = new Map<string, Resolved>();
+  const rest: FileRef[] = [];
+  refs.forEach((ref, i) => {
+    const hit = hits[i];
     if (hit) found.set(ref.id, hit); else rest.push(ref);
-  }
+  });
   let sizeMismatch = new Map<string, File>();
   if (rest.length && deps.candidates?.length) {
     const m = matchFiles(rest, deps.candidates);
@@ -146,6 +151,11 @@ export async function finishOpen(
         store.setNotice(`Couldn't open the project: "${resolution.audio.file.name}" could not be read. Nothing was changed.`, 'error');
         return;
       }
+    } else {
+      // No track to load: stop the previous track's analysis (it would write its tempo into the opened project)
+      // and playback. The transport has no unload API, so its old buffer stays loaded but silent and unused.
+      cancelAnalysis();
+      transport.pause();
     }
     const mediaRefs = loaded.files.filter((r) => r.role === 'media');
     const toImport = mediaRefs.filter((r) => resolution.media.has(r.id));
@@ -160,8 +170,14 @@ export async function finishOpen(
     store.applyLoaded({ project, name: loaded.name, view: loaded.view, audio, media: items });
     trackLoaded = false; // committed
     const hadTrackRef = loaded.files.some((r) => r.role === 'track');
-    const dropped = missing.size + (hadTrackRef && !resolution.audio ? 1 : 0);
-    if (dropped > 0) store.setNotice(`Opened with ${dropped} missing file${dropped === 1 ? '' : 's'}.`, 'warning');
+    const unreadable = imported.rejected.map((r) => r.name);
+    const missingCount = mediaRefs.length - toImport.length + (hadTrackRef && !resolution.audio ? 1 : 0);
+    if (missingCount > 0 || unreadable.length > 0) {
+      const parts: string[] = [];
+      if (missingCount > 0) parts.push(`${missingCount} missing`);
+      if (unreadable.length > 0) parts.push(`${unreadable.join(', ')} could not be read`);
+      store.setNotice(`Opened with ${parts.join('; ')}.`, 'warning');
+    }
     if (audio) {
       watchPostOpenTempo();
       runAnalysis(audio);
@@ -213,13 +229,24 @@ function inputFallback(): Promise<{ text: string; name: string } | null> {
     input.accept = '.json,.mvproj.json';
     input.style.display = 'none';
     let settled = false;
-    const done = (v: { text: string; name: string } | null) => { if (settled) return; settled = true; input.remove(); resolve(v); };
+    const onFocus = () => {
+      // Some browsers fire no 'cancel' event: if focus returns and no file shows up shortly, treat it as cancelled.
+      setTimeout(() => { if (!input.files?.length) done(null); }, 1000);
+    };
+    const done = (v: { text: string; name: string } | null) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('focus', onFocus);
+      input.remove();
+      resolve(v);
+    };
     input.addEventListener('change', () => {
       const f = input.files?.[0];
       if (!f) { done(null); return; }
       f.text().then((text) => done({ text, name: f.name }), () => done(null));
     });
     input.addEventListener('cancel', () => done(null));
+    window.addEventListener('focus', onFocus, { once: true });
     document.body.appendChild(input);
     input.click();
   });
@@ -257,8 +284,13 @@ function downloadBlob(name: string, text: string): void {
 
 async function writeTo(handle: FileSystemFileHandle, text: string): Promise<void> {
   const w = await handle.createWritable();
-  await w.write(text);
-  await w.close();
+  try {
+    await w.write(text);
+    await w.close();
+  } catch (e) {
+    try { await w.abort(); } catch { /* already closed */ }
+    throw e;
+  }
 }
 
 /**
