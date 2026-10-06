@@ -135,7 +135,7 @@ describe('runAnalysis', () => {
     jobs[0].resolve({ ...result(140), stemNotes: ['The drums stem could not be used (silent or too short); using the mix.', 'second'] });
     await tick();
     const s = useStore.getState();
-    expect(s.notice).toBe('The drums stem could not be used (silent or too short); using the mix.');
+    expect(s.notice).toBe('The drums stem could not be used (silent or too short); using the mix. (+1 more)');
     expect(s.noticeKind).toBe('warning');
     expect(s.project.tempo).toEqual({ bpm: 140, offset: 0.2 });
     expect(s.analysisStatus).toEqual({ state: 'done' });
@@ -146,5 +146,12 @@ describe('runAnalysis', () => {
     jobs[0].resolve(result(140));
     await tick();
     expect(useStore.getState().notice).toBeNull();
+  });
+
+  it('counts further stem notes after the first', async () => {
+    runAnalysis(audio);
+    jobs[0].resolve({ ...result(140), stemNotes: ['First note.', 'Second note.', 'Third note.'] });
+    await tick();
+    expect(useStore.getState().notice).toBe('First note. (+2 more)');
   });
 });

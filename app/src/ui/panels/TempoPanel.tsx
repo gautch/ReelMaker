@@ -12,6 +12,7 @@ export function TempoPanel() {
   const analysis = useStore((s) => s.analysis);
   const status = useStore((s) => s.analysisStatus);
   const userEdited = useStore((s) => s.tempoUserEdited);
+  const withStems = useStore((s) => Object.keys(s.stems).length > 0);
   const setTempo = useStore((s) => s.setTempo);
   const [bpmText, setBpmText] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -85,8 +86,8 @@ export function TempoPanel() {
         <h4>Analysis</h4>
         {status.state === 'running' && (
           <>
-            <p className="kv" style={{ margin: '0 0 var(--space-2)' }}>{stageLabel(status.stage)} {Math.round(overallProgress(status.stage, status.fraction) * 100)}%</p>
-            <SegBar value={overallProgress(status.stage, status.fraction)} label="Analysis progress" />
+            <p className="kv" style={{ margin: '0 0 var(--space-2)' }}>{stageLabel(status.stage)} {Math.round(overallProgress(status.stage, status.fraction, withStems) * 100)}%</p>
+            <SegBar value={overallProgress(status.stage, status.fraction, withStems)} label="Analysis progress" />
           </>
         )}
         {status.state === 'failed' && <p className="kv">Detection failed: {status.message}</p>}

@@ -21,10 +21,15 @@ describe('progress helpers', () => {
   });
   it('combines stage progress into 0..1', () => {
     expect(overallProgress('spectrum', 0)).toBe(0);
-    expect(overallProgress('spectrum', 1)).toBeCloseTo(0.6, 10);
-    expect(overallProgress('stems', 0)).toBeCloseTo(0.6, 10);
-    expect(overallProgress('stems', 1)).toBeCloseTo(0.7, 10);
+    expect(overallProgress('spectrum', 1)).toBeCloseTo(0.7, 10);
     expect(overallProgress('tempo', 0.5)).toBeCloseTo(0.75, 10);
     expect(overallProgress('sections', 1)).toBeCloseTo(1, 10);
+  });
+  it('makes room for the stems stage only when stems are loaded', () => {
+    expect(overallProgress('spectrum', 1, true)).toBeCloseTo(0.4, 10);
+    expect(overallProgress('stems', 0, true)).toBeCloseTo(0.4, 10);
+    expect(overallProgress('stems', 1, true)).toBeCloseTo(0.7, 10);
+    expect(overallProgress('tempo', 0.5, true)).toBeCloseTo(0.75, 10);
+    expect(overallProgress('sections', 1, true)).toBeCloseTo(1, 10);
   });
 });

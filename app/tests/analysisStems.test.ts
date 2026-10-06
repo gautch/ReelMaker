@@ -1,9 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { analyze, type AnalysisProgress } from '../src/analysis/analyze';
 import { matchHits } from '../src/analysis/metrics';
 import { barLength, wrap } from '../src/analysis/tempoMath';
 import type { Hit } from '../src/analysis/types';
 import { drumPattern } from './helpers/synth';
+import { buildLevel } from '../src/analysis/level';
+
+// buildLevel delegates to the real one unless a test makes it throw once.
+vi.mock('../src/analysis/level', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/analysis/level')>();
+  return { ...real, buildLevel: vi.fn(real.buildLevel) };
+});
 
 const sr = 22050;
 const bpm = 140;
@@ -84,5 +91,46 @@ describe('analyze with stems', () => {
     const without: AnalysisProgress[] = [];
     analyze(mix, sr, (p) => without.push(p));
     expect(without.some((p) => p.stage === 'stems')).toBe(false);
+  });
+
+  it('uses a drums stem longer than the mix', () => {
+    const longer = new Float32Array(drums.length + sr * 5);
+    longer.set(drums);
+    longer.set(drums.subarray(0, sr * 5), drums.length);
+    const r = analyze(mix, sr, undefined, [{ id: 'drums', samples: longer, sampleRate: sr }]);
+    expect(r.tempoSource).toBe('drums');
+    expect(Math.abs(r.detected.bpm - bpm)).toBeLessThanOrEqual(0.5);
+    expect(offsetError(r.detected.offset)).toBeLessThanOrEqual(0.03);
+    expect(matchHits(r.hits.kick.filter((h) => h.t < seconds - 0.2), trueKicks, 0.04).recall).toBeGreaterThanOrEqual(0.9);
+    expect(r.durationSec).toBeCloseTo(mix.length / sr, 6);
+  });
+
+  it('uses a drums stem shorter than the mix', () => {
+    const shorter = drums.slice(0, sr * 20);
+    const r = analyze(mix, sr, undefined, [{ id: 'drums', samples: shorter, sampleRate: sr }]);
+    expect(r.tempoSource).toBe('drums');
+    expect(Math.abs(r.detected.bpm - bpm)).toBeLessThanOrEqual(0.5);
+    expect(offsetError(r.detected.offset)).toBeLessThanOrEqual(0.03);
+    expect(matchHits(r.hits.kick, trueKicks.filter((h) => h.t < 19.8), 0.04).recall).toBeGreaterThanOrEqual(0.9);
+    expect(r.hits.kick.every((h) => h.t <= 20.1)).toBe(true);
+  });
+
+  it('skips only the level of a stem whose level curve fails, with a note', () => {
+    vi.mocked(buildLevel).mockImplementationOnce(() => { throw new Error('boom'); });
+    const r = analyze(mix, sr, undefined, [{ id: 'bass', samples: bass, sampleRate: sr }, { id: 'drums', samples: drums, sampleRate: sr }]);
+    expect(r.stemLevels.bass).toBeUndefined();
+    expect(r.stemLevels.drums).toBeDefined();
+    expect(r.tempoSource).toBe('drums');
+    expect(r.stemNotes.length).toBe(1);
+    expect(r.stemNotes[0].toLowerCase()).toContain('bass stem');
+  });
+
+  it('keeps the drums fallback note when another stem also adds a note', () => {
+    vi.mocked(buildLevel).mockImplementationOnce(() => { throw new Error('boom'); });
+    const r = analyze(mix, sr, undefined, [{ id: 'bass', samples: bass, sampleRate: sr }, { id: 'drums', samples: new Float32Array(sr * seconds), sampleRate: sr }]);
+    expect(r.tempoSource).toBe('mix');
+    expect(r.stemNotes.length).toBe(2);
+    expect(r.stemNotes.some((n) => n.toLowerCase().includes('bass stem'))).toBe(true);
+    expect(r.stemNotes.some((n) => n.toLowerCase().includes('drums stem could not be used'))).toBe(true);
   });
 });
