@@ -77,3 +77,23 @@ Run on "Untitled-441 - Get Weird" with a real video in the bin and Direction on.
 - [ ] Preview steppiness is acceptable on real 1080p video (video length ____ , size ____ ).
 - [ ] The exported MP4 matches the preview at a flip (watch a flip both ways).
 - [ ] Record export time for a 60 s clip with Direction and Cuts on, against the earlier 0.21x / 0.45x numbers: 30 fps ____ , 60 fps ____ .
+
+## Phase 4a (save and reopen)
+
+Use Chrome or Edge unless a step says otherwise. Use a project with a track, 3 or more background clips, a cut pool, and Direction on.
+
+- [ ] Save, refresh, Restore your last session: make edits, wait a few seconds, refresh. The restore offer appears and brings back the edits, track and clips.
+- [ ] Open a saved project: Save, refresh, decline the restore offer, then Open the file. The project opens in one or two clicks with the same look, tempo, cuts and clips.
+- [ ] Move the audio file to another folder, Open the project, and use Locate folder on the Relink panel. The track is found and the project loads.
+- [ ] Allow access path after a browser restart: close the browser fully, reopen, Open the project. The Relink panel shows Allow access; pressing it loads the files with no folder pick.
+- [ ] Use a different track: look settings, cuts and backgrounds are kept; tempo, clip start and title reset; a fresh analysis runs. Save then asks where to save.
+- [ ] Skip a missing clip: the clip drops out of the bin, the cut pool and the selection, and the rest loads.
+- [ ] Two tabs: edit differently in each; each keeps its own draft; after closing both, the restore offer picks the newest.
+- [ ] A hand-edited file with a bad value (a wrong type or out-of-range number) opens with defaults for that value and does not crash.
+- [ ] A file with a higher version number shows the newer-version notice and changes nothing.
+- [ ] Storage cleared (site data deleted): Save and Open still work; the Relink panel asks for the files.
+- [ ] The Save note is shown on the first save.
+- [ ] Round trip a project with cuts and Direction on: Save, refresh, Open; cuts, pool order, shuffle seed and flips match, and the preview looks the same.
+- [ ] Unsaved-work confirm: with unsaved edits, Open shows the inline confirm; Cancel keeps the work, confirming opens. The same on Restore.
+- [ ] Renaming the project marks it unsaved (dot on); Save clears the dot.
+- [ ] Firefox or Safari: the note "Reopening will ask you to locate your files." shows, Save downloads a file and Open uses a file pick.
