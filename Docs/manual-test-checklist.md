@@ -112,3 +112,4 @@ Use Chrome or Edge. Start the dev server and open `http://127.0.0.1:5173/soak.ht
 - [ ] The keep-awake warning appears only when expected: for renders over 90 s when the browser has no wake lock or it was refused or dropped, and not otherwise.
 - [ ] Full-song export with a VIDEO background (same cuts, Direction and reactions): note the time and compare with the image-only run, because each video frame needs a seek. Image-only ____ , video ____ .
 - [ ] If you can, re-export the video background clip with a short keyframe interval (about 1 s) and repeat the video run: the time should drop. Time with short keyframes ____ .
+- [ ] Real full-song export with a VIDEO background while another window is in front for the whole render: it completes, note the time, and the background visibly moves (no frozen or stale frames) to the end. Repeat once on battery with Energy Saver on. Time ____ , time on battery ____ .

@@ -60,13 +60,17 @@ All runs were in the foreground browser pane. Hidden-tab behaviour was NOT measu
 | --- | --- | --- |
 | 30 s at 30 fps | 0.36-0.43x | heap about 70 MB |
 | 60 s at 60 fps, 1 s keyframes in the video | 0.70x | heap peak 117 MB |
-| 240 s at 30 fps | 0.35x | heap flat at 233-254 MB; output 331.7 MB |
+| 240 s at 30 fps | 0.35x | heap 233-264 MB; output 331.7 MB |
 
-In the 240 s run the per-10% buckets were flat at 11.1-11.6 ms per frame. There is no slowdown over time and no leak.
+In the 240 s / 30 fps foreground run the JS heap stayed at 233-264 MB and the per-10% buckets were flat (11.1-11.6 ms), so that run showed no slowdown or heap growth. GPU and encoder memory, 60 fps at 240 s, and hidden tabs were not measured. 0.35x matches the 30 s soak run (0.36-0.43x), which includes OPFS writes and Heavy reactions.
+
+soak.html ships in dist like spike.html (it is not linked from the app).
 
 ### Audit of other timers
 
-The encode queue wait was the only pacing timer in the export path. The 5 s seek timeout in sources.ts is a safety net, not a pacing wait.
+The encode queue wait was the only pacing timer in the export path. The 5 s seek timeout in sources.ts is not a pacing wait but it is a hard failure: a seek that never completes would abort a long render with "Video seek failed". It is now retried once (the seek is assigned again and waited on for up to the same 5 s) before the render fails.
+
+The remaining unknown is how a hidden tab treats paused video elements, and whether Chromium energy-saver tab freezing can stop a hidden render. Hidden-tab behaviour with a video background has NOT been tested.
 
 ### WARN_WHEN_HIDDEN
 
@@ -75,6 +79,10 @@ Left false. Hidden-tab behaviour was not measured, so the user's own run decides
 ### Main remaining risk
 
 The per-frame seek cost of a video background depends on the source file's keyframe spacing: 10-92 ms per seek with sparse keyframes against about 13 ms with 1 s keyframes. A full-song render with a video background can therefore be much slower than one with image backgrounds.
+
+Estimate: 240 s at 60 fps with a typical 2 s keyframe interval is about 14,400 seeks at roughly 50 ms each, about 15 minutes in total (3.7x song length). The worst case at 92 ms per seek is about 25 minutes.
+
+A "skip the seek" mitigation using requestVideoFrameCallback was rejected for now: the callback is tied to the render loop and does not fire in a hidden tab, and MediaItem has no source fps. Safe follow-up design: store sourceFps on MediaItem, measured at import while the tab is visible; keep a per-slot lastIdx in VideoSource.frameAt with idx = floor(t * sourceFps + 1e-6); skip the seek when idx is unchanged, the element is not seeking and readyState >= 2; clear lastIdx in dispose and whenever preview code touches the element; unknown fps means always seek. WebCodecs decoding is the real fix.
 
 ### Follow-ups
 
