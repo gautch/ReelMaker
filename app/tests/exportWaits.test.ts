@@ -7,6 +7,7 @@ function fakeEncoder(initial: number) {
   const listeners = new Set<() => void>();
   const enc = {
     encodeQueueSize: initial,
+    ondequeue: null,
     addEventListener: (_t: 'dequeue', fn: () => void) => { listeners.add(fn); },
     removeEventListener: (_t: 'dequeue', fn: () => void) => { listeners.delete(fn); },
     dequeue() { this.encodeQueueSize -= 1; [...listeners].forEach((f) => f()); },
@@ -45,6 +46,19 @@ describe('waitForQueue', () => {
     await p;
     expect(done).toBe(true);
     expect(enc.listenerCount).toBe(0);
+  });
+  it('polls with a short timer when the encoder has no dequeue support', async () => {
+    vi.useFakeTimers();
+    const enc = { encodeQueueSize: 9, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    let done = false;
+    const p = waitForQueue(enc, 6, undefined, 60000).then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(done).toBe(false);
+    enc.encodeQueueSize = 4;
+    await vi.advanceTimersByTimeAsync(10);
+    await p;
+    expect(done).toBe(true);
+    expect(enc.addEventListener).not.toHaveBeenCalled();
   });
   it('returns promptly when aborted', async () => {
     const enc = fakeEncoder(50);

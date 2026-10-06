@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
@@ -11,6 +11,9 @@ import { formatTime } from '../../model/format';
 import type { Ratio } from '../../model/types';
 import { useStore } from '../../state/store';
 import { SegBar } from '../controls/SegBar';
+
+// Shell mounts only the active tab, so the lock handle outlives any one panel instance.
+let activeLock: WakeLockHandle | null = null;
 
 export function ExportPanel() {
   const project = useStore((s) => s.project);
@@ -28,14 +31,15 @@ export function ExportPanel() {
   const [ratios, setRatios] = useState<Ratio[]>(['9:16']);
   const [fps, setFps] = useState<30 | 60>(30);
   const [fade, setFade] = useState(true);
-  const lockRef = useRef<WakeLockHandle | null>(null);
-  const [lockHeld, setLockHeld] = useState(false);
+  const [lockHeld, setLockHeld] = useState(() => activeLock?.held ?? false);
+  const [acquiring, setAcquiring] = useState(false);
   const dur = audio ? clipWindow(project, audio.duration).duration : 0;
 
   // Keep the live wake-lock state in view while exporting (the browser can drop it when the tab is hidden).
   useEffect(() => {
     if (!busy) { setLockHeld(false); return; }
-    const id = window.setInterval(() => setLockHeld(lockRef.current?.held ?? false), 1000);
+    setLockHeld(activeLock?.held ?? false);
+    const id = window.setInterval(() => setLockHeld(activeLock?.held ?? false), 1000);
     return () => window.clearInterval(id);
   }, [busy]);
 
@@ -71,10 +75,12 @@ export function ExportPanel() {
     const defaults = defaultFileNames(project, ['9:16', '16:9']);
     const controller = new AbortController();
     setAbort(controller);
-    const lock = await acquireWakeLock().catch(() => null);
-    lockRef.current = lock;
-    setLockHeld(lock?.held ?? false);
     transport.pause(); setExporting(true); setNotice(null);
+    setAcquiring(true); // hides the keep-awake warning until the lock result is known
+    const lock = await acquireWakeLock().catch(() => null);
+    activeLock = lock;
+    setLockHeld(lock?.held ?? false);
+    setAcquiring(false);
     const t0 = performance.now();
     try {
       const written = await exportProject({
@@ -92,7 +98,8 @@ export function ExportPanel() {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
       else setNotice('Export cancelled. No file was kept.', 'warning');
     } finally {
-      lockRef.current = null;
+      activeLock = null;
+      setAcquiring(false);
       setExporting(false); setProgress(null); setAbort(null);
       void lock?.release().catch(() => {});
     }
@@ -133,7 +140,7 @@ export function ExportPanel() {
         {busy
           ? <button className="btn ghost" onClick={() => exportAbort?.abort()}>Cancel</button>
           : <button className="btn" disabled={ratios.length === 0 || busy || analyzing} onClick={() => void start()}>Export</button>}
-        {(busy ? shouldWarnKeepAwake(dur, lockHeld) : (typeof navigator !== 'undefined' && typeof navigator.wakeLock === 'undefined' && shouldWarnKeepAwake(dur, false))) && (
+        {(busy ? !acquiring && shouldWarnKeepAwake(dur, lockHeld) : (typeof navigator !== 'undefined' && typeof navigator.wakeLock === 'undefined' && shouldWarnKeepAwake(dur, false))) && (
           <p className="kv">Keep this tab visible and your computer awake during a full-song render.</p>
         )}
         {analyzing && !busy && <p className="kv">Analysis is still running; export is available when it finishes.</p>}
