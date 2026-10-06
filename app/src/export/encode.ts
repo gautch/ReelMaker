@@ -1,5 +1,6 @@
 import { Muxer, ArrayBufferTarget, FileSystemWritableFileStreamTarget } from 'mp4-muxer';
 import { resampleSlice } from '../audio/resample';
+import { waitForQueue } from './waits';
 
 export interface EncodeOptions {
   width: number; height: number; fps: number; durationSec: number;
@@ -100,7 +101,7 @@ export async function encodeClip(o: EncodeOptions): Promise<Blob | null> {
       videoEncoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
       pumpAudio((i + 1) / fps);
-      while (videoEncoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 0));
+      await waitForQueue(videoEncoder, 6, o.signal);
       o.onProgress?.((i + 1) / total);
     }
     pumpAudio(durationSec);
