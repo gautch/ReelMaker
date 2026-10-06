@@ -12,13 +12,14 @@ import type { Project, Ratio } from '../model/types';
 import { renderFrame } from '../renderer/renderFrame';
 import { buildLayoutCommands, WAVE_COLUMNS } from '../renderer/scene';
 import { useStore, type AudioState } from '../state/store';
+import { countingStream } from './countingStream';
 import { encodeClip } from './encode';
 
 export interface ExportRequest {
   project: Project; audio: AudioState; media: MediaItem[];
   ratios: Ratio[]; fps: 30 | 60; fadeOutSec: number;
   dir: FileSystemDirectoryHandle; fileNames: Record<Ratio, string>;
-  onProgress: (p: { ratioIndex: number; ratio: Ratio; fraction: number }) => void;
+  onProgress: (p: { ratioIndex: number; ratio: Ratio; fraction: number; frame: number; total: number; bytes: number }) => void;
   signal: AbortSignal;
 }
 
@@ -45,13 +46,14 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
       try { await req.dir.getFileHandle(name); } catch { existed = false; }
       const handle = await req.dir.getFileHandle(name, { create: true });
       const stream = await handle.createWritable();
+      const counted = countingStream(stream);
       try {
         await encodeClip({
           width, height, fps: req.fps, durationSec: dur,
           audio: { buffer: audio.buffer, startSec: clipStart, fadeOutSec: req.fadeOutSec },
-          target: { kind: 'stream', stream },
+          target: { kind: 'stream', stream: counted },
           signal: req.signal,
-          onProgress: (fraction) => req.onProgress({ ratioIndex, ratio, fraction }),
+          onProgress: (fraction, frame, total) => req.onProgress({ ratioIndex, ratio, fraction, frame, total, bytes: counted.bytes }),
           drawFrame: async (ctx, tSec) => {
             const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
             const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs, clock);

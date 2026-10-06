@@ -3,6 +3,7 @@ import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
+import { formatExportProgress } from '../../export/progress';
 import { acquireWakeLock, shouldWarnKeepAwake, WARN_WHEN_HIDDEN, type WakeLockHandle } from '../../export/wakeLock';
 import { barLength } from '../../analysis/tempoMath';
 import { clipWindow } from '../../model/clip';
@@ -79,9 +80,10 @@ export function ExportPanel() {
       const written = await exportProject({
         project, audio, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
         fileNames: sanitizeFileNames(names, ratios, defaults), signal: controller.signal,
-        onProgress: ({ ratioIndex, ratio, fraction }) => {
+        onProgress: ({ ratioIndex, ratio, fraction, frame, total, bytes }) => {
           const overall = overallFraction(ratioIndex, ratios.length, fraction);
-          setProgress({ overall, label: `${ratio} \u00b7 ${Math.round(fraction * 100)}%`, remaining: estimateRemainingSec(performance.now() - t0, overall) });
+          const elapsedMs = performance.now() - t0;
+          setProgress({ overall, label: formatExportProgress({ ratio, frame, total, elapsedSec: elapsedMs / 1000, remainingSec: null, bytes }), remaining: estimateRemainingSec(elapsedMs, overall) });
         },
       });
       setNotice(`Exported ${written.join(', ')} to the folder you chose.`, 'success');

@@ -7,7 +7,7 @@ export interface EncodeOptions {
   audio: { buffer: AudioBuffer; startSec: number; fadeOutSec: number } | null;
   drawFrame: (ctx: OffscreenCanvasRenderingContext2D, tSec: number, index: number) => void | Promise<void>;
   target: { kind: 'memory' } | { kind: 'stream'; stream: FileSystemWritableFileStream };
-  onProgress?: (fraction: number) => void;
+  onProgress?: (fraction: number, frame: number, total: number) => void;
   signal?: AbortSignal;
 }
 
@@ -102,7 +102,7 @@ export async function encodeClip(o: EncodeOptions): Promise<Blob | null> {
       frame.close();
       pumpAudio((i + 1) / fps);
       await waitForQueue(videoEncoder, 6, o.signal);
-      o.onProgress?.((i + 1) / total);
+      o.onProgress?.((i + 1) / total, i + 1, total);
     }
     pumpAudio(durationSec);
     await videoEncoder.flush();
