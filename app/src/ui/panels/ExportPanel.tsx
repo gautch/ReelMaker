@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
+import { acquireWakeLock, shouldWarnKeepAwake, WARN_WHEN_HIDDEN, type WakeLockHandle } from '../../export/wakeLock';
 import { barLength } from '../../analysis/tempoMath';
 import { clipWindow } from '../../model/clip';
 import { formatTime } from '../../model/format';
@@ -26,6 +27,30 @@ export function ExportPanel() {
   const [ratios, setRatios] = useState<Ratio[]>(['9:16']);
   const [fps, setFps] = useState<30 | 60>(30);
   const [fade, setFade] = useState(true);
+  const lockRef = useRef<WakeLockHandle | null>(null);
+  const [lockHeld, setLockHeld] = useState(false);
+  const exportDur = audio ? clipWindow(project, audio.duration).duration : 0;
+
+  // Keep the live wake-lock state in view while exporting (the browser can drop it when the tab is hidden).
+  useEffect(() => {
+    if (!busy) { setLockHeld(false); return; }
+    const id = window.setInterval(() => setLockHeld(lockRef.current?.held ?? false), 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
+
+  // One-time notice if the tab is hidden during a long export (off unless the soak test shows it matters).
+  useEffect(() => {
+    if (!WARN_WHEN_HIDDEN || !busy || exportDur <= 90) return;
+    let warned = false;
+    const onVis = () => {
+      if (!warned && document.visibilityState === 'hidden') {
+        warned = true;
+        setNotice('The tab is hidden, so this render may slow down. Bring it back to the front to speed it up.', 'warning');
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [busy, exportDur, setNotice]);
 
   if (!audio) {
     return <div className="group"><div className="empty"><h3>Nothing to export</h3><p>Load your final mix first.</p></div></div>;
@@ -48,6 +73,9 @@ export function ExportPanel() {
     setAbort(controller);
     transport.pause(); setExporting(true); setNotice(null);
     const t0 = performance.now();
+    const lock = await acquireWakeLock();
+    lockRef.current = lock;
+    setLockHeld(lock.held);
     try {
       const written = await exportProject({
         project, audio, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
@@ -62,6 +90,8 @@ export function ExportPanel() {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
       else setNotice('Export cancelled. No file was kept.', 'warning');
     } finally {
+      await lock.release();
+      lockRef.current = null;
       setExporting(false); setProgress(null); setAbort(null);
     }
   }
@@ -101,6 +131,9 @@ export function ExportPanel() {
         {busy
           ? <button className="btn ghost" onClick={() => exportAbort?.abort()}>Cancel</button>
           : <button className="btn" disabled={ratios.length === 0 || busy || analyzing} onClick={() => void start()}>Export</button>}
+        {(busy ? shouldWarnKeepAwake(dur, lockHeld) : (typeof navigator !== 'undefined' && typeof navigator.wakeLock === 'undefined' && shouldWarnKeepAwake(dur, false))) && (
+          <p className="kv">Keep this tab visible and your computer awake during a full-song render.</p>
+        )}
         {analyzing && !busy && <p className="kv">Analysis is still running; export is available when it finishes.</p>}
       </div>
     </div>
