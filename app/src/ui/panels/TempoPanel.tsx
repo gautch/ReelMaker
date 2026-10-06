@@ -54,6 +54,7 @@ export function TempoPanel() {
           {cs === 'user' ? 'SET BY YOU' : cs === 'none' ? (running ? 'ANALYZING' : 'NO DETECTION') : `CONFIDENCE ${Math.round((conf ?? 0) * 100)}%`}
           {cs === 'low' && ' \u00b7 CHECK THE TEMPO'}
         </p>
+        {analysis && <p className="kv">{analysis.tempoSource === 'drums' ? 'from drums stem' : 'from the mix'}</p>}
         {conf !== null && <SegBar value={conf} label="Detection confidence" />}
         <div className="chips" style={{ marginTop: 'var(--space-3)' }}>
           <button className="btn ghost" disabled={!half} onClick={() => half && setTempo(half, true)}>{half ? `Half (${formatBpm(half.bpm)})` : 'Half'}</button>

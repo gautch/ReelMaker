@@ -21,8 +21,8 @@ export type AnalysisStatus =
   | { state: 'failed'; message: string };
 export type GridMode = 'none' | 'bars' | 'beats';
 export type LaneName = 'kick' | 'snare' | 'hat';
-/** Placeholder for the loaded stems (Task 3 widens the entry type to the full stem state). */
-export type StemsState = Partial<Record<StemId, { buffer: AudioBuffer }>>;
+export interface StemState { id: StemId; fileName: string; duration: number; sampleRate: number; buffer: AudioBuffer; peaks: Peaks; file: File; handle?: FileSystemFileHandle }
+export type StemsState = Partial<Record<StemId, StemState>>;
 
 interface AppState {
   project: Project;
@@ -30,7 +30,12 @@ interface AppState {
   setOverride: (ratio: Ratio, patch: RatioOverride) => void;
   clearOverride: (ratio: Ratio, keys: (keyof RatioOverride)[]) => void;
   audio: AudioState | null; setAudio: (a: AudioState | null) => void;
+  /** Loaded stems; replacing the mix keeps them, opening a project replaces them. Always a new object on change. */
   stems: StemsState;
+  setStem: (id: StemId, s: StemState | null) => void;
+  clearStems: () => void;
+  /** Whether the timeline shows the stem lanes (view only, not saved). */
+  showStemLanes: boolean; setShowStemLanes: (v: boolean) => void;
   media: MediaItem[]; addMedia: (items: MediaItem[]) => void; removeMedia: (id: string) => void;
   updateMedia: (id: string, patch: Partial<Pick<MediaItem, 'tags' | 'inPoint' | 'outPoint'>>) => void;
   ratio: Ratio; setRatio: (r: Ratio) => void;
@@ -50,19 +55,21 @@ interface AppState {
   mutedLanes: Record<LaneName, boolean>; toggleLane: (lane: LaneName) => void;
   projectName: string; setProjectName: (n: string) => void;
   /**
-   * The project, name and media as of the last open or save. `dirty` is true when any of them differs by
+   * The project, name, media and stems as of the last open or save. `dirty` is true when any of them differs by
    * reference (kept in sync by a subscription).
    */
   cleanProject: Project | null;
   cleanName: string;
   cleanMedia: MediaItem[];
+  cleanStems: StemsState;
   dirty: boolean;
   markClean: () => void;
   /** Replaces the session with an opened project in one step; leaves the store clean. */
-  applyLoaded: (args: { project: Project; name: string; view: ViewState; audio: AudioState | null; media: MediaItem[] }) => void;
+  applyLoaded: (args: { project: Project; name: string; view: ViewState; audio: AudioState | null; media: MediaItem[]; stems?: StemsState }) => void;
 }
 
 const NO_MEDIA: MediaItem[] = [];
+const NO_STEMS: StemsState = {};
 
 /** Frees the object URL of a media item that left the session (guarded for environments without it). */
 function revokeMediaUrl(item: MediaItem | undefined): void {
@@ -85,7 +92,14 @@ export const useStore = create<AppState>((set) => ({
     return { project: { ...s.project, overrides } };
   }),
   audio: null, setAudio: (audio) => set({ audio }),
-  stems: {},
+  stems: NO_STEMS,
+  setStem: (id, stem) => set((s) => {
+    const stems = { ...s.stems };
+    if (stem) stems[id] = stem; else delete stems[id];
+    return { stems };
+  }),
+  clearStems: () => set({ stems: {} }),
+  showStemLanes: true, setShowStemLanes: (showStemLanes) => set({ showStemLanes }),
   media: NO_MEDIA,
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),
   removeMedia: (id) => set((s) => {
@@ -129,9 +143,10 @@ export const useStore = create<AppState>((set) => ({
   cleanProject: defaultProject,
   cleanName: '',
   cleanMedia: NO_MEDIA,
+  cleanStems: NO_STEMS,
   dirty: false,
-  markClean: () => set((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media, dirty: false })),
-  applyLoaded: ({ project, name, view, audio, media }) => set((s) => {
+  markClean: () => set((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media, cleanStems: s.stems, dirty: false })),
+  applyLoaded: ({ project, name, view, audio, media, stems = {} }) => set((s) => {
     const kept = new Set(media);
     const before = new Set(s.media);
     // release what the opened project drops (or replaces under the same id); ids it brings back may have been released before
@@ -139,15 +154,15 @@ export const useStore = create<AppState>((set) => ({
     for (const m of media) if (!before.has(m)) retainMedia(m.id);
     return {
       project, projectName: name, ratio: view.ratio, grid: view.grid, mutedLanes: { ...view.mutedLanes },
-      audio, media,
+      audio, media, stems,
       analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: project.tempo !== null,
       notice: null, noticeKind: 'error',
-      cleanProject: project, cleanName: name, cleanMedia: media, dirty: false,
+      cleanProject: project, cleanName: name, cleanMedia: media, cleanStems: stems, dirty: false,
     };
   }),
 }));
 
 useStore.subscribe((s) => {
-  const dirty = s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia;
+  const dirty = s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia || s.stems !== s.cleanStems;
   if (dirty !== s.dirty) useStore.setState({ dirty });
 });

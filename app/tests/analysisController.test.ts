@@ -124,7 +124,7 @@ describe('runAnalysis', () => {
   it('passes the loaded stem buffers to the analysis', () => {
     const drums = { duration: 100 } as AudioBuffer;
     const bass = { duration: 99 } as AudioBuffer;
-    useStore.setState({ stems: { drums: { buffer: drums }, bass: { buffer: bass } } });
+    useStore.setState({ stems: { drums: { buffer: drums } as never, bass: { buffer: bass } as never } });
     runAnalysis(audio);
     expect(jobs[0].stems).toEqual({ drums, bass });
     expect((jobs[0].stems as Record<string, AudioBuffer>).drums).toBe(drums);

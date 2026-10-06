@@ -6,7 +6,9 @@ import { preloadImage } from '../media/sources';
 import type { MediaItem } from '../media/mediaTypes';
 import { availableLengths, snapClipStart, clipDuration } from '../model/clip';
 import { defaultProject, type Project } from '../model/types';
-import { useStore, type AudioState } from '../state/store';
+import { formatTime } from '../model/format';
+import { STEM_LABELS, stemLengthWarning, type StemId } from '../model/stems';
+import { useStore, type AudioState, type StemState } from '../state/store';
 
 /** Fits the clip to a track of `duration` seconds: keeps a valid length and in-range start exactly, otherwise (a length the track cannot hold falls back to the next shorter one). */
 export function fitClip(project: Project, duration: number): Project {
@@ -55,6 +57,57 @@ export async function ingestTrack(file: File, handle?: FileSystemFileHandle, opt
     if (!opts.keepProject) store.setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`, 'error');
     throw err;
   }
+}
+
+/** The status line of a stem row: name, length and how it compares with the mix (`warning` when the lengths differ). */
+export function stemStatusText(id: StemId, mixDuration: number | null, stem: StemState | undefined): { text: string; warning: boolean } {
+  if (!stem) return { text: 'not loaded', warning: false };
+  const base = `${stem.fileName} \u00b7 ${formatTime(stem.duration)}`;
+  if (mixDuration === null) return { text: base, warning: false };
+  const warn = stemLengthWarning(id, mixDuration, stem.duration);
+  return { text: `${base} \u00b7 ${warn ?? 'matches the mix'}`, warning: warn !== null };
+}
+
+/** Re-runs analysis with the current stems when a track is loaded (a tempo the user edited is kept). */
+function reanalyzeWithStems(): void {
+  const audio = useStore.getState().audio;
+  if (audio) runAnalysis(audio);
+}
+
+/**
+ * Decodes a stem file (with the same helper as the track; the mix and the transport are untouched), stores
+ * it, warns when its length differs from the mix and re-runs analysis when a track is loaded. Without a
+ * track the stem is kept and the track's own analysis picks it up. A read failure shows a notice and gives null.
+ */
+export async function ingestStem(id: StemId, file: File, handle?: FileSystemFileHandle): Promise<StemState | null> {
+  let decoded: Awaited<ReturnType<typeof decodeAudioFile>>;
+  try {
+    decoded = await decodeAudioFile(file, transport.ctx);
+  } catch {
+    useStore.getState().setNotice(`Couldn't read "${file.name}" as the ${STEM_LABELS[id]} stem.`, 'error');
+    return null;
+  }
+  const { buffer, peaks } = decoded;
+  const state: StemState = { id, fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, buffer, peaks, file, ...(handle ? { handle } : {}) };
+  const store = useStore.getState();
+  store.setStem(id, state);
+  const mix = store.audio;
+  const warning = mix ? stemLengthWarning(id, mix.duration, state.duration) : null;
+  if (warning) store.setNotice(warning, 'warning');
+  reanalyzeWithStems();
+  return state;
+}
+
+/** Removes one stem and re-runs analysis when a track is loaded. */
+export function removeStem(id: StemId): void {
+  useStore.getState().setStem(id, null);
+  reanalyzeWithStems();
+}
+
+/** Removes every stem (Clear stems) and re-runs analysis once when a track is loaded. */
+export function clearAllStems(): void {
+  useStore.getState().clearStems();
+  reanalyzeWithStems();
 }
 
 /** Imports background files (keeping ids and handles when given) and preloads the image with `preloadId`, if any. */

@@ -7,7 +7,8 @@ import { releaseMedia, retainMedia } from '../src/media/sources';
 vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import('../src/media/sources')>()), releaseMedia: vi.fn(), retainMedia: vi.fn() }));
 
 const NO_MEDIA: never[] = [];
-beforeEach(() => useStore.setState({ project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
+const NO_STEMS = {};
+beforeEach(() => useStore.setState({ stems: NO_STEMS, cleanStems: NO_STEMS, showStemLanes: true, project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
 
 describe('store', () => {
   it('toggles the exporting flag', () => {
@@ -233,5 +234,75 @@ describe('dirty flag and applyLoaded', () => {
     } finally {
       URL.revokeObjectURL = orig;
     }
+  });
+});
+
+describe('stems in the store', () => {
+  const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
+  const stem = (id: 'drums' | 'bass', name = `${id}.wav`) => ({ id, fileName: name, duration: 60, sampleRate: 44100, buffer: {} as AudioBuffer, peaks: {} as never, file: {} as File });
+
+  it('starts with no stems and the stem lanes shown', () => {
+    expect(useStore.getState().stems).toEqual({});
+    expect(useStore.getState().showStemLanes).toBe(true);
+    useStore.getState().setShowStemLanes(false);
+    expect(useStore.getState().showStemLanes).toBe(false);
+    expect(useStore.getState().dirty).toBe(false);
+  });
+  it('setStem stores and replaces a stem, always with a new stems object', () => {
+    const a = stem('drums', 'a.wav');
+    const b = stem('drums', 'b.wav');
+    const before = useStore.getState().stems;
+    useStore.getState().setStem('drums', a);
+    const first = useStore.getState().stems;
+    expect(first).not.toBe(before);
+    expect(first.drums).toBe(a);
+    useStore.getState().setStem('drums', b);
+    expect(useStore.getState().stems).not.toBe(first);
+    expect(useStore.getState().stems.drums).toBe(b);
+    useStore.getState().setStem('bass', stem('bass'));
+    expect(Object.keys(useStore.getState().stems).sort()).toEqual(['bass', 'drums']);
+    useStore.getState().setStem('drums', null);
+    expect(Object.keys(useStore.getState().stems)).toEqual(['bass']);
+    expect('drums' in useStore.getState().stems).toBe(false);
+  });
+  it('clearStems removes every stem', () => {
+    useStore.getState().setStem('drums', stem('drums'));
+    useStore.getState().setStem('bass', stem('bass'));
+    useStore.getState().clearStems();
+    expect(useStore.getState().stems).toEqual({});
+  });
+  it('stem changes make the session dirty; markClean and applyLoaded reset it', () => {
+    useStore.getState().setStem('drums', stem('drums'));
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    expect(useStore.getState().dirty).toBe(false);
+    expect(useStore.getState().cleanStems).toBe(useStore.getState().stems);
+    useStore.getState().setStem('drums', null);
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    useStore.getState().clearStems();
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [] });
+    expect(useStore.getState().dirty).toBe(false);
+  });
+  it('applyLoaded replaces the stems (none by default) and takes them as the clean baseline', () => {
+    useStore.getState().setStem('drums', stem('drums'));
+    useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [] });
+    expect(useStore.getState().stems).toEqual({});
+    const bass = stem('bass');
+    useStore.getState().setStem('drums', stem('drums'));
+    useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [], stems: { bass } });
+    const s = useStore.getState();
+    expect(s.stems).toEqual({ bass });
+    expect(s.cleanStems).toBe(s.stems);
+    expect(s.dirty).toBe(false);
+  });
+  it('replacing the mix (beginNewTrack) keeps the stems', () => {
+    const d = stem('drums');
+    useStore.getState().setStem('drums', d);
+    const stems = useStore.getState().stems;
+    useStore.getState().beginNewTrack();
+    expect(useStore.getState().stems).toBe(stems);
+    expect(useStore.getState().stems.drums).toBe(d);
   });
 });

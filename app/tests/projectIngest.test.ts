@@ -1,6 +1,15 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { mediaIdentity } from '../src/media/import';
 import { pickAudio, pickMedia, pickFolderFiles, fileFromDrop } from '../src/project/pickers';
+import { ingestStem, removeStem, clearAllStems, stemStatusText } from '../src/project/ingest';
+import { decodeAudioFile } from '../src/audio/decode';
+import { runAnalysis } from '../src/analysis/controller';
+import { transport } from '../src/audio/transport';
+import { useStore } from '../src/state/store';
+
+vi.mock('../src/audio/transport', () => ({ transport: { ctx: {}, load: vi.fn(), pause: vi.fn(), unload: vi.fn() } }));
+vi.mock('../src/analysis/controller', () => ({ runAnalysis: vi.fn(), cancelAnalysis: vi.fn() }));
+vi.mock('../src/audio/decode', () => ({ decodeAudioFile: vi.fn() }));
 
 const handle = (name: string) => ({ kind: 'file', name, getFile: async () => new File(['x'], name) }) as unknown as FileSystemFileHandle;
 
@@ -82,5 +91,95 @@ describe('fileFromDrop', () => {
   });
   it('returns null for non-file items', async () => {
     expect(await fileFromDrop({ kind: 'string', getAsFile: () => null } as unknown as DataTransferItem)).toBeNull();
+  });
+});
+
+describe('stemStatusText', () => {
+  const st = (duration: number) => ({ id: 'drums' as const, fileName: 'drums.wav', duration, sampleRate: 44100, buffer: {} as AudioBuffer, peaks: {} as never, file: {} as File });
+  it('says not loaded without a stem', () => {
+    expect(stemStatusText('drums', 60, undefined)).toEqual({ text: 'not loaded', warning: false });
+    expect(stemStatusText('bass', null, undefined)).toEqual({ text: 'not loaded', warning: false });
+  });
+  it('says it matches the mix within 0.1 s', () => {
+    expect(stemStatusText('drums', 60, st(60.05))).toEqual({ text: 'drums.wav \u00b7 01:00 \u00b7 matches the mix', warning: false });
+  });
+  it('gives the warning for a shorter or longer stem', () => {
+    expect(stemStatusText('drums', 60, st(50))).toEqual({ text: 'drums.wav \u00b7 00:50 \u00b7 Drums is 0:50 but the mix is 1:00.', warning: true });
+    expect(stemStatusText('drums', 60, st(75))).toEqual({ text: 'drums.wav \u00b7 01:15 \u00b7 Drums is 1:15 but the mix is 1:00.', warning: true });
+  });
+  it('gives only the name and length without a mix', () => {
+    expect(stemStatusText('drums', null, st(50))).toEqual({ text: 'drums.wav \u00b7 00:50', warning: false });
+  });
+});
+
+describe('ingestStem and removeStem', () => {
+  const buffer = (duration: number) => ({ duration, sampleRate: 44100 }) as AudioBuffer;
+  const file = new File(['x'], 'drums.wav');
+  const mix = { fileName: 'mix.wav', duration: 60, sampleRate: 44100, buffer: buffer(60) } as never;
+  beforeEach(() => {
+    vi.mocked(runAnalysis).mockClear();
+    vi.mocked(transport.load).mockClear();
+    vi.mocked(decodeAudioFile).mockReset();
+    useStore.setState({ stems: {}, audio: null, notice: null, noticeKind: 'error' });
+  });
+
+  it('decodes into the store and re-runs analysis without replacing the tempo when a track is loaded', async () => {
+    useStore.setState({ audio: mix });
+    const peaks = {} as never;
+    vi.mocked(decodeAudioFile).mockResolvedValue({ buffer: buffer(60), peaks });
+    const h = { kind: 'file', name: 'drums.wav' } as unknown as FileSystemFileHandle;
+    const s = await ingestStem('drums', file, h);
+    expect(s).toMatchObject({ id: 'drums', fileName: 'drums.wav', duration: 60, sampleRate: 44100, peaks, file, handle: h });
+    expect(useStore.getState().stems.drums).toBe(s);
+    expect(decodeAudioFile).toHaveBeenCalledWith(file, transport.ctx);
+    expect(transport.load).not.toHaveBeenCalled();
+    expect(useStore.getState().audio).toBe(mix);
+    expect(runAnalysis).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(runAnalysis).mock.calls[0][0]).toBe(mix);
+    expect(vi.mocked(runAnalysis).mock.calls[0][1]?.replaceTempo).toBeFalsy();
+    expect(useStore.getState().notice).toBeNull();
+  });
+  it('shows the length warning when the stem does not match the mix', async () => {
+    useStore.setState({ audio: mix });
+    vi.mocked(decodeAudioFile).mockResolvedValue({ buffer: buffer(50), peaks: {} as never });
+    await ingestStem('drums', file);
+    expect(useStore.getState().notice).toBe('Drums is 0:50 but the mix is 1:00.');
+    expect(useStore.getState().noticeKind).toBe('warning');
+  });
+  it('loads a stem without a track and leaves analysis to the track', async () => {
+    vi.mocked(decodeAudioFile).mockResolvedValue({ buffer: buffer(50), peaks: {} as never });
+    const s = await ingestStem('bass', new File(['x'], 'bass.wav'));
+    expect(s?.id).toBe('bass');
+    expect(useStore.getState().stems.bass).toBe(s);
+    expect(runAnalysis).not.toHaveBeenCalled();
+    expect(useStore.getState().notice).toBeNull();
+    expect('handle' in s!).toBe(false);
+  });
+  it('shows a notice naming the stem and returns null on a decode failure', async () => {
+    useStore.setState({ audio: mix });
+    vi.mocked(decodeAudioFile).mockRejectedValue(new Error('bad'));
+    expect(await ingestStem('vocals', new File(['x'], 'v.txt'))).toBeNull();
+    expect(useStore.getState().notice).toBe('Couldn\'t read "v.txt" as the Vocals stem.');
+    expect(useStore.getState().noticeKind).toBe('error');
+    expect(useStore.getState().stems).toEqual({});
+    expect(runAnalysis).not.toHaveBeenCalled();
+  });
+  it('removeStem and clearAllStems drop stems and re-run analysis only with a track', async () => {
+    vi.mocked(decodeAudioFile).mockResolvedValue({ buffer: buffer(60), peaks: {} as never });
+    await ingestStem('drums', file);
+    await ingestStem('bass', file);
+    removeStem('drums');
+    expect(Object.keys(useStore.getState().stems)).toEqual(['bass']);
+    expect(runAnalysis).not.toHaveBeenCalled();
+    useStore.setState({ audio: mix });
+    removeStem('bass');
+    expect(useStore.getState().stems).toEqual({});
+    expect(runAnalysis).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(runAnalysis).mock.calls[0][1]?.replaceTempo).toBeFalsy();
+    await ingestStem('drums', file);
+    vi.mocked(runAnalysis).mockClear();
+    clearAllStems();
+    expect(useStore.getState().stems).toEqual({});
+    expect(runAnalysis).toHaveBeenCalledTimes(1);
   });
 });
