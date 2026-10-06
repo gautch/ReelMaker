@@ -5,6 +5,7 @@ import { createHandleStore } from '../project/handles';
 import { idbKV } from '../project/kv';
 import { loadProject, type LoadResult } from '../project/load';
 import { buildDraftPayload, buildProjectFile } from '../project/session';
+import type { StemId } from '../model/stems';
 import { useStore } from '../state/store';
 import { watchSessionDraft } from './sessionDraft';
 
@@ -62,7 +63,8 @@ async function openText(text: string, fileHandle: FileSystemFileHandle | undefin
 
 /**
  * Runs `finishOpen`. On success it remembers the file for Save (not for a template open, and not when the open
- * left something out or used a file of another size: a plain Save then asks where) and settles the drafts:
+ * left something out, such as a skipped clip or stem, or used a file of another size: a plain Save then asks where)
+ * and settles the drafts:
  * - a file open clears this tab's draft (the session now matches a file);
  * - a restored draft is still unsaved work: the baseline is dropped so the session is dirty, this tab writes its
  *   own fresh draft first, and only then is the draft of the tab that wrote it removed.
@@ -73,7 +75,8 @@ export async function completeOpen(
 ): Promise<boolean> {
   const ok = await finishOpen(loaded, resolution, opts, { handles: handleStore });
   if (!ok) return false;
-  const lossy = openIsLossy(loaded, resolution, new Set(useStore.getState().media.map((m) => m.id)));
+  const now = useStore.getState();
+  const lossy = openIsLossy(loaded, resolution, new Set(now.media.map((m) => m.id)), new Set(Object.keys(now.stems) as StemId[]));
   useProjectFlow.setState({ fileHandle: opts.template || lossy ? undefined : fileHandle });
   if (draft) {
     // Wait for the watcher's own clearMine (started by applyLoaded) so it cannot delete the new draft.
@@ -142,6 +145,7 @@ export async function saveProject(saveAs: boolean): Promise<void> {
     const puts: Promise<void>[] = [];
     if (s.audio?.handle) puts.push(handleStore.put(s.audio.file.name, s.audio.file.size, s.audio.handle));
     for (const m of s.media) if (m.handle) puts.push(handleStore.put(m.file.name, m.file.size, m.handle));
+    for (const st of Object.values(s.stems)) if (st?.handle) puts.push(handleStore.put(st.file.name, st.file.size, st.handle));
     await Promise.all(puts);
     if (current) await draftStore.clearMine();
   } catch {

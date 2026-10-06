@@ -3,7 +3,7 @@ import type { SessionState } from '../project/session';
 import type { Project } from '../model/types';
 
 /** The store fields the draft watcher reads. */
-export interface DraftWatchState extends SessionState {
+export interface DraftWatchState extends Omit<SessionState, 'stems'> {
   exporting: boolean;
   audio: SessionState['audio'];
   cleanProject: Project | null;

@@ -75,20 +75,27 @@ function reanalyzeWithStems(): void {
 }
 
 /**
+ * Decodes a stem file into its state, touching neither the store nor the transport (used by Open, which
+ * applies every stem at once through `applyLoaded`). Throws when the file cannot be decoded.
+ */
+export async function decodeStem(id: StemId, file: File, handle?: FileSystemFileHandle): Promise<StemState> {
+  const { buffer, peaks } = await decodeAudioFile(file, transport.ctx);
+  return { id, fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, buffer, peaks, file, ...(handle ? { handle } : {}) };
+}
+
+/**
  * Decodes a stem file (with the same helper as the track; the mix and the transport are untouched), stores
  * it, warns when its length differs from the mix and re-runs analysis when a track is loaded. Without a
  * track the stem is kept and the track's own analysis picks it up. A read failure shows a notice and gives null.
  */
 export async function ingestStem(id: StemId, file: File, handle?: FileSystemFileHandle): Promise<StemState | null> {
-  let decoded: Awaited<ReturnType<typeof decodeAudioFile>>;
+  let state: StemState;
   try {
-    decoded = await decodeAudioFile(file, transport.ctx);
+    state = await decodeStem(id, file, handle);
   } catch {
     useStore.getState().setNotice(`Couldn't read "${file.name}" as the ${STEM_LABELS[id]} stem.`, 'error');
     return null;
   }
-  const { buffer, peaks } = decoded;
-  const state: StemState = { id, fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, buffer, peaks, file, ...(handle ? { handle } : {}) };
   const store = useStore.getState();
   store.setStem(id, state);
   const mix = store.audio;

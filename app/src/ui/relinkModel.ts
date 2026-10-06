@@ -1,4 +1,5 @@
-import type { Resolution } from '../project/files';
+import type { FullResolution, Resolution } from '../project/files';
+import type { StemId } from '../model/stems';
 import type { FileRef } from '../project/schema';
 
 export type Resolved = { file: File; handle?: FileSystemFileHandle };
@@ -19,6 +20,7 @@ function foundFrom(refs: FileRef[], res: Resolution): Map<string, Resolved> {
   const out = new Map<string, Resolved>();
   for (const ref of refs) {
     if (ref.role === 'track') { if (res.audio && !res.unresolved.some((u) => u.id === ref.id)) out.set(ref.id, res.audio); }
+    else if (ref.role === 'stem') { const s = ref.stem ? res.stems?.get(ref.stem) : undefined; if (s) out.set(ref.id, s); }
     else { const m = res.media.get(ref.id); if (m) out.set(ref.id, m); }
   }
   return out;
@@ -76,10 +78,10 @@ export function rejectMismatch(state: RelinkState, refId: string): RelinkState {
   return { ...state, mismatch };
 }
 
-/** Only background media can be skipped; the track goes through Use a different track instead. */
+/** Background media and stems can be skipped (they are then not loaded); the track goes through Use a different track instead. */
 export function skipRef(state: RelinkState, refId: string): RelinkState {
   const ref = state.refs.find((r) => r.id === refId);
-  if (!ref || ref.role !== 'media') return state;
+  if (!ref || ref.role === 'track') return state;
   const found = new Map(state.found);
   const mismatch = new Map(state.mismatch);
   const skipped = new Set(state.skipped);
@@ -106,17 +108,19 @@ export function canOpen(state: RelinkState): boolean {
   return state.refs.every((r) => r.role !== 'track' || state.found.has(r.id));
 }
 
-export function toResolution(state: RelinkState): Resolution {
+export function toResolution(state: RelinkState): FullResolution {
   let audio: Resolved | null = null;
   const media = new Map<string, Resolved>();
+  const stems = new Map<StemId, Resolved>();
   const unresolved: FileRef[] = [];
   for (const ref of state.refs) {
     const r = state.found.get(ref.id);
     if (!r) unresolved.push(ref);
     else if (ref.role === 'track') audio = audio ?? r;
+    else if (ref.role === 'stem') { if (ref.stem) stems.set(ref.stem, r); }
     else media.set(ref.id, r);
   }
-  return { audio, media, unresolved, sizeMismatch: new Map() };
+  return { audio, media, stems, unresolved, sizeMismatch: new Map() };
 }
 
 export function formatSize(bytes: number): string {
