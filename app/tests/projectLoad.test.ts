@@ -1,0 +1,136 @@
+import { describe, it, expect } from 'vitest';
+import { defaultProject } from '../src/model/types';
+import { presetReaction, newMappingId, reseedMappingIds } from '../src/model/reactionPresets';
+import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
+import { loadProject, migrate, sanitizeProject, MAX_FILE_BYTES } from '../src/project/load';
+
+const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
+const media = (id: string, kind: 'image' | 'video' = 'image') => ({ id, name: `${id}.png`, kind, tags: ['a'], inPoint: 0, outPoint: kind === 'video' ? 4 : 0, file: { size: 10, type: 'image/png', lastModified: 1 } });
+const roundTrip = (project = defaultProject, m = [media('x1'), media('x2')]) => {
+  const file = serializeProject({ name: 'My', project, view, track: { name: 't.wav', size: 100, type: 'audio/wav', lastModified: 5 }, media: m });
+  return loadProject(JSON.stringify(file));
+};
+
+describe('serialize / load round trip', () => {
+  it('a default project loads back equal (mapping ids aside)', () => {
+    const r = roundTrip();
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.project).toEqual(defaultProject);
+    expect(r.name).toBe('My');
+    expect(r.files.map((f) => f.id)).toEqual(['track', 'x1', 'x2']);
+    expect(r.files[1]).toMatchObject({ role: 'media', kind: 'image', name: 'x1.png', tags: ['a'] });
+    expect(r.view).toEqual(view);
+  });
+  it('keeps settings and drops pool ids that point at no file', () => {
+    const p = { ...defaultProject, cuts: { ...defaultProject.cuts, enabled: true, pool: ['x1', 'gone', 'x2', 'x1'] }, background: { ...defaultProject.background, mediaId: 'x2' } };
+    const r = roundTrip(p);
+    if (!r.ok) throw new Error('should load');
+    expect(r.project.cuts.pool).toEqual(['x1', 'x2']);
+    expect(r.project.background.mediaId).toBe('x2');
+    const q = roundTrip({ ...p, background: { ...p.background, mediaId: 'gone' } });
+    if (!q.ok) throw new Error('should load');
+    expect(q.project.background.mediaId).toBeNull();
+  });
+  it('current version is 1', () => expect(CURRENT_VERSION).toBe(1));
+});
+
+describe('loadProject errors', () => {
+  it('rejects bad input without throwing', () => {
+    expect(loadProject('not json').ok).toBe(false);
+    expect(loadProject('[]').ok).toBe(false);
+    expect(loadProject(JSON.stringify({ app: 'other', version: 1 })).ok).toBe(false);
+    expect(loadProject(JSON.stringify({ app: 'mvt', version: 'x' })).ok).toBe(false);
+    expect(loadProject('x'.repeat(MAX_FILE_BYTES + 1)).ok).toBe(false);
+    const newer = loadProject(JSON.stringify({ app: 'mvt', version: CURRENT_VERSION + 1 }));
+    expect(newer.ok).toBe(false);
+    if (!newer.ok) expect(newer.error).toMatch(/newer version/);
+  });
+  it('a minimal valid file loads with defaults', () => {
+    const r = loadProject(JSON.stringify({ app: 'mvt', version: 1 }));
+    expect(r.ok).toBe(true);
+    if (r.ok) { expect(r.project).toEqual(defaultProject); expect(r.files).toEqual([]); expect(r.name).toBe('Untitled'); }
+  });
+});
+
+describe('sanitizeProject', () => {
+  const none = new Set<string>();
+  it('falls back to defaults for wrong types and unknown keys', () => {
+    const p = sanitizeProject({ layoutId: 7, accent: 'red', dials: 'x', clip: [], evil: 1 }, none);
+    expect(p.layoutId).toBe(defaultProject.layoutId);
+    expect(p.accent).toBe(defaultProject.accent);
+    expect(p.dials).toEqual(defaultProject.dials);
+    expect(p.clip).toEqual(defaultProject.clip);
+    expect('evil' in p).toBe(false);
+  });
+  it('clamps numbers and rejects non-finite values', () => {
+    const p = sanitizeProject({ dials: { darken: 5, textScale: -3, position: 'center' }, clip: { start: -4, length: 99 }, tempo: { bpm: 5, offset: 0 }, cuts: { minGap: 99, seed: 1e12, enabled: true }, direction: { minGap: 0 }, waveRange: { rest: 0.95, peak: 0.1 } }, none);
+    expect(p.dials).toEqual({ darken: 1, textScale: 0.5, position: 'center' });
+    expect(p.clip).toEqual({ start: 0, length: defaultProject.clip.length });
+    expect(p.tempo).toBeNull();
+    expect(p.cuts.minGap).toBe(4);
+    expect(p.cuts.seed).toBe(1e9);
+    expect(p.direction.minGap).toBe(0.2);
+    expect(p.waveRange.rest).toBeLessThanOrEqual(0.9);
+    expect(p.waveRange.peak - p.waveRange.rest).toBeGreaterThanOrEqual(0.1 - 1e-9);
+    const q = sanitizeProject({ dials: { darken: Number.NaN, textScale: Infinity } }, none);
+    expect(q.dials.darken).toBe(defaultProject.dials.darken);
+    expect(q.dials.textScale).toBe(defaultProject.dials.textScale);
+  });
+  it('normalises a tempo offset into the bar', () => {
+    const p = sanitizeProject({ tempo: { bpm: 120, offset: 5 } }, none);
+    expect(p.tempo!.bpm).toBe(120);
+    expect(p.tempo!.offset).toBeGreaterThanOrEqual(0);
+    expect(p.tempo!.offset).toBeLessThan(2);
+  });
+  it('truncates long strings and keeps exactly two alternates', () => {
+    const p = sanitizeProject({ text: { title: 'x'.repeat(5000) }, textAlternates: ['a'] }, none);
+    expect(p.text.title.length).toBe(200);
+    expect(p.textAlternates).toEqual(['a', '']);
+  });
+  it('validates mappings, drops bad ones and de-duplicates ids', () => {
+    const good = { id: 'm5', dial: 'zoom', source: 'kick', amount: 2, curve: 'linear', attack: 0, release: 0.2, threshold: 0, invert: false };
+    const p = sanitizeProject({ reaction: { preset: 'custom', textSwap: 'bar', mappings: [good, { ...good }, { ...good, id: 'm6', dial: 'nope' }, 42] } }, none);
+    expect(p.reaction.mappings).toHaveLength(2);
+    expect(p.reaction.mappings[0].amount).toBe(1);
+    expect(new Set(p.reaction.mappings.map((m) => m.id)).size).toBe(2);
+    expect(p.reaction.textSwap).toBe('bar');
+  });
+  it('a missing reaction becomes the subtle preset', () => {
+    expect(sanitizeProject({}, none).reaction.preset).toBe('subtle');
+  });
+  it('is safe against prototype pollution', () => {
+    const text = '{"app":"mvt","version":1,"project":{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":2}},"dials":{"__proto__":{"polluted":3}}}}';
+    const r = loadProject(text);
+    expect(r.ok).toBe(true);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+  it('survives deeply nested and huge junk', () => {
+    let nested: unknown = 1;
+    for (let i = 0; i < 2000; i++) nested = { a: nested };
+    expect(() => sanitizeProject({ text: nested, reaction: nested, cuts: nested }, none)).not.toThrow();
+    const many = { reaction: { mappings: Array.from({ length: 5000 }, () => ({ id: 'a', dial: 'zoom', source: 'kick' })) } };
+    expect(sanitizeProject(many, none).reaction.mappings.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe('migrate', () => {
+  it('applies each step from `from` up to `to`', () => {
+    const table = { 1: (r: Record<string, unknown>) => ({ ...r, a: 1 }), 2: (r: Record<string, unknown>) => ({ ...r, b: 2 }) };
+    expect(migrate({}, 1, 3, table)).toEqual({ a: 1, b: 2 });
+    expect(migrate({ x: 1 }, 2, 3, table)).toEqual({ x: 1, b: 2 });
+    expect(migrate({ x: 1 }, 3, 3, table)).toEqual({ x: 1 });
+  });
+});
+
+describe('mapping id reseeding', () => {
+  it('new ids never collide with loaded ones', () => {
+    reseedMappingIds([{ id: 'm40' }, { id: 'm7' }, { id: 'custom' }]);
+    const id = newMappingId();
+    expect(Number(id.slice(1))).toBeGreaterThan(40);
+    const ids = presetReaction('punchy').mappings.map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    reseedMappingIds([{ id: 'm2' }]);
+    expect(Number(newMappingId().slice(1))).toBeGreaterThan(40); // never lowers the counter
+  });
+});

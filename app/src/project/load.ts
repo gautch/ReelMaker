@@ -1,0 +1,258 @@
+import { defaultProject } from '../model/types';
+import type { Project, Mapping, Focus, Position, Dials, RatioOverride, Tempo } from '../model/types';
+import { newMappingId, reseedMappingIds } from '../model/reactionPresets';
+import { normalizeOffset } from '../analysis/tempoMath';
+import { CURRENT_VERSION } from './schema';
+import type { FileRef, ViewState } from './schema';
+import {
+  LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, DIAL_IDS, SIGNAL_SOURCES, CURVES,
+  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES,
+} from './enums';
+
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export type LoadResult = { ok: true; name: string; project: Project; files: FileRef[]; view: ViewState } | { ok: false; error: string };
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
+// Own-property read that never follows the prototype chain or the forbidden keys.
+function get(o: unknown, key: string): unknown {
+  if (!isObj(o) || FORBIDDEN.has(key) || !Object.prototype.hasOwnProperty.call(o, key)) return undefined;
+  return o[key];
+}
+const num = (v: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+const str = (v: unknown, max: number, fallback: string): string => (typeof v === 'string' ? v.slice(0, max) : fallback);
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: T): T;
+function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: undefined): T | undefined;
+function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: T | undefined): T | undefined {
+  return list.includes(v as T) ? (v as T) : fallback;
+}
+
+function focus(v: unknown, fb: Focus): Focus {
+  return { x: num(get(v, 'x'), 0, 1, fb.x), y: num(get(v, 'y'), 0, 1, fb.y) };
+}
+
+function dials(v: unknown, fb: Dials): Dials {
+  return {
+    darken: num(get(v, 'darken'), 0, 1, fb.darken),
+    textScale: num(get(v, 'textScale'), 0.5, 2, fb.textScale),
+    position: oneOf<Position>(get(v, 'position'), POSITIONS, fb.position),
+  };
+}
+
+function overrides(v: unknown): Project['overrides'] {
+  const out: Project['overrides'] = {};
+  for (const r of RATIOS) {
+    const o = get(v, r);
+    if (!isObj(o)) continue;
+    const ov: RatioOverride = {};
+    const d = get(o, 'darken');
+    if (typeof d === 'number' && Number.isFinite(d)) ov.darken = num(d, 0, 1, 0);
+    const s = get(o, 'textScale');
+    if (typeof s === 'number' && Number.isFinite(s)) ov.textScale = num(s, 0.5, 2, 1);
+    const p = oneOf<Position>(get(o, 'position'), POSITIONS, undefined);
+    if (p) ov.position = p;
+    const f = get(o, 'focus');
+    if (isObj(f)) ov.focus = focus(f, { x: 0.5, y: 0.5 });
+    out[r] = ov;
+  }
+  return out;
+}
+
+function tempo(v: unknown): Tempo | null {
+  if (!isObj(v)) return null;
+  const bpm = get(v, 'bpm'), offset = get(v, 'offset');
+  if (typeof bpm !== 'number' || !Number.isFinite(bpm) || bpm < 40 || bpm > 300) return null;
+  if (typeof offset !== 'number' || !Number.isFinite(offset)) return null;
+  return { bpm, offset: normalizeOffset(offset, bpm) };
+}
+
+function mappings(v: unknown): Mapping[] {
+  const out: Mapping[] = [];
+  if (!Array.isArray(v)) return out;
+  const seen = new Set<string>();
+  const fresh = () => { let id = newMappingId(); while (seen.has(id)) id = newMappingId(); return id; };
+  for (const e of v) {
+    if (out.length >= 64) break;
+    if (!isObj(e)) continue;
+    const dial = oneOf(get(e, 'dial'), DIAL_IDS, undefined);
+    const source = oneOf(get(e, 'source'), SIGNAL_SOURCES, undefined);
+    if (!dial || !source) continue;
+    const rawId = get(e, 'id');
+    const id = typeof rawId === 'string' && rawId.length >= 1 && rawId.length <= 64 && !seen.has(rawId) ? rawId : fresh();
+    seen.add(id);
+    out.push({
+      id, dial, source,
+      amount: num(get(e, 'amount'), 0, 1, 0.5), curve: oneOf(get(e, 'curve'), CURVES, 'linear'),
+      attack: num(get(e, 'attack'), 0, 1, 0), release: num(get(e, 'release'), 0, 1, 0.2),
+      threshold: num(get(e, 'threshold'), 0, 0.95, 0), invert: bool(get(e, 'invert'), false),
+    });
+  }
+  return out;
+}
+
+function reaction(v: unknown): Project['reaction'] {
+  if (!isObj(v)) {
+    const d = defaultProject.reaction;
+    return { ...d, mappings: d.mappings.map((m) => ({ ...m })) };
+  }
+  return {
+    preset: oneOf(get(v, 'preset'), REACTION_PRESETS, 'custom'),
+    mappings: mappings(get(v, 'mappings')),
+    textSwap: oneOf(get(v, 'textSwap'), TEXT_SWAP_MODES, 'off'),
+  };
+}
+
+function idList(v: unknown, mediaIds: Set<string>): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(v)) return out;
+  const seen = new Set<string>();
+  for (const e of v) {
+    if (out.length >= 256) break;
+    if (typeof e === 'string' && mediaIds.has(e) && !seen.has(e)) { seen.add(e); out.push(e); }
+  }
+  return out;
+}
+
+export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
+  const d = defaultProject;
+  const text = get(raw, 'text');
+  const alt = get(raw, 'textAlternates');
+  const clip = get(raw, 'clip');
+  const bg = get(raw, 'background');
+  const wr = get(raw, 'waveRange');
+  const cuts = get(raw, 'cuts');
+  const dir = get(raw, 'direction');
+  const accent = get(raw, 'accent');
+  const mediaId = get(bg, 'mediaId');
+
+  let rest = num(get(wr, 'rest'), 0, 0.9, d.waveRange.rest);
+  let peak = num(get(wr, 'peak'), 0.2, 1, d.waveRange.peak);
+  if (peak < rest + 0.1) {
+    peak = rest + 0.1;
+    if (peak > 1) { peak = 1; rest = peak - 0.1; }
+  }
+
+  const project: Project = {
+    text: {
+      smallCaps: str(get(text, 'smallCaps'), 200, d.text.smallCaps),
+      title: str(get(text, 'title'), 200, d.text.title),
+      artist: str(get(text, 'artist'), 200, d.text.artist),
+      tempo: str(get(text, 'tempo'), 200, d.text.tempo),
+      key: str(get(text, 'key'), 200, d.text.key),
+      showTempo: bool(get(text, 'showTempo'), d.text.showTempo),
+      tempoAuto: bool(get(text, 'tempoAuto'), d.text.tempoAuto),
+    },
+    layoutId: oneOf(get(raw, 'layoutId'), LAYOUT_IDS, d.layoutId),
+    typefaceId: oneOf(get(raw, 'typefaceId'), TYPEFACE_IDS, d.typefaceId),
+    waveformStyle: oneOf(get(raw, 'waveformStyle'), WAVEFORM_STYLES, d.waveformStyle),
+    accent: typeof accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : d.accent,
+    dials: dials(get(raw, 'dials'), d.dials),
+    overrides: overrides(get(raw, 'overrides')),
+    clip: {
+      start: num(get(clip, 'start'), 0, Number.MAX_VALUE, d.clip.start),
+      length: oneOf(get(clip, 'length'), CLIP_LENGTHS, d.clip.length),
+    },
+    background: {
+      mediaId: typeof mediaId === 'string' && mediaIds.has(mediaId) ? mediaId : null,
+      focus: focus(get(bg, 'focus'), d.background.focus),
+    },
+    tempo: tempo(get(raw, 'tempo')),
+    reaction: reaction(get(raw, 'reaction')),
+    textAlternates: [0, 1].map((i) => str(Array.isArray(alt) ? alt[i] : undefined, 200, '')),
+    waveRange: { rest, peak },
+    cuts: {
+      enabled: bool(get(cuts, 'enabled'), d.cuts.enabled),
+      pool: idList(get(cuts, 'pool'), mediaIds),
+      every: oneOf(get(cuts, 'every'), CUT_EVERY, d.cuts.every),
+      minGap: num(get(cuts, 'minGap'), 0.2, 4, d.cuts.minGap),
+      order: oneOf(get(cuts, 'order'), ['sequence', 'shuffle'] as const, d.cuts.order),
+      seed: Math.round(num(get(cuts, 'seed'), 0, 1e9, d.cuts.seed)),
+      playback: oneOf(get(cuts, 'playback'), ['running', 'restart'] as const, d.cuts.playback),
+    },
+    direction: {
+      enabled: bool(get(dir, 'enabled'), d.direction.enabled),
+      every: oneOf(get(dir, 'every'), CUT_EVERY, d.direction.every),
+      minGap: num(get(dir, 'minGap'), 0.2, 4, d.direction.minGap),
+    },
+  };
+  reseedMappingIds(project.reaction.mappings);
+  return project;
+}
+
+export function migrate(
+  raw: Record<string, unknown>, from: number, to: number,
+  table: Record<number, (r: Record<string, unknown>) => Record<string, unknown>> = {},
+): Record<string, unknown> {
+  let cur = raw;
+  for (let v = from; v < to; v++) {
+    const step = table[v];
+    if (step) cur = step(cur);
+  }
+  return cur;
+}
+
+function fileRefs(v: unknown): FileRef[] {
+  const out: FileRef[] = [];
+  if (!Array.isArray(v)) return out;
+  const seen = new Set<string>();
+  for (const e of v) {
+    if (out.length >= 300) break;
+    if (!isObj(e)) continue;
+    const id = get(e, 'id'), role = get(e, 'role'), name = get(e, 'name'), type = get(e, 'type');
+    const size = get(e, 'size'), lm = get(e, 'lastModified');
+    if (typeof id !== 'string' || id.length < 1 || id.length > 64 || seen.has(id)) continue;
+    if (role !== 'track' && role !== 'media') continue;
+    if (typeof name !== 'string' || name.length > 260 || typeof type !== 'string' || type.length > 100) continue;
+    if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) continue;
+    if (typeof lm !== 'number' || !Number.isFinite(lm) || lm < 0) continue;
+    const ref: FileRef = { id, role, name, size, type, lastModified: lm };
+    if (role === 'media') {
+      const kind = oneOf(get(e, 'kind'), ['image', 'video'] as const, undefined);
+      if (!kind) continue;
+      ref.kind = kind;
+      const tags = get(e, 'tags');
+      if (Array.isArray(tags)) ref.tags = tags.filter((t): t is string => typeof t === 'string').slice(0, 50).map((t) => t.slice(0, 40));
+      const a = get(e, 'inPoint'), b = get(e, 'outPoint');
+      if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a) { ref.inPoint = a; ref.outPoint = b; }
+    }
+    seen.add(id);
+    out.push(ref);
+  }
+  return out;
+}
+
+function viewState(v: unknown): ViewState {
+  const ml = get(v, 'mutedLanes');
+  const muted = { kick: false, snare: false, hat: false };
+  for (const l of LANE_NAMES) muted[l] = bool(get(ml, l), false);
+  return { ratio: oneOf(get(v, 'ratio'), RATIOS, '9:16'), grid: oneOf(get(v, 'grid'), GRID_MODES, 'bars'), mutedLanes: muted };
+}
+
+export function loadProject(text: string): LoadResult {
+  const notProject: LoadResult = { ok: false, error: 'This is not a Reel Maker project file.' };
+  if (typeof text !== 'string') return notProject;
+  if (text.length > MAX_FILE_BYTES) return { ok: false, error: 'This file is too large to be a project.' };
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return { ok: false, error: 'This file is not valid JSON.' }; }
+  if (!isObj(parsed) || get(parsed, 'app') !== 'mvt') return notProject;
+  const version = get(parsed, 'version');
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return notProject;
+  if (version > CURRENT_VERSION) return { ok: false, error: 'This project was saved by a newer version of the app.' };
+  try {
+    const raw = migrate(parsed, version, CURRENT_VERSION);
+    const files = fileRefs(get(raw, 'files'));
+    const mediaIds = new Set(files.filter((f) => f.role === 'media').map((f) => f.id));
+    return {
+      ok: true,
+      name: str(get(raw, 'name'), 100, 'Untitled'),
+      project: sanitizeProject(get(raw, 'project'), mediaIds),
+      files,
+      view: viewState(get(raw, 'view')),
+    };
+  } catch {
+    return notProject;
+  }
+}
