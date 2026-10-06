@@ -18,6 +18,7 @@ import { transport } from '../src/audio/transport';
 import { runAnalysis, cancelAnalysis } from '../src/analysis/controller';
 import { ingestTrack, ingestMedia, decodeStem } from '../src/project/ingest';
 
+const realApplyLoaded = useStore.getState().applyLoaded;
 const file = (name: string, size: number): File => ({ name, size, type: 'audio/wav', lastModified: 5 } as unknown as File);
 const ref = (id: string, name: string, size: number, role: 'track' | 'media' = 'media'): FileRef => ({ id, role, name, size, type: 'x', lastModified: 1 });
 
@@ -335,6 +336,21 @@ describe('finishOpen', () => {
       expect(decodeStem).not.toHaveBeenCalled();
       expect(appliedStems()).toEqual({});
       expect(putSpy).toHaveBeenCalledTimes(1);
+    });
+    describe('on the real store', () => {
+      const prevStem = { id: 'bass', fileName: 'old-bass.wav', duration: 100, sampleRate: 44100, buffer: {}, peaks: {}, file: file('old-bass.wav', 1) } as never;
+      beforeEach(() => {
+        useStore.setState({ applyLoaded: realApplyLoaded, stems: { bass: prevStem } });
+      });
+      it('a late media decode failure leaves the previous stems in the store', async () => {
+        vi.mocked(ingestMedia).mockRejectedValueOnce(new Error('boom'));
+        expect(await finishOpen(loaded(stemRefs), withStems(), { template: false }, { handles })).toBe(false);
+        expect(useStore.getState().stems).toEqual({ bass: prevStem });
+      });
+      it('the template path leaves the store with no stems after applyLoaded', async () => {
+        expect(await finishOpen(loaded(stemRefs), withStems(), { template: true }, { handles })).toBe(true);
+        expect(useStore.getState().stems).toEqual({});
+      });
     });
     it('a stem decode never touches the store before applyLoaded', async () => {
       const orig = useStore.getState().setStem;

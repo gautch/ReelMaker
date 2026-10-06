@@ -176,6 +176,10 @@ describe('file refs and clip start hardening', () => {
     const out = loadProject(JSON.stringify({ ...base, files: [r('track', 'media', { kind: 'image' }), r('a', 'media', { kind: 'image' })] }));
     expect(out.ok && out.files.map((f) => f.id)).toEqual(['a']);
   });
+  it("rejects a media ref whose id starts with 'stem:' so it cannot displace a stem ref", () => {
+    const out = loadProject(JSON.stringify({ ...base, files: [r('stem:drums', 'media', { kind: 'image' }), r('x', 'stem', { stem: 'drums', name: 'd.wav' })] }));
+    expect(out.ok && out.files.map((f) => [f.id, f.role])).toEqual([['stem:drums', 'stem']]);
+  });
   it('caps clip.start at 86400', () => {
     expect(sanitizeProject({ clip: { start: 1e12, length: 30 } }, new Set()).clip.start).toBe(86400);
   });

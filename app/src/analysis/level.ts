@@ -13,7 +13,7 @@ export function buildLevel(samples: Float32Array, sampleRate: number): LevelCurv
   for (let i = 0; i < n; i++) {
     const a = i * hop;
     let sum = 0;
-    for (let k = a; k < a + window; k++) sum += samples[k] * samples[k];
+    for (let k = a; k < a + window; k++) { const x = samples[k]; if (Number.isFinite(x)) sum += x * x; }
     db[i] = 20 * Math.log10(Math.sqrt(sum / window) + 1e-6);
   }
   const out = new Float32Array(n);

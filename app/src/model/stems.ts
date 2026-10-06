@@ -6,6 +6,7 @@ export type StemLength = { kind: 'match' } | { kind: 'shorter' | 'longer'; diffS
 
 export function stemLengthStatus(mixDuration: number, stemDuration: number): StemLength {
   const diff = stemDuration - mixDuration;
+  if (!Number.isFinite(diff)) return { kind: 'match' };
   if (Math.abs(diff) <= 0.1) return { kind: 'match' };
   return { kind: diff < 0 ? 'shorter' : 'longer', diffSec: Math.abs(diff) };
 }
@@ -16,7 +17,15 @@ function mss(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function mssTenths(sec: number): string {
+  const t = Math.max(0, Math.round(sec * 10));
+  const s = Math.floor(t / 10);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${t % 10}`;
+}
+
 export function stemLengthWarning(id: StemId, mixDuration: number, stemDuration: number): string | null {
   if (stemLengthStatus(mixDuration, stemDuration).kind === 'match') return null;
-  return `${STEM_LABELS[id]} is ${mss(stemDuration)} but the mix is ${mss(mixDuration)}.`;
+  let a = mss(stemDuration), b = mss(mixDuration);
+  if (a === b) { a = mssTenths(stemDuration); b = mssTenths(mixDuration); } // a sub-second gap would read as equal
+  return `${STEM_LABELS[id]} is ${a} but the mix is ${b}.`;
 }

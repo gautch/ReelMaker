@@ -214,6 +214,7 @@ function fileRefs(v: unknown): FileRef[] {
     if (typeof id !== 'string' || id.length < 1 || id.length > 64 || seen.has(id)) continue;
     if (role !== 'track' && role !== 'media' && role !== 'stem') continue;
     if (role === 'track' ? haveTrack : id === 'track') continue; // one track; 'track' is its reserved id
+    if (role === 'media' && id.startsWith('stem:')) continue; // 'stem:<id>' is reserved for stem refs
     if (typeof name !== 'string' || name.length > 260 || typeof type !== 'string' || type.length > 100) continue;
     if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) continue;
     if (typeof lm !== 'number' || !Number.isFinite(lm) || lm < 0) continue;
