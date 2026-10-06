@@ -14,13 +14,16 @@ describe('confidenceState', () => {
 describe('progress helpers', () => {
   it('labels stages', () => {
     expect(stageLabel('spectrum')).toBe('Reading audio');
+    expect(stageLabel('stems')).toBe('Reading stems');
     expect(stageLabel('tempo')).toBe('Finding tempo');
     expect(stageLabel('hits')).toBe('Finding drum hits');
     expect(stageLabel('sections')).toBe('Finding sections');
   });
   it('combines stage progress into 0..1', () => {
     expect(overallProgress('spectrum', 0)).toBe(0);
-    expect(overallProgress('spectrum', 1)).toBeCloseTo(0.7, 10);
+    expect(overallProgress('spectrum', 1)).toBeCloseTo(0.6, 10);
+    expect(overallProgress('stems', 0)).toBeCloseTo(0.6, 10);
+    expect(overallProgress('stems', 1)).toBeCloseTo(0.7, 10);
     expect(overallProgress('tempo', 0.5)).toBeCloseTo(0.75, 10);
     expect(overallProgress('sections', 1)).toBeCloseTo(1, 10);
   });

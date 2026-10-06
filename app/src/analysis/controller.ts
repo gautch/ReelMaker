@@ -1,6 +1,7 @@
 import { useStore, type AudioState } from '../state/store';
 import { startAnalysis, type AnalysisJob } from './client';
 import { AnalysisError } from './errors';
+import type { StemId } from '../model/stems';
 
 let current: AnalysisJob | null = null;
 
@@ -21,9 +22,13 @@ function failureMessage(err: unknown): { status: string; notice: string } {
 export function runAnalysis(audio: Pick<AudioState, 'buffer'>, opts: { replaceTempo?: boolean } = {}): void {
   cancelAnalysis();
   useStore.getState().setAnalysisStatus({ state: 'running', stage: 'spectrum', fraction: 0 });
+  const stems: Partial<Record<StemId, AudioBuffer>> = {};
+  for (const [id, stem] of Object.entries(useStore.getState().stems) as [StemId, { buffer: AudioBuffer } | undefined][]) {
+    if (stem) stems[id] = stem.buffer;
+  }
   const job = startAnalysis(audio.buffer, (p) => {
     if (current === job) useStore.getState().setAnalysisStatus({ state: 'running', stage: p.stage, fraction: p.fraction });
-  });
+  }, undefined, Object.keys(stems).length ? stems : undefined);
   current = job;
   job.promise.then(
     (result) => {
@@ -36,6 +41,7 @@ export function runAnalysis(audio: Pick<AudioState, 'buffer'>, opts: { replaceTe
         s.setTempo({ bpm: result.detected.bpm, offset: result.detected.offset });
         if (opts.replaceTempo) s.setTempoUserEdited(false);
       }
+      if (result.stemNotes.length) s.setNotice(result.stemNotes[0], 'warning');
     },
     (err) => {
       if (current !== job) return;

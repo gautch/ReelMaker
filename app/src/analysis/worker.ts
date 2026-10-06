@@ -8,9 +8,9 @@ const ctx = self as unknown as {
 };
 
 ctx.onmessage = (e) => {
-  const { id, samples, sampleRate } = e.data;
+  const { id, samples, sampleRate, stems } = e.data;
   try {
-    const result = analyze(samples, sampleRate, (p) => ctx.postMessage({ type: 'progress', id, stage: p.stage, fraction: p.fraction }));
+    const result = analyze(samples, sampleRate, (p) => ctx.postMessage({ type: 'progress', id, stage: p.stage, fraction: p.fraction }), stems);
     ctx.postMessage({ type: 'result', id, result });
   } catch (err) {
     const code = err instanceof AnalysisError ? err.code : 'failed';

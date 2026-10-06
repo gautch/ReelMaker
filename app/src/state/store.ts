@@ -8,6 +8,7 @@ import { pruneFromPool } from '../cuts/edit';
 import { clipWindow } from '../model/clip';
 import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
 import type { ViewState } from '../project/schema';
+import type { StemId } from '../model/stems';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
@@ -15,11 +16,13 @@ export interface AudioState { fileName: string; duration: number; sampleRate: nu
 
 export type AnalysisStatus =
   | { state: 'idle' }
-  | { state: 'running'; stage: 'spectrum' | 'tempo' | 'hits' | 'sections'; fraction: number }
+  | { state: 'running'; stage: 'spectrum' | 'stems' | 'tempo' | 'hits' | 'sections'; fraction: number }
   | { state: 'done' }
   | { state: 'failed'; message: string };
 export type GridMode = 'none' | 'bars' | 'beats';
 export type LaneName = 'kick' | 'snare' | 'hat';
+/** Placeholder for the loaded stems (Task 3 widens the entry type to the full stem state). */
+export type StemsState = Partial<Record<StemId, { buffer: AudioBuffer }>>;
 
 interface AppState {
   project: Project;
@@ -27,6 +30,7 @@ interface AppState {
   setOverride: (ratio: Ratio, patch: RatioOverride) => void;
   clearOverride: (ratio: Ratio, keys: (keyof RatioOverride)[]) => void;
   audio: AudioState | null; setAudio: (a: AudioState | null) => void;
+  stems: StemsState;
   media: MediaItem[]; addMedia: (items: MediaItem[]) => void; removeMedia: (id: string) => void;
   updateMedia: (id: string, patch: Partial<Pick<MediaItem, 'tags' | 'inPoint' | 'outPoint'>>) => void;
   ratio: Ratio; setRatio: (r: Ratio) => void;
@@ -81,6 +85,7 @@ export const useStore = create<AppState>((set) => ({
     return { project: { ...s.project, overrides } };
   }),
   audio: null, setAudio: (audio) => set({ audio }),
+  stems: {},
   media: NO_MEDIA,
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),
   removeMedia: (id) => set((s) => {
