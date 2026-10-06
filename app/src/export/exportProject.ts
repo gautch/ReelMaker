@@ -1,4 +1,5 @@
 import { waveformLevels } from '../audio/peaks';
+import { peaksForWaveform } from '../audio/waveSource';
 import { frameState } from '../engine/frameState';
 import { createPlanner } from '../cuts/plan';
 import { backgroundAt } from '../cuts/schedule';
@@ -29,8 +30,8 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const w = clipWindow(project, audio.duration);
   const dur = w.duration;
   const clipStart = w.start;
-  const columns = waveformLevels(audio.peaks, clipStart, dur, WAVE_COLUMNS, project.waveRange);
-  const analysis = useStore.getState().analysis; // captured once so the whole export uses one analysis
+  const { analysis, stems } = useStore.getState(); // captured once so the whole export uses one analysis
+  const columns = waveformLevels(peaksForWaveform(project.waveformSource, audio.peaks, stems), clipStart, dur, WAVE_COLUMNS, project.waveRange);
   // The cut plan is built once from the same analysis so every ratio cuts on the same frames as the preview.
   const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur);
   // The direction clock uses the same inputs as the preview, so reversed stretches land on the same frames.

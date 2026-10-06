@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './timeline.css';
 import { transport } from '../../audio/transport';
-import { clipPeaks } from '../../audio/peaks';
+import { clipPeaks, type Peaks } from '../../audio/peaks';
 import { barIndexAt, barLength } from '../../analysis/tempoMath';
 import type { DrumLane } from '../../analysis/types';
 import { clipWindow, snapClipStart, snapStartToBars } from '../../model/clip';
@@ -10,12 +10,13 @@ import { useStore, type GridMode } from '../../state/store';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
-import { gridLines, sectionColorVar, sectionRects, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
+import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const RULER_H = 22;
 const LANE_H = 34;
+const STEM_LANE_H = 26;
 const LANES: { name: DrumLane; label: string; color: string }[] = [
   { name: 'kick', label: 'KICK', color: '--viz-lane-kick' },
   { name: 'snare', label: 'SNARE', color: '--viz-lane-snare' },
@@ -37,6 +38,10 @@ export function Timeline() {
   const direction = useStore((s) => s.project.direction);
   const hasVideo = useStore((s) => s.media.some((m) => m.kind === 'video'));
   const showFlips = direction.enabled && hasVideo;
+  const stems = useStore((s) => s.stems);
+  const showStemLanes = useStore((s) => s.showStemLanes);
+  const setShowStemLanes = useStore((s) => s.setShowStemLanes);
+  const stemRows = useMemo(() => stemLanes(stems), [stems]);
   const area = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLDivElement>(null);
@@ -242,6 +247,18 @@ export function Timeline() {
     ctx.globalAlpha = 1;
     for (const x of visibleCutTicks(flips, vp, w)) ctx.fillRect(x - 1, 6, 2, h - 12);
   };
+  // read-only stem waveform, drawn like the MIX lane from that stem's own peaks
+  const drawStem = (peaks: Peaks) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const cols = clipPeaks(peaks, vp.start, vp.span, w);
+    const on = cssVar('--viz-wave'), off = cssVar('--viz-wave-dim');
+    const mid = h / 2, maxH = h - 4;
+    for (let x = 0; x < w; x++) {
+      const t = xToTime(x, vp, w);
+      ctx.fillStyle = t >= win.start && t <= win.start + win.duration ? on : off;
+      const bh = Math.max(1, cols[x] * maxH);
+      ctx.fillRect(x, mid - bh / 2, 1, bh);
+    }
+  };
   const GRID_MODES: { id: GridMode; label: string }[] = [{ id: 'none', label: 'None' }, { id: 'bars', label: 'Bars' }, { id: 'beats', label: 'Beats' }];
 
   return (
@@ -256,6 +273,9 @@ export function Timeline() {
             </div>
             <span>{tempo.bpm} BPM{' \u00b7 '}4/4{' \u00b7 '}{totalBars} bars</span>
           </>
+        )}
+        {stemRows.length > 0 && (
+          <button className="chip" aria-pressed={showStemLanes} onClick={(e) => { setShowStemLanes(!showStemLanes); e.currentTarget.blur(); }}>Stems</button>
         )}
         <span className="hint">Click or drag to scrub{' \u00b7 '}Ctrl + wheel to zoom{' \u00b7 '}Space to play</span>
         <button className="btn ghost grow" onClick={(e) => { setVp((v) => zoomViewport(v, 0.5, zoomAnchor(v), total)); e.currentTarget.blur(); }}>Zoom in</button>
@@ -299,6 +319,18 @@ export function Timeline() {
               <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawTicks(l.name, l.color)} deps={[analysis, muted[l.name], vp]} /></div>
             </div>
           ))}
+
+          {showStemLanes && stemRows.length > 0 && (
+            <div className="tl-lane-row" style={{ display: 'contents' }}>
+              <div className="tl-group">STEMS</div>
+              {stemRows.map((l) => (
+                <div className="tl-lane-row" key={l.id} style={{ display: 'contents' }}>
+                  <div className="tl-lab">{l.label}</div>
+                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={STEM_LANE_H} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="tl-over">
             <div ref={clipEl} className="tl-clip">

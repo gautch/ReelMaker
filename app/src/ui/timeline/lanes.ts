@@ -1,5 +1,7 @@
 import type { Hit, SectionGuess, SectionLabel } from '../../analysis/types';
 import { barLength, barTimes, beatLength, beatTimes, nearestBar } from '../../analysis/tempoMath';
+import type { Peaks } from '../../audio/peaks';
+import { STEM_IDS, STEM_LABELS, type StemId } from '../../model/stems';
 import type { Tempo } from '../../model/types';
 import type { GridMode } from '../../state/store';
 import { timeToX, type Viewport } from './viewport';
@@ -74,3 +76,15 @@ const COLORS: Record<SectionLabel, string> = {
   drop: '--viz-section-drop', chorus: '--viz-section-drop',
 };
 export const sectionColorVar = (label: SectionLabel) => COLORS[label];
+
+export interface StemLane { id: StemId; label: string; peaks: Peaks }
+
+/** One read-only lane per loaded stem, in stem order. */
+export function stemLanes(stems: Partial<Record<StemId, { peaks: Peaks }>>): StemLane[] {
+  const out: StemLane[] = [];
+  for (const id of STEM_IDS) {
+    const s = stems[id];
+    if (s) out.push({ id, label: STEM_LABELS[id].toUpperCase(), peaks: s.peaks });
+  }
+  return out;
+}
