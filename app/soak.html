@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Render soak test</title></head>
+  <body style="font-family: monospace; padding: 24px">
+    <h1>Long-render soak test</h1>
+    <p>Builds a synthetic project (generated song, images and a short video) and runs the real export into a counting sink. Dev tool; open in Chrome or Edge.</p>
+    <p>
+      <label>Seconds <input id="secs" type="number" value="240" min="8" style="width: 6em" /></label>
+      <label>FPS <select id="fps"><option>30</option><option>60</option></select></label>
+      <label>Ratio <select id="ratio"><option>9:16</option><option>16:9</option></select></label>
+    </p>
+    <p>
+      <label><input id="cuts" type="checkbox" checked /> Cuts every bar</label>
+      <label><input id="direction" type="checkbox" checked /> Direction every 2 bars (needs the video)</label>
+      <label><input id="heavy" type="checkbox" checked /> Heavy reactions</label>
+      <label><input id="video" type="checkbox" checked /> Generate a video</label>
+      <label>keyframe every <input id="keyframe" type="number" value="1000" min="0" style="width: 5em" /> ms (0 = encoder default)</label>
+      <label><input id="opfs" type="checkbox" checked /> Write to the private file system (real disk writes)</label>
+    </p>
+    <button id="run">Run</button>
+    <button id="cancel" disabled>Cancel</button>
+    <pre id="status"></pre>
+    <pre id="out"></pre>
+    <script type="module" src="/src/soak/main.ts"></script>
+  </body>
+</html>
