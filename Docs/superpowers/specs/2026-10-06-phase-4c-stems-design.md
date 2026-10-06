@@ -109,7 +109,7 @@ What was actually built and measured. Where this differs from the sections above
 - `stems` is a `Partial<Record<StemId, StemState>>` (id, fileName, duration, sampleRate, buffer, peaks, file, optional handle). Every change makes a new object.
 - `setStem(id, null)` for an absent stem and `clearStems()` with no stems return the same state (no change, no dirty flag, no re-render).
 - Replacing the mix keeps the stems; opening a project replaces them. `showStemLanes` is a view toggle and is not part of dirty.
-- Dirty baseline: `cleanStems` is set by `markClean` and `applyLoaded`; dirty is true when project, name, media or stems differ from their baseline (identity). The session draft watcher includes stems in its dirty test, baseline-moved check and change check. `saveProject` snapshots stems, only treats the save as current if the stems are unchanged during the write, and otherwise keeps the session dirty with `cleanStems` set to the written stems.
+- Dirty baseline: `cleanStemFiles` (the File of each stem, not the buffers) is set by `markClean` and `applyLoaded`; dirty is true when project, name or media differ by identity or when `sameStemFiles(stems, cleanStemFiles)` is false (same ids, same File each). The session draft watcher includes stems in its dirty test, baseline-moved check and change check. `saveProject` snapshots stems, only treats the save as current if the stems are unchanged during the write, and otherwise keeps the session dirty with `cleanStemFiles` set to the written stems' files.
 
 ### Audio tab
 
@@ -139,6 +139,17 @@ What was actually built and measured. Where this differs from the sections above
 - `ui/panels/tempoView.ts` changed (stage label and weights, above); its test was adjusted.
 - `STEM_IDS` (model) and `STEM_ID_LIST` (project enums) are separate lists; a test pins them to the same members and order.
 
+### Review fix wave (resolved)
+
+- I1 (memory): the dirty baseline no longer holds the StemsState, so a removed or replaced stem's buffer is released at once (see the dirty baseline above). A test checks that no store field reaches a removed stem.
+- I2: a drums stem shorter than 90% of the mix is not usable; the mix is used with the note "The drums stem is too short compared with the mix; using the mix." Drum hits past the mix end are dropped when the drums stem is longer.
+- M1: removing a stem (or Clear stems) also removes its level curve from the stored analysis at once, so a mapping on it stops reacting before re-analysis finishes. Hits and tempo source stay until re-analysis.
+- M2: progress weights with stems apply only when a drums stem is loaded; M3: the "from drums stem / from the mix" line shows only for a detected (not user-set) tempo and when a stem is loaded.
+- M4: a generation counter per stem row (`state/stemGeneration.ts`) is bumped when a load starts, by `setStem`, `clearStems` and `applyLoaded`; a decode whose counter moved is dropped (no stem, no analysis, no notice). The newest load into a row wins.
+- M5: replacing the mix while stems are loaded shows "Stems from the previous track are still loaded. Clear stems if they belong to another song."; the same stem note is not shown again for the same stem files.
+- M6 (deviation from the Errors section): a silent non-drums stem is loaded with an all-zero level curve and no notice; only a silent drums stem gets a note.
+- Memory estimate: about 0.46 GB steady with the mix plus four 4-minute stems, about 0.7 GB at the peak while analysing; a 4 GB machine may struggle.
+
 ### Follow-ups
 
 - Per-stem frequency bands (low/mid/high per stem).
@@ -148,3 +159,5 @@ What was actually built and measured. Where this differs from the sections above
 - Real analysis cost with four stems, to be measured by the user (the numbers above are for one drums stem).
 - Decoded stem buffers stay in memory (about 60-90 MB each for a normal song), so four stems add 250-350 MB on top of the mix.
 - The loose ends from earlier phases (Phase 3) are still open.
+- Debounce re-analysis by about 250 ms after a stem change.
+- Cache the mono render per stem buffer so re-analysis does not redo it.
