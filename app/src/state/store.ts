@@ -1,16 +1,17 @@
 import { create } from 'zustand';
 import type { MediaItem } from '../media/mediaTypes';
-import { releaseMedia } from '../media/sources';
+import { releaseMedia, retainMedia } from '../media/sources';
 import type { Peaks } from '../audio/peaks';
 import type { AnalysisResult } from '../analysis/types';
 import { formatBpm } from '../analysis/tempoMath';
 import { pruneFromPool } from '../cuts/edit';
 import { clipWindow } from '../model/clip';
 import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
+import type { ViewState } from '../project/schema';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
-export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer }
+export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer; file: File; handle?: FileSystemFileHandle }
 
 export type AnalysisStatus =
   | { state: 'idle' }
@@ -43,6 +44,13 @@ interface AppState {
   beginNewTrack: () => void;
   grid: GridMode; setGrid: (g: GridMode) => void;
   mutedLanes: Record<LaneName, boolean>; toggleLane: (lane: LaneName) => void;
+  projectName: string; setProjectName: (n: string) => void;
+  /** The project as of the last open or save; `dirty` is `project !== cleanProject` (kept in sync by a subscription). */
+  cleanProject: Project | null;
+  dirty: boolean;
+  markClean: () => void;
+  /** Replaces the session with an opened project in one step; leaves the store clean. */
+  applyLoaded: (args: { project: Project; name: string; view: ViewState; audio: AudioState | null; media: MediaItem[] }) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -92,4 +100,27 @@ export const useStore = create<AppState>((set) => ({
   grid: 'bars', setGrid: (grid) => set({ grid }),
   mutedLanes: { kick: false, snare: false, hat: false },
   toggleLane: (lane) => set((s) => ({ mutedLanes: { ...s.mutedLanes, [lane]: !s.mutedLanes[lane] } })),
+  projectName: '', setProjectName: (projectName) => set({ projectName }),
+  cleanProject: defaultProject,
+  dirty: false,
+  markClean: () => set((s) => ({ cleanProject: s.project, dirty: false })),
+  applyLoaded: ({ project, name, view, audio, media }) => set((s) => {
+    const kept = new Set(media);
+    const before = new Set(s.media);
+    // release what the opened project drops (or replaces under the same id); ids it brings back may have been released before
+    for (const m of s.media) if (!kept.has(m)) releaseMedia(m.id);
+    for (const m of media) if (!before.has(m)) retainMedia(m.id);
+    return {
+      project, projectName: name, ratio: view.ratio, grid: view.grid, mutedLanes: { ...view.mutedLanes },
+      audio, media,
+      analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: project.tempo !== null,
+      notice: null, noticeKind: 'error',
+      cleanProject: project, dirty: false,
+    };
+  }),
 }));
+
+useStore.subscribe((s) => {
+  const dirty = s.project !== s.cleanProject;
+  if (dirty !== s.dirty) useStore.setState({ dirty });
+});

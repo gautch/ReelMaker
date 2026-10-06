@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import './panels.css';
 import { patchCuts, reshuffle, togglePool } from '../../cuts/edit';
 import { createPlanner, summarizePlan, usablePool } from '../../cuts/plan';
 import { createClockPlanner, summarizeFlips } from '../../direction/clock';
 import { cropTightness } from '../../media/crop';
-import { filesFromDataTransfer, importFiles } from '../../media/import';
+import { filesFromDataTransfer, type ImportOptions } from '../../media/import';
 import { preloadImage } from '../../media/sources';
 import { clipWindow } from '../../model/clip';
 import { previewSize } from '../../model/ratio';
+import { ingestMedia } from '../../project/ingest';
+import { pickMedia } from '../../project/pickers';
 import type { Cuts, Direction } from '../../model/types';
 import { useStore } from '../../state/store';
 import { RailSlider } from '../controls/RailSlider';
@@ -36,15 +38,28 @@ export function BackgroundPanel() {
   const selectedId = project.background.mediaId;
   const [tag, setTag] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const picking = useRef(false);
   const selected = media.find((m) => m.id === selectedId) ?? null;
   const allTags = useMemo(() => Array.from(new Set(media.flatMap((m) => m.tags))).sort(), [media]);
   const activeTag = tag && allTags.includes(tag) ? tag : null;
 
-  async function ingest(files: File[]) {
-    const { items, rejected } = await importFiles(files);
+  async function ingest(files: File[], opts?: ImportOptions) {
+    const { items, rejected } = await ingestMedia(files, opts);
     addMedia(items);
     if (items.length && !selectedId) select(items[0].id, items);
     if (rejected.length) setNotice(rejected.map((r) => `${r.name}: ${r.reason}`).join(' '), 'error');
+  }
+  async function choose() {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      const picked = await pickMedia();
+      if (picked === undefined) fileInput.current?.click();
+      else if (picked) void ingest(picked.files, { handles: picked.handles });
+    } finally {
+      picking.current = false;
+    }
   }
   function select(id: string, from = media) {
     const item = from.find((m) => m.id === id);
@@ -90,9 +105,9 @@ export function BackgroundPanel() {
         >
           <h3>{media.length ? 'Add more' : 'Add images or video'}</h3>
           <p>Drop files or a whole folder. Nothing is uploaded.</p>
-          <label className="btn" style={{ display: 'inline-block' }}>
+          <label className="btn" style={{ display: 'inline-block' }} onClick={(e) => { if (e.target === fileInput.current) return; e.preventDefault(); void choose(); }}>
             Choose files
-            <input type="file" multiple accept="image/*,video/*" hidden onChange={(e) => { void ingest(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+            <input ref={fileInput} type="file" multiple accept="image/*,video/*" hidden onChange={(e) => { void ingest(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
           </label>
         </div>
         {allTags.length > 0 && (

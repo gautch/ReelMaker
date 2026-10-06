@@ -18,7 +18,7 @@ function failureMessage(err: unknown): { status: string; notice: string } {
   return { status, notice: "Couldn't detect tempo. Type a BPM." };
 }
 
-export function runAnalysis(audio: AudioState, opts: { replaceTempo?: boolean } = {}): void {
+export function runAnalysis(audio: Pick<AudioState, 'buffer'>, opts: { replaceTempo?: boolean } = {}): void {
   cancelAnalysis();
   useStore.getState().setAnalysisStatus({ state: 'running', stage: 'spectrum', fraction: 0 });
   const job = startAnalysis(audio.buffer, (p) => {

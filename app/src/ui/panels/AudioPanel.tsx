@@ -1,54 +1,49 @@
 import { useRef, useState } from 'react';
 import './panels.css';
-import { decodeAudioFile } from '../../audio/decode';
-import { transport } from '../../audio/transport';
-import { availableLengths, snapClipStart, clipDuration } from '../../model/clip';
 import { formatTime } from '../../model/format';
-import { defaultProject } from '../../model/types';
-import { useStore, type AudioState } from '../../state/store';
-import { runAnalysis, cancelAnalysis } from '../../analysis/controller';
+import { useStore } from '../../state/store';
+import { ingestTrack } from '../../project/ingest';
+import { fileFromDrop, pickAudio } from '../../project/pickers';
 import { TempoPanel } from './TempoPanel';
 
 export function AudioPanel() {
   const audio = useStore((s) => s.audio);
-  const setAudio = useStore((s) => s.setAudio);
-  const setNotice = useStore((s) => s.setNotice);
-  const updateProject = useStore((s) => s.updateProject);
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  const picking = useRef(false);
 
-  async function load(file: File) {
+  async function load(file: File, handle?: FileSystemFileHandle) {
     setBusy(true);
     try {
-      transport.pause();
-      const { buffer, peaks } = await decodeAudioFile(file, transport.ctx);
-      transport.load(buffer);
-      const state: AudioState = { fileName: file.name, duration: buffer.duration, sampleRate: buffer.sampleRate, peaks, buffer };
-      const prevName = useStore.getState().audio?.fileName;
-      cancelAnalysis();
-      useStore.getState().beginNewTrack();
-      setAudio(state);
-      const titleOf = (n: string) => n.replace(/\.[^.]+$/, '');
-      const title = titleOf(file.name);
-      // follow the file name unless the user has typed their own title
-      const autoTitles = [defaultProject.text.title, ...(prevName ? [titleOf(prevName)] : [])];
-      updateProject((p) => {
-        const lengths = availableLengths(buffer.duration);
-        const length = lengths.includes(p.clip.length) ? p.clip.length : lengths[lengths.length - 2] ?? 'full';
-        const start = snapClipStart(p.clip.start, clipDuration(length, buffer.duration), buffer.duration);
-        return {
-          ...p, clip: { start, length },
-          text: autoTitles.includes(p.text.title) ? { ...p.text, title } : p.text,
-        };
-      });
-      runAnalysis(state);
-      setNotice(null);
+      await ingestTrack(file, handle);
     } catch {
-      setNotice(`Couldn't read "${file.name}". Try a WAV, MP3, M4A or FLAC file.`, 'error');
+      // ingestTrack has already shown the notice
     } finally {
       setBusy(false);
     }
+  }
+
+  async function choose() {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      const picked = await pickAudio();
+      if (picked === undefined) input.current?.click();
+      else if (picked) void load(picked.file, picked.handle);
+    } finally {
+      picking.current = false;
+    }
+  }
+
+  function drop(dt: DataTransfer) {
+    const item = Array.from(dt.items).find((i) => i.kind === 'file');
+    const fallback = dt.files[0];
+    const pending = item ? fileFromDrop(item) : Promise.resolve(null);
+    void pending.then((r) => {
+      if (r) void load(r.file, r.handle);
+      else if (fallback) void load(fallback);
+    });
   }
 
   return (
@@ -60,7 +55,7 @@ export function AudioPanel() {
           className={`empty dropzone ${over ? 'over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }}
           onDragLeave={() => setOver(false)}
-          onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void load(f); }}
+          onDrop={(e) => { e.preventDefault(); setOver(false); drop(e.dataTransfer); }}
         >
           {audio ? (
             <>
@@ -73,7 +68,7 @@ export function AudioPanel() {
               <p>Drop your final mix here. It stays on this machine.</p>
             </>
           )}
-          <button className="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Reading\u2026' : audio ? 'Replace audio' : 'Choose audio file'}</button>
+          <button className="btn" disabled={busy} onClick={() => void choose()}>{busy ? 'Reading\u2026' : audio ? 'Replace audio' : 'Choose audio file'}</button>
           <input ref={input} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ''; }} />
         </div>
       </div>

@@ -97,6 +97,17 @@ describe('runAnalysis', () => {
     expect(useStore.getState().notice).toBe('This track is silent. Type a BPM.');
   });
 
+  it('keeps the tempo of a loaded project', async () => {
+    const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
+    useStore.getState().applyLoaded({ project: { ...defaultProject, tempo: { bpm: 97, offset: 0.3 } }, name: 'p', view, audio: null, media: [] });
+    runAnalysis(audio);
+    jobs[0].resolve(result(140));
+    await tick();
+    expect(useStore.getState().project.tempo).toEqual({ bpm: 97, offset: 0.3 });
+    expect(useStore.getState().analysis?.detected.bpm).toBe(140);
+    expect(useStore.getState().dirty).toBe(false);
+  });
+
   it('cancelAnalysis does not report an error', async () => {
     runAnalysis(audio);
     cancelAnalysis();
