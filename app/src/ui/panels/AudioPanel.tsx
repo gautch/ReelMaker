@@ -49,21 +49,23 @@ function StemRow({ id, disabled }: { id: StemId; disabled: boolean }) {
   };
   const { input, choose } = useChooser(load);
   const status = stemStatusText(id, mixDuration, stem);
+  const label = STEM_LABELS[id];
   const off = disabled || busy;
   return (
     <div
       className={`stem-row ${over ? 'over' : ''}`}
-      onDragOver={(e) => { if (off) return; e.preventDefault(); setOver(true); }}
+      // Always take the drop (a file dropped on a disabled row must not navigate away from the app).
+      onDragOver={(e) => { e.preventDefault(); if (!off) setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); if (!off) dropFile(e.dataTransfer, load); }}
     >
       <div className="stem-head">
-        <span className="stem-label">{STEM_LABELS[id]}</span>
-        <button className="btn ghost stem-btn" disabled={off} onClick={() => void choose()}>{busy ? 'Reading\u2026' : stem ? 'Replace' : 'Choose'}</button>
-        {stem && <button className="btn ghost stem-btn" disabled={off} onClick={() => removeStem(id)}>Remove</button>}
+        <span className="stem-label">{label}</span>
+        <button className="btn ghost stem-btn" disabled={off} aria-label={`${stem ? 'Replace' : 'Choose'} ${label} stem`} onClick={() => void choose()}>{busy ? 'Reading\u2026' : stem ? 'Replace' : 'Choose'}</button>
+        {stem && <button className="btn ghost stem-btn" disabled={off} aria-label={`Remove ${label} stem`} onClick={() => removeStem(id)}>Remove</button>}
       </div>
-      <p className={`kv stem-status ${status.warning ? 'warn' : ''}`}>{status.text}</p>
-      <input ref={input} type="file" accept="audio/*" hidden aria-label={`${STEM_LABELS[id]} stem file`} onChange={(e) => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = ''; }} />
+      <p className={`kv stem-status ${status.warning ? 'warn' : ''}`} aria-live="polite">{status.text}</p>
+      <input ref={input} type="file" accept="audio/*" hidden aria-label={`${label} stem file`} onChange={(e) => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = ''; }} />
     </div>
   );
 }

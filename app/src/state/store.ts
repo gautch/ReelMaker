@@ -94,11 +94,12 @@ export const useStore = create<AppState>((set) => ({
   audio: null, setAudio: (audio) => set({ audio }),
   stems: NO_STEMS,
   setStem: (id, stem) => set((s) => {
+    if (!stem && !(id in s.stems)) return s;
     const stems = { ...s.stems };
     if (stem) stems[id] = stem; else delete stems[id];
     return { stems };
   }),
-  clearStems: () => set({ stems: {} }),
+  clearStems: () => set((s) => (Object.keys(s.stems).length ? { stems: {} } : s)),
   showStemLanes: true, setShowStemLanes: (showStemLanes) => set({ showStemLanes }),
   media: NO_MEDIA,
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),

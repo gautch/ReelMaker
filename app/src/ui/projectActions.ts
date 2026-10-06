@@ -128,14 +128,14 @@ export async function saveProject(saveAs: boolean): Promise<void> {
   useProjectFlow.setState({ busy: true });
   try {
     const s = useStore.getState();
-    const snap = { project: s.project, name: s.projectName, media: s.media };
+    const snap = { project: s.project, name: s.projectName, media: s.media, stems: s.stems };
     const file = buildProjectFile({ ...s, projectName: s.projectName.trim() || 'Untitled' });
     const res = await saveProjectFile(file, { handle: saveAs ? undefined : useProjectFlow.getState().fileHandle, saveAs });
     if (!res) return;
     const now = useStore.getState();
     // Only what was written becomes the clean baseline; an edit made while writing stays unsaved (and keeps its pending draft).
-    const current = now.project === snap.project && now.projectName === snap.name && now.media === snap.media;
-    if (current) now.markClean(); else useStore.setState({ cleanProject: snap.project, cleanName: snap.name, cleanMedia: snap.media });
+    const current = now.project === snap.project && now.projectName === snap.name && now.media === snap.media && now.stems === snap.stems;
+    if (current) now.markClean(); else useStore.setState({ cleanProject: snap.project, cleanName: snap.name, cleanMedia: snap.media, cleanStems: snap.stems });
     const first = !useProjectFlow.getState().savedOnce;
     useProjectFlow.setState({ fileHandle: res.handle, savedOnce: true });
     if (first) now.setNotice(FIRST_SAVE_NOTE, 'success');

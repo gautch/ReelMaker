@@ -16,7 +16,8 @@ vi.mock('../src/analysis/client', () => ({
 }));
 
 import { runAnalysis, cancelAnalysis } from '../src/analysis/controller';
-import { useStore } from '../src/state/store';
+import { useStore, type StemState } from '../src/state/store';
+import type { StemId } from '../src/model/stems';
 import { defaultProject } from '../src/model/types';
 
 const result = (bpm: number): AnalysisResult => ({
@@ -27,6 +28,7 @@ const result = (bpm: number): AnalysisResult => ({
 });
 const audio = { fileName: 'a.wav', duration: 100, sampleRate: 44100, peaks: { data: new Float32Array(0), perSecond: 100 }, buffer: {} as AudioBuffer };
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const stemOf = (id: StemId, buffer: AudioBuffer): StemState => ({ id, fileName: `${id}.wav`, duration: buffer.duration, sampleRate: 44100, buffer, peaks: { data: new Float32Array(0), perSecond: 100 }, file: {} as File });
 
 beforeEach(() => {
   jobs.length = 0;
@@ -124,7 +126,7 @@ describe('runAnalysis', () => {
   it('passes the loaded stem buffers to the analysis', () => {
     const drums = { duration: 100 } as AudioBuffer;
     const bass = { duration: 99 } as AudioBuffer;
-    useStore.setState({ stems: { drums: { buffer: drums } as never, bass: { buffer: bass } as never } });
+    useStore.setState({ stems: { drums: stemOf('drums', drums), bass: stemOf('bass', bass) } });
     runAnalysis(audio);
     expect(jobs[0].stems).toEqual({ drums, bass });
     expect((jobs[0].stems as Record<string, AudioBuffer>).drums).toBe(drums);

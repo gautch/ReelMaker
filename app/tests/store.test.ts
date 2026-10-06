@@ -265,6 +265,23 @@ describe('stems in the store', () => {
     expect(Object.keys(useStore.getState().stems)).toEqual(['bass']);
     expect('drums' in useStore.getState().stems).toBe(false);
   });
+  it('removing an absent stem or clearing no stems changes nothing', () => {
+    useStore.getState().setStem('bass', stem('bass'));
+    useStore.getState().markClean();
+    const before = useStore.getState();
+    useStore.getState().setStem('drums', null);
+    expect(useStore.getState()).toBe(before);
+    useStore.getState().clearStems();
+    useStore.getState().setStem('bass', null);
+    const empty = useStore.getState().stems;
+    useStore.getState().markClean();
+    const cleanState = useStore.getState();
+    useStore.getState().clearStems();
+    useStore.getState().setStem('bass', null);
+    expect(useStore.getState()).toBe(cleanState);
+    expect(useStore.getState().stems).toBe(empty);
+    expect(useStore.getState().dirty).toBe(false);
+  });
   it('clearStems removes every stem', () => {
     useStore.getState().setStem('drums', stem('drums'));
     useStore.getState().setStem('bass', stem('bass'));
@@ -279,6 +296,7 @@ describe('stems in the store', () => {
     expect(useStore.getState().cleanStems).toBe(useStore.getState().stems);
     useStore.getState().setStem('drums', null);
     expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().setStem('bass', stem('bass'));
     useStore.getState().markClean();
     useStore.getState().clearStems();
     expect(useStore.getState().dirty).toBe(true);
