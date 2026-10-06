@@ -159,7 +159,7 @@ export function Timeline() {
       const el = e.target as HTMLElement;
       if (el.closest('input, select, textarea, button, [role="slider"]')) return;
       if (useStore.getState().exporting) return;
-      if (e.code === 'Space') { e.preventDefault(); if (transport.isPlaying) transport.pause(); else void transport.play(); }
+      if (e.code === 'Space') { e.preventDefault(); if (!useStore.getState().audio) return; if (transport.isPlaying) transport.pause(); else void transport.play(); }
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
         const step = (e.shiftKey ? 5 : 0.5) * (e.code === 'ArrowLeft' ? -1 : 1);

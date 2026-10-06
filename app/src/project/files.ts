@@ -153,9 +153,9 @@ export async function finishOpen(
       }
     } else {
       // No track to load: stop the previous track's analysis (it would write its tempo into the opened project)
-      // and playback. The transport has no unload API, so its old buffer stays loaded but silent and unused.
+      // and playback, and unload the old buffer so Space cannot play it.
       cancelAnalysis();
-      transport.pause();
+      transport.unload();
     }
     const mediaRefs = loaded.files.filter((r) => r.role === 'media');
     const toImport = mediaRefs.filter((r) => resolution.media.has(r.id));
@@ -173,10 +173,7 @@ export async function finishOpen(
     const unreadable = imported.rejected.map((r) => r.name);
     const missingCount = mediaRefs.length - toImport.length + (hadTrackRef && !resolution.audio ? 1 : 0);
     if (missingCount > 0 || unreadable.length > 0) {
-      const parts: string[] = [];
-      if (missingCount > 0) parts.push(`${missingCount} missing`);
-      if (unreadable.length > 0) parts.push(`${unreadable.join(', ')} could not be read`);
-      store.setNotice(`Opened with ${parts.join('; ')}.`, 'warning');
+      store.setNotice(`Opened${missingCount ? ` with ${missingCount} missing` : ''}${unreadable.length ? `${missingCount ? '; ' : ', but '}${unreadable.join(', ')} could not be read` : ''}.`, 'warning');
     }
     if (audio) {
       watchPostOpenTempo();

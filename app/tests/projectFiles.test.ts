@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../src/audio/transport', () => ({ transport: { load: vi.fn(), pause: vi.fn() } }));
+vi.mock('../src/audio/transport', () => ({ transport: { load: vi.fn(), pause: vi.fn(), unload: vi.fn() } }));
 vi.mock('../src/analysis/controller', () => ({ runAnalysis: vi.fn(), cancelAnalysis: vi.fn() }));
 vi.mock('../src/project/ingest', () => ({ ingestTrack: vi.fn(), ingestMedia: vi.fn() }));
 
@@ -220,7 +220,14 @@ describe('finishOpen', () => {
     vi.mocked(ingestMedia).mockImplementationOnce((async () => ({ items: [mkItem('a')], rejected: [{ name: 'b.png', reason: 'x' }] })) as never);
     await finishOpen(loaded(refs), full(), { template: false }, { handles });
     expect(applied().project.cuts.pool).toEqual(['a']);
-    expect(useStore.getState().notice).toBe('Opened with b.png could not be read.');
+    expect(useStore.getState().notice).toBe('Opened, but b.png could not be read.');
+  });
+  it('reports missing and unreadable files together', async () => {
+    const res = full();
+    res.media.delete('a');
+    vi.mocked(ingestMedia).mockImplementationOnce((async () => ({ items: [], rejected: [{ name: 'b.png', reason: 'x' }] })) as never);
+    await finishOpen(loaded(refs), res, { template: false }, { handles });
+    expect(useStore.getState().notice).toBe('Opened with 1 missing; b.png could not be read.');
   });
   it('the template path retitles from the new track file name and clears the tempo', async () => {
     vi.mocked(ingestTrack).mockImplementationOnce((async () => ({ ...(audioState as object), fileName: 'Fresh Song.wav' })) as never);
@@ -234,7 +241,7 @@ describe('finishOpen', () => {
     await finishOpen(loaded(refs), res, { template: false }, { handles });
     expect(log[0]).toBe('cancel');
     expect(log.indexOf('cancel')).toBeLessThan(log.indexOf('apply'));
-    expect(transport.pause).toHaveBeenCalled();
+    expect(transport.unload).toHaveBeenCalled();
     expect(ingestTrack).not.toHaveBeenCalled();
     expect(runAnalysis).not.toHaveBeenCalled();
     expect(applied().audio).toBeNull();
