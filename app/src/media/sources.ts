@@ -179,6 +179,11 @@ export function clearExportCache(): void {
 
 export function hasImageFailed(id: string): boolean { return failedImages.has(id); }
 
+/** Lets an id that was released earlier be used again (an opened project brings its saved ids back). */
+export function retainMedia(id: string): void {
+  released.delete(id);
+}
+
 export function releaseMedia(id: string): void {
   released.add(id); failedImages.delete(id); pending.delete(id);
   if (lastShown.id === id) { lastShown = { id: null, layers: [] }; holdId = null; }

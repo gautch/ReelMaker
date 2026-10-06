@@ -16,6 +16,13 @@ export class Transport {
     this.clock = new PlaybackClock(() => this.ctx.currentTime, buffer.duration);
     this.rangeStart = 0; this.rangeEnd = buffer.duration;
   }
+  /** Stops playback and forgets the loaded track, so play() does nothing and time() is 0 until the next load(). */
+  unload() {
+    this.pause();
+    this.stopSource();
+    this.clock = null;
+    this.buffer = null;
+  }
   get isPlaying() { return this.clock?.isPlaying ?? false; }
   time(): number { return this.clock?.time() ?? 0; }
   setRange(start: number, end: number) { this.rangeStart = start; this.rangeEnd = end; }

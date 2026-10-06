@@ -1,16 +1,17 @@
 import { create } from 'zustand';
 import type { MediaItem } from '../media/mediaTypes';
-import { releaseMedia } from '../media/sources';
+import { releaseMedia, retainMedia } from '../media/sources';
 import type { Peaks } from '../audio/peaks';
 import type { AnalysisResult } from '../analysis/types';
 import { formatBpm } from '../analysis/tempoMath';
 import { pruneFromPool } from '../cuts/edit';
 import { clipWindow } from '../model/clip';
 import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
+import type { ViewState } from '../project/schema';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
-export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer }
+export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer; file: File; handle?: FileSystemFileHandle }
 
 export type AnalysisStatus =
   | { state: 'idle' }
@@ -43,6 +44,27 @@ interface AppState {
   beginNewTrack: () => void;
   grid: GridMode; setGrid: (g: GridMode) => void;
   mutedLanes: Record<LaneName, boolean>; toggleLane: (lane: LaneName) => void;
+  projectName: string; setProjectName: (n: string) => void;
+  /**
+   * The project, name and media as of the last open or save. `dirty` is true when any of them differs by
+   * reference (kept in sync by a subscription).
+   */
+  cleanProject: Project | null;
+  cleanName: string;
+  cleanMedia: MediaItem[];
+  dirty: boolean;
+  markClean: () => void;
+  /** Replaces the session with an opened project in one step; leaves the store clean. */
+  applyLoaded: (args: { project: Project; name: string; view: ViewState; audio: AudioState | null; media: MediaItem[] }) => void;
+}
+
+const NO_MEDIA: MediaItem[] = [];
+
+/** Frees the object URL of a media item that left the session (guarded for environments without it). */
+function revokeMediaUrl(item: MediaItem | undefined): void {
+  try {
+    if (item && item.url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(item.url);
+  } catch { /* ignore */ }
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -59,14 +81,20 @@ export const useStore = create<AppState>((set) => ({
     return { project: { ...s.project, overrides } };
   }),
   audio: null, setAudio: (audio) => set({ audio }),
-  media: [],
+  media: NO_MEDIA,
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),
   removeMedia: (id) => set((s) => {
     releaseMedia(id);
+    revokeMediaUrl(s.media.find((m) => m.id === id));
     const mediaId = s.project.background.mediaId === id ? null : s.project.background.mediaId;
     return { media: s.media.filter((m) => m.id !== id), project: { ...s.project, background: { ...s.project.background, mediaId }, cuts: pruneFromPool(s.project.cuts, id) } };
   }),
-  updateMedia: (id, patch) => set((s) => ({ media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+  updateMedia: (id, patch) => set((s) => {
+    const cur = s.media.find((m) => m.id === id);
+    // A patch that changes nothing (for example a tags field blurred without an edit) keeps the array, so the session stays clean.
+    if (!cur || (Object.keys(patch) as (keyof typeof patch)[]).every((k) => (k === 'tags' ? JSON.stringify(patch.tags ?? []) === JSON.stringify(cur.tags) : patch[k] === cur[k]))) return s;
+    return { media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) };
+  }),
   ratio: '9:16', setRatio: (ratio) => set({ ratio }),
   tab: 'audio', setTab: (tab) => set({ tab }),
   notice: null, noticeKind: 'error', setNotice: (notice, kind = 'error') => set({ notice, noticeKind: notice === null ? 'error' : kind }),
@@ -92,4 +120,29 @@ export const useStore = create<AppState>((set) => ({
   grid: 'bars', setGrid: (grid) => set({ grid }),
   mutedLanes: { kick: false, snare: false, hat: false },
   toggleLane: (lane) => set((s) => ({ mutedLanes: { ...s.mutedLanes, [lane]: !s.mutedLanes[lane] } })),
+  projectName: '', setProjectName: (projectName) => set({ projectName }),
+  cleanProject: defaultProject,
+  cleanName: '',
+  cleanMedia: NO_MEDIA,
+  dirty: false,
+  markClean: () => set((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media, dirty: false })),
+  applyLoaded: ({ project, name, view, audio, media }) => set((s) => {
+    const kept = new Set(media);
+    const before = new Set(s.media);
+    // release what the opened project drops (or replaces under the same id); ids it brings back may have been released before
+    for (const m of s.media) if (!kept.has(m)) { releaseMedia(m.id); revokeMediaUrl(m); }
+    for (const m of media) if (!before.has(m)) retainMedia(m.id);
+    return {
+      project, projectName: name, ratio: view.ratio, grid: view.grid, mutedLanes: { ...view.mutedLanes },
+      audio, media,
+      analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: project.tempo !== null,
+      notice: null, noticeKind: 'error',
+      cleanProject: project, cleanName: name, cleanMedia: media, dirty: false,
+    };
+  }),
 }));
+
+useStore.subscribe((s) => {
+  const dirty = s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia;
+  if (dirty !== s.dirty) useStore.setState({ dirty });
+});

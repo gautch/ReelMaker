@@ -104,3 +104,50 @@ Store: `AudioState` and `MediaItem` keep the original `File` and optional handle
 - Hostile input tests: very large file, deeply nested JSON, `__proto__` keys, huge strings in text fields (clamped to a sane length), non-finite numbers.
 - Existing 501 tests unchanged.
 - Manual checklist: save, refresh, restore; open a saved project (one click); move a file and relink via folder; Use a different track (look kept, tempo and title reset); skip a missing clip; two tabs; a non-Chrome browser note and fallback flow; storage cleared.
+
+## Deviations and follow-ups
+
+Recorded after the build. Where this section differs from the text above, this section is what was built.
+
+### File format as built
+
+- Top level is `{ app: 'mvt', version: 1, name, project, files, view }`. `view` holds `ratio`, `grid` and `mutedLanes`.
+- The top-level `background` block from the sketch was dropped. The cut pool ids (`cuts.pool`) and the selected background id (`background.mediaId`) live inside `project`, and refer to `files[].id`. The track is the `files` entry with id `track` and role `track`.
+
+### Limits and clamps in `sanitizeProject` / `loadProject`
+
+- File size cap 5 MB (checked on the text length); invalid JSON, wrong `app`, or a version below 1 or non-integer gives "not a project"; a newer version gives the newer-version notice.
+- Own-property reads only; `__proto__`, `constructor` and `prototype` keys are never followed.
+- Strings: text fields 200 characters, project name 100, text alternates 200 each. Numbers are clamped to their dial ranges; non-finite numbers fall back to the default. Accent must be `#rrggbb`. Tempo outside 40..300 BPM or non-finite becomes null; the offset is normalised.
+- Mappings: at most 64 kept, and only the first 1024 array entries are scanned. Ids are 1..64 characters.
+- Cut pool: at most 256 ids, unique, and each must name a media file in `files`.
+- `files` (FileRef list): at most 300 entries; id 1..64 characters and unique; name up to 260, type up to 100; size and lastModified finite and non-negative; role `track` or `media`; media needs a valid kind; tags at most 50, 40 characters each; in/out points kept only when both are finite and out is greater than in.
+- A missing `reaction` clones `defaultProject.reaction` (not `presetReaction`); an invalid `reaction.preset` becomes `'custom'`.
+- Mapping id reseeding (`reseedMappingIds`) ignores numeric suffixes above 1e9. Duplicate or invalid mapping ids inside a file are repaired with a local counter in `mappings()`, not the global one.
+- Enum lists (`enums.ts`) are guarded by compile-time exhaustiveness plus a test that matches them to the registries.
+
+### Matching, storage and drafts
+
+- `matchFiles` is a global two-pass: exact name and size matches first, then name matches with a different size. Names are compared NFC-normalised and lowercased. A size mismatch is never used until the user confirms it in the Relink panel.
+- Storage goes through a small `KV` interface (`kv.ts`): `memoryKV` for tests and `idbKV` (lazy open, rejects on failure). The handle store, the draft store and the relink model are tested against fakes; `idbKV` itself is verified by hand only.
+- Handles are stored per (lowercased name, size).
+- Drafts use per-tab keys `draft:<tabId>`; debounce 2 s; a draft write is skipped when the session is clean or an export is running; the tab's draft is cleared when the session becomes clean. The restore offer picks the newest draft across all tabs.
+- Dirty means the project, the project name or the media list differs (by identity) from the clean baseline taken at open or save.
+- A project saved without a tempo is marked clean after the post-open analysis if the user has not edited anything (a tempo-only change from analysis is not an edit).
+- Dropped background files get no handles, so they go to the Relink panel on reopen.
+- Opening a template (Use a different track) forgets the file handle, so Save asks where to save.
+- `Transport.unload()` was added so opening a project with no track stops and clears the old audio.
+- Open and Restore show an inline "unsaved work" confirm when the session is dirty.
+
+### Reopen after a browser restart (permissions)
+
+`requestPermission` needs a user gesture. After a native file picker the activation is most likely spent, so the normal reopen-after-restart path is: Open, then the Relink panel appears, then the user presses "Allow access" to grant the stored handles (one click per session), or "Locate folder". Same-session reopen with permission still granted is one click. Browsers without the API fall back to inputs and a file pick.
+
+### Known minors and follow-ups (not fixed in 4a unless marked)
+
+- After Restore, the restored session is installed as the clean baseline and its draft is deleted, so closing the tab straight afterwards loses that work. Scheduled for the final fix wave.
+- `RestorePrompt` Cancel does not return focus; its store subscription is never removed on unmount; the Relink focus trap ignores inputs.
+- No test covers `completeOpen` success detection or the restore-forget flow.
+- Object URLs of dropped media are never revoked (pre-existing).
+- `draft.latest()` hardening (one bad read aborts the scan; a NaN `savedAt` passes the number check) and `idbKV` `onversionchange` / `onclose` handling. Scheduled for the final fix wave.
+- Analysis edits (manual tempo and so on) when 3d lands; stems as more `FileRef` roles (4c); a recent-projects list; unit tests for `idbKV` if a test double is added.

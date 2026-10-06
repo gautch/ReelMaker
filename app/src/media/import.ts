@@ -37,22 +37,36 @@ function seekVideo(v: HTMLVideoElement, t: number): Promise<void> {
   });
 }
 
-export async function importFiles(files: File[]): Promise<{ items: MediaItem[]; rejected: { name: string; reason: string }[] }> {
+export interface ImportOptions {
+  /** Ids to use, by position in `files` (an opened project keeps its saved ids). */
+  ids?: string[];
+  /** File System Access handles, by position in `files`. */
+  handles?: (FileSystemFileHandle | undefined)[];
+}
+
+/** The id and optional handle for the file at `index`: the supplied ones, else a fresh id and no handle. */
+export function mediaIdentity(index: number, opts: ImportOptions = {}): { id: string; handle?: FileSystemFileHandle } {
+  const id = opts.ids?.[index] ?? crypto.randomUUID();
+  const handle = opts.handles?.[index];
+  return handle ? { id, handle } : { id };
+}
+
+export async function importFiles(files: File[], opts: ImportOptions = {}): Promise<{ items: MediaItem[]; rejected: { name: string; reason: string }[] }> {
   const items: MediaItem[] = [];
   const rejected: { name: string; reason: string }[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     const kind = mediaKind(file);
     if (!kind) { rejected.push({ name: file.name, reason: 'Not an image or video file.' }); continue; }
     const url = URL.createObjectURL(file);
     try {
       if (kind === 'image') {
         const bmp = await createImageBitmap(file);
-        items.push({ id: crypto.randomUUID(), name: file.name, kind, file, url, width: bmp.width, height: bmp.height, duration: 0, tags: [], thumb: thumbFrom(bmp, bmp.width, bmp.height), inPoint: 0, outPoint: 0 });
+        items.push({ ...mediaIdentity(index, opts), name: file.name, kind, file, url, width: bmp.width, height: bmp.height, duration: 0, tags: [], thumb: thumbFrom(bmp, bmp.width, bmp.height), inPoint: 0, outPoint: 0 });
         bmp.close();
       } else {
         const v = await loadVideo(url);
         await seekVideo(v, Math.min(0.1, v.duration / 2));
-        items.push({ id: crypto.randomUUID(), name: file.name, kind, file, url, width: v.videoWidth, height: v.videoHeight, duration: v.duration, tags: [], thumb: thumbFrom(v, v.videoWidth, v.videoHeight), inPoint: 0, outPoint: v.duration });
+        items.push({ ...mediaIdentity(index, opts), name: file.name, kind, file, url, width: v.videoWidth, height: v.videoHeight, duration: v.duration, tags: [], thumb: thumbFrom(v, v.videoWidth, v.videoHeight), inPoint: 0, outPoint: v.duration });
       }
     } catch {
       URL.revokeObjectURL(url);

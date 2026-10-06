@@ -1,9 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useStore } from '../src/state/store';
 import { barLength } from '../src/analysis/tempoMath';
 import { defaultProject } from '../src/model/types';
+import { releaseMedia, retainMedia } from '../src/media/sources';
 
-beforeEach(() => useStore.setState({ project: defaultProject, media: [], ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
+vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import('../src/media/sources')>()), releaseMedia: vi.fn(), retainMedia: vi.fn() }));
+
+const NO_MEDIA: never[] = [];
+beforeEach(() => useStore.setState({ project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
 
 describe('store', () => {
   it('toggles the exporting flag', () => {
@@ -99,5 +103,135 @@ describe('tempo in the store', () => {
     expect(useStore.getState().mutedLanes.kick).toBe(false);
     useStore.getState().setGrid('beats');
     expect(useStore.getState().grid).toBe('beats');
+  });
+});
+
+describe('dirty flag and applyLoaded', () => {
+  const view = { ratio: '16:9' as const, grid: 'beats' as const, mutedLanes: { kick: true, snare: false, hat: false } };
+  const loaded = { ...defaultProject, accent: '#123456', tempo: { bpm: 120, offset: 0.5 } };
+  const item = (id: string) => ({ id, name: `${id}.png`, kind: 'image', tags: [] }) as never;
+
+  it('starts clean', () => {
+    expect(useStore.getState().dirty).toBe(false);
+    expect(useStore.getState().projectName).toBe('');
+  });
+  it('applyLoaded replaces the session in one step and leaves the store clean', () => {
+    useStore.setState({ analysis: {} as never, analysisStatus: { state: 'done' }, notice: 'x', media: [item('old')] });
+    const audio = { fileName: 't.wav', duration: 10 } as never;
+    let calls = 0;
+    const unsub = useStore.subscribe(() => { calls++; });
+    useStore.getState().applyLoaded({ project: loaded, name: 'My video', view, audio, media: [item('a'), item('b')] });
+    unsub();
+    const s = useStore.getState();
+    expect(calls).toBe(1);
+    expect(s.project).toBe(loaded);
+    expect(s.cleanProject).toBe(loaded);
+    expect(s.projectName).toBe('My video');
+    expect(s.ratio).toBe('16:9');
+    expect(s.grid).toBe('beats');
+    expect(s.mutedLanes).toEqual({ kick: true, snare: false, hat: false });
+    expect(s.audio).toBe(audio);
+    expect(s.media.map((m) => m.id)).toEqual(['a', 'b']);
+    expect(s.analysis).toBeNull();
+    expect(s.analysisStatus).toEqual({ state: 'idle' });
+    expect(s.notice).toBeNull();
+    expect(s.tempoUserEdited).toBe(true);
+    expect(s.dirty).toBe(false);
+  });
+  it('marks a loaded project without a tempo as not user edited', () => {
+    useStore.setState({ tempoUserEdited: true });
+    useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [] });
+    expect(useStore.getState().tempoUserEdited).toBe(false);
+  });
+  it('becomes dirty on a project edit and clean again on markClean', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [] });
+    expect(useStore.getState().dirty).toBe(false);
+    useStore.getState().updateProject((p) => ({ ...p, accent: '#000000' }));
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    expect(useStore.getState().dirty).toBe(false);
+    expect(useStore.getState().cleanProject).toBe(useStore.getState().project);
+  });
+  it('becomes dirty through other project actions too', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [] });
+    useStore.getState().setOverride('16:9', { darken: 0.5 });
+    expect(useStore.getState().dirty).toBe(true);
+  });
+  it('is not dirty for view-only changes', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [] });
+    useStore.getState().setRatio('9:16');
+    useStore.getState().setGrid('none');
+    useStore.getState().setTab('text');
+    expect(useStore.getState().dirty).toBe(false);
+  });
+  it('becomes dirty on a rename and clean again on markClean', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [] });
+    useStore.getState().setProjectName('other');
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    expect(useStore.getState().dirty).toBe(false);
+    expect(useStore.getState().cleanName).toBe('other');
+  });
+  it('becomes dirty when media are added or removed', () => {
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [item('a')] });
+    useStore.getState().addMedia([item('b')]);
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    expect(useStore.getState().dirty).toBe(false);
+    useStore.getState().removeMedia('a');
+    expect(useStore.getState().dirty).toBe(true);
+  });
+  it('counts tag and in/out edits as changes, but not a patch that changes nothing', () => {
+    const v = { id: 'v', name: 'v.mp4', kind: 'video', tags: ['x'], inPoint: 0, outPoint: 5 } as never;
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [v] });
+    useStore.getState().updateMedia('v', { tags: ['x'] });
+    useStore.getState().updateMedia('v', { inPoint: 0 });
+    expect(useStore.getState().dirty).toBe(false);
+    useStore.getState().updateMedia('v', { tags: ['x', 'y'] });
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().markClean();
+    useStore.getState().updateMedia('v', { outPoint: 4 });
+    expect(useStore.getState().dirty).toBe(true);
+  });
+  it('applyLoaded takes the name and media as the clean baseline', () => {
+    useStore.getState().setProjectName('before');
+    useStore.getState().addMedia([item('z')]);
+    expect(useStore.getState().dirty).toBe(true);
+    useStore.getState().applyLoaded({ project: loaded, name: 'n', view, audio: null, media: [item('a')] });
+    const s = useStore.getState();
+    expect(s.dirty).toBe(false);
+    expect(s.cleanName).toBe('n');
+    expect(s.cleanMedia).toBe(s.media);
+  });
+  it('sets the project name', () => {
+    useStore.getState().setProjectName('Song');
+    expect(useStore.getState().projectName).toBe('Song');
+  });
+  it('releases media the loaded project no longer has and retains the loaded ids', () => {
+    vi.mocked(releaseMedia).mockClear();
+    vi.mocked(retainMedia).mockClear();
+    const keep = item('keep');
+    useStore.setState({ media: [keep, item('gone')] });
+    useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [keep, item('new')] });
+    expect(vi.mocked(releaseMedia).mock.calls.map((c) => c[0])).toEqual(['gone']);
+    expect(vi.mocked(retainMedia).mock.calls.map((c) => c[0])).toEqual(['new']);
+  });
+  it('revokes object URLs of released media only', () => {
+    const spy = vi.fn();
+    const orig = URL.revokeObjectURL;
+    URL.revokeObjectURL = spy as never;
+    try {
+      const keep = { ...(item('keep') as object), url: 'blob:keep' } as never;
+      const gone = { ...(item('gone') as object), url: 'blob:gone' } as never;
+      const rm = { ...(item('rm') as object), url: 'blob:rm' } as never;
+      useStore.setState({ media: [keep, gone, rm] });
+      useStore.getState().removeMedia('rm');
+      expect(spy.mock.calls.map((c) => c[0])).toEqual(['blob:rm']);
+      spy.mockClear();
+      useStore.getState().applyLoaded({ project: defaultProject, name: 'n', view, audio: null, media: [keep] });
+      expect(spy.mock.calls.map((c) => c[0])).toEqual(['blob:gone']);
+    } finally {
+      URL.revokeObjectURL = orig;
+    }
   });
 });
