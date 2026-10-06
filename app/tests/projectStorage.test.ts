@@ -1,0 +1,114 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { memoryKV, type KV } from '../src/project/kv';
+import { createHandleStore, handleKey, readWithPermission } from '../src/project/handles';
+import { createDraftStore } from '../src/project/draft';
+
+const failing = (): KV => ({
+  get: () => Promise.reject(new Error('x')), set: () => Promise.reject(new Error('x')),
+  delete: () => Promise.reject(new Error('x')), keys: () => Promise.reject(new Error('x')),
+});
+afterEach(() => { vi.useRealTimers(); });
+
+describe('memoryKV', () => {
+  it('stores, lists and deletes', async () => {
+    const kv = memoryKV();
+    await kv.set('a', 1); await kv.set('b', 2);
+    expect(await kv.get('a')).toBe(1);
+    expect((await kv.keys()).sort()).toEqual(['a', 'b']);
+    await kv.delete('a');
+    expect(await kv.get('a')).toBeUndefined();
+  });
+});
+
+describe('handle store', () => {
+  it('keys by lower-cased name and size', () => expect(handleKey('A.WAV', 5)).toBe('h:a.wav|5'));
+  it('round trips and reports absence as null', async () => {
+    const s = createHandleStore(memoryKV());
+    const h = { kind: 'file' };
+    await s.put('Song.wav', 10, h);
+    expect(await s.get('song.WAV', 10)).toBe(h);
+    expect(await s.get('song.wav', 11)).toBeNull();
+  });
+  it('never throws when storage fails', async () => {
+    const s = createHandleStore(failing());
+    await expect(s.put('a', 1, {})).resolves.toBeUndefined();
+    await expect(s.get('a', 1)).resolves.toBeNull();
+  });
+});
+
+describe('readWithPermission', () => {
+  const fileObj = { name: 'a' } as unknown as File;
+  it('reads when permission is granted', async () => {
+    const h = { queryPermission: async () => 'granted', getFile: async () => fileObj };
+    expect(await readWithPermission(h)).toBe(fileObj);
+  });
+  it('asks once when the state is prompt, and returns null when denied', async () => {
+    let asked = 0;
+    const denied = { queryPermission: async () => 'prompt', requestPermission: async () => { asked++; return 'denied'; }, getFile: async () => fileObj };
+    expect(await readWithPermission(denied)).toBeNull();
+    expect(asked).toBe(1);
+    const allowed = { queryPermission: async () => 'prompt', requestPermission: async () => 'granted', getFile: async () => fileObj };
+    expect(await readWithPermission(allowed)).toBe(fileObj);
+  });
+  it('returns null for garbage and for a handle whose file is gone', async () => {
+    expect(await readWithPermission(null)).toBeNull();
+    expect(await readWithPermission({})).toBeNull();
+    const gone = { queryPermission: async () => 'granted', getFile: async () => { throw new Error('NotFound'); } };
+    expect(await readWithPermission(gone)).toBeNull();
+  });
+});
+
+describe('draft store', () => {
+  const payload = (savedAt: number, name = 'p') => ({ savedAt, name, file: { app: 'mvt' } });
+  it('debounces: only the last scheduled draft is written, after the delay', async () => {
+    vi.useFakeTimers();
+    const kv = memoryKV();
+    const d = createDraftStore(kv, 'tabA', { delayMs: 2000, now: () => 1000 });
+    const build = vi.fn(() => payload(1000, 'first'));
+    d.schedule(build);
+    await vi.advanceTimersByTimeAsync(1500);
+    d.schedule(() => payload(1000, 'second'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await kv.get('draft:tabA')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(600);
+    expect((await kv.get('draft:tabA') as { name: string }).name).toBe('second');
+    expect(build).not.toHaveBeenCalled();
+  });
+  it('latest picks the most recent draft across tabs; discardAll removes all', async () => {
+    const kv = memoryKV();
+    await kv.set('draft:old', payload(1, 'old'));
+    await kv.set('draft:new', payload(9, 'new'));
+    await kv.set('other', 5);
+    const d = createDraftStore(kv, 'me');
+    expect((await d.latest())!.name).toBe('new');
+    await d.discardAll();
+    expect(await d.latest()).toBeNull();
+    expect(await kv.get('other')).toBe(5);
+  });
+  it('clearMine deletes this tab only and cancels a pending write', async () => {
+    vi.useFakeTimers();
+    const kv = memoryKV();
+    await kv.set('draft:other', payload(5, 'other'));
+    const d = createDraftStore(kv, 'me', { delayMs: 100 });
+    d.schedule(() => payload(7, 'mine'));
+    await d.clearMine();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await kv.get('draft:me')).toBeUndefined();
+    expect(await kv.get('draft:other')).toBeDefined();
+  });
+  it('flush writes immediately', async () => {
+    const kv = memoryKV();
+    const d = createDraftStore(kv, 'me', { delayMs: 60000 });
+    d.schedule(() => payload(3, 'now'));
+    await d.flush();
+    expect((await kv.get('draft:me') as { name: string }).name).toBe('now');
+  });
+  it('never throws when storage fails', async () => {
+    const d = createDraftStore(failing(), 'me', { delayMs: 1 });
+    d.schedule(() => payload(1));
+    await expect(d.flush()).resolves.toBeUndefined();
+    await expect(d.latest()).resolves.toBeNull();
+    await expect(d.clearMine()).resolves.toBeUndefined();
+    await expect(d.discardAll()).resolves.toBeUndefined();
+  });
+});

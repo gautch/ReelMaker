@@ -1,0 +1,56 @@
+import type { KV } from './kv';
+
+export interface DraftPayload { savedAt: number; name: string; file: unknown }
+
+const PREFIX = 'draft:';
+
+export function createDraftStore(kv: KV, tabId: string, opts: { delayMs?: number; now?: () => number } = {}) {
+  const delayMs = opts.delayMs ?? 2000;
+  const myKey = `${PREFIX}${tabId}`;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: (() => DraftPayload) | null = null;
+
+  const cancel = () => {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    pending = null;
+  };
+
+  async function write(): Promise<void> {
+    const build = pending;
+    cancel();
+    if (!build) return;
+    try { await kv.set(myKey, build()); } catch { /* best effort */ }
+  }
+
+  return {
+    schedule(build: () => DraftPayload): void {
+      pending = build;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => { timer = null; void write(); }, delayMs);
+    },
+    flush(): Promise<void> { return write(); },
+    async latest(): Promise<DraftPayload | null> {
+      try {
+        let best: DraftPayload | null = null;
+        for (const k of await kv.keys()) {
+          if (!k.startsWith(PREFIX)) continue;
+          const v = await kv.get(k) as DraftPayload | undefined;
+          if (v && typeof v.savedAt === 'number' && (!best || v.savedAt > best.savedAt)) best = v;
+        }
+        return best;
+      } catch {
+        return null;
+      }
+    },
+    async clearMine(): Promise<void> {
+      cancel();
+      try { await kv.delete(myKey); } catch { /* best effort */ }
+    },
+    async discardAll(): Promise<void> {
+      cancel();
+      try {
+        for (const k of await kv.keys()) if (k.startsWith(PREFIX)) await kv.delete(k);
+      } catch { /* best effort */ }
+    },
+  };
+}
