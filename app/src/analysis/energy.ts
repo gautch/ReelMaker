@@ -11,7 +11,7 @@ function normaliseBand(x: Float32Array, rate: number): Float32Array {
   if (!(hi - lo >= 1e-6)) return out;
   const v = new Float32Array(n);
   for (let i = 0; i < n; i++) v[i] = Math.min(1, Math.max(0, (x[i] - lo) / (hi - lo)));
-  const win = Math.max(1, Math.round(0.08 * rate));
+  const win = Math.max(1, Math.round(0.04 * rate));
   const before = win - 1, after = 0; // trailing (causal): a rise never shows before the hit
   const prefix = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + v[i];

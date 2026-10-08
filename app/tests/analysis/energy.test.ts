@@ -44,15 +44,14 @@ describe('buildEnergy', () => {
     }
     offsets.sort((a, b) => a - b);
     const median = offsets[Math.floor(offsets.length / 2)];
-    // the log-energy of a kick builds over ~2 frames (23 ms) and the 80 ms trailing average adds to that, so the
-    // peak sits after the hit, never before it
+    // the log-energy of a kick builds over ~2 frames (23 ms), so the peak sits just after the hit, never before it
+    expect(Math.abs(median)).toBeLessThanOrEqual(0.03);
     expect(median).toBeGreaterThanOrEqual(0);
-    expect(median).toBeLessThanOrEqual(0.1);
     // the rise (first frame at half the peak) must not show before the hit
     edges.sort((a, b) => a - b);
     const edge = edges[Math.floor(edges.length / 2)];
     expect(edge).toBeGreaterThanOrEqual(-0.01);
-    expect(edge).toBeLessThanOrEqual(0.03);
+    expect(edge).toBeLessThanOrEqual(0.02);
   });
   it('a constant signal gives zeros', () => {
     const flat = buildEnergy(computeSpectrum(new Float32Array(sr * 3).fill(0.2), sr));
