@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { historyShortcut, isTextEntry } from '../src/ui/shortcuts';
+import { historyShortcut, isTextEntry, markerShortcut } from '../src/ui/shortcuts';
 import { historyButton } from '../src/ui/historyLabels';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { defaultProject } from '../src/model/types';
@@ -33,5 +33,20 @@ describe('historyButton', () => {
     const h = { ...EMPTY_HISTORY, past: [{ project: defaultProject }, { project: defaultProject, label: 'Moved marker' }], future: [{ project: defaultProject }] };
     expect(historyButton('undo', h)).toEqual({ text: 'Undo 2', title: 'Undo: Moved marker', disabled: false });
     expect(historyButton('redo', h)).toEqual({ text: 'Redo 1', title: 'Redo', disabled: false });
+  });
+});
+
+describe('marker shortcuts', () => {
+  it('maps M, [, ], Delete and Escape, ignoring Ctrl, Cmd and Alt+M', () => {
+    expect(markerShortcut(key('m'))).toBe('drop');
+    expect(markerShortcut(key('M', { shiftKey: true }))).toBe('drop');
+    expect(markerShortcut(key('m', { altKey: true }))).toBeNull();
+    expect(markerShortcut(key('['))).toBe('prev');
+    expect(markerShortcut(key(']'))).toBe('next');
+    expect(markerShortcut(key('Delete'))).toBe('delete');
+    expect(markerShortcut(key('Escape'))).toBe('deselect');
+    expect(markerShortcut(key('m', { ctrlKey: true }))).toBeNull();
+    expect(markerShortcut(key('Delete', { metaKey: true }))).toBeNull();
+    expect(markerShortcut(key('x'))).toBeNull();
   });
 });

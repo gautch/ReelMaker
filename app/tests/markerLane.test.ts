@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Marker } from '../src/model/markers';
-import { draftFor, laneShapes, markerHit, markerTimeText } from '../src/ui/timeline/markerLane';
+import { draftFor, editOpts, fitLabel, laneShapes, markerHit, markerTimeText, parseTimeText } from '../src/ui/timeline/markerLane';
 import { MARKER_TYPES, POINT_COLOR, RANGE_LABEL, typeLabel } from '../src/ui/timeline/markerLabels';
 
 const vp = { start: 0, span: 10 }; // 10 px per second at width 100
@@ -49,6 +49,42 @@ describe('markerHit', () => {
     expect(markerHit(ms, vp, 100, 10, 50, 25)).toBeNull();
     expect(markerHit(ms, vp, 100, 10, 30, 5)).toEqual({ id: 's1', part: 'body' });
     expect(markerHit(ms, vp, 100, 10, 70, 5)).toEqual({ id: 's2', part: 'body' });
+  });
+  it('picks the nearer edge of a range narrower than two edge zones, so its start stays grabbable', () => {
+    const narrow: Marker[] = [{ id: 'n', kind: 'range', t: 2, end: 2.6, state: 'drop' }]; // 20 px to 26 px
+    expect(markerHit(narrow, vp, 100, 10, 21, 25)).toEqual({ id: 'n', part: 'start' });
+    expect(markerHit(narrow, vp, 100, 10, 18, 25)).toEqual({ id: 'n', part: 'start' });
+    expect(markerHit(narrow, vp, 100, 10, 25, 25)).toEqual({ id: 'n', part: 'end' });
+    expect(markerHit(narrow, vp, 100, 10, 29, 25)).toEqual({ id: 'n', part: 'end' });
+  });
+});
+
+describe('fitLabel', () => {
+  const measure = (s: string) => s.length * 10;
+  it('keeps a label that fits and truncates one that does not with an ellipsis', () => {
+    expect(fitLabel('Intro', 60, measure)).toBe('Intro');
+    expect(fitLabel('Breakdown', 50, measure)).toBe('Brea\u2026');
+    expect(fitLabel('Breakdown', 5, measure)).toBe('');
+  });
+});
+
+describe('parseTimeText', () => {
+  it('reads seconds with an optional unit and rejects anything else', () => {
+    expect(parseTimeText('12.5')).toBe(12.5);
+    expect(parseTimeText(' 3.250 s ')).toBe(3.25);
+    expect(parseTimeText('0')).toBe(0);
+    expect(parseTimeText('')).toBeNull();
+    expect(parseTimeText('abc')).toBeNull();
+    expect(parseTimeText('-1')).toBeNull();
+    expect(parseTimeText('Infinity')).toBeNull();
+  });
+});
+
+describe('editOpts', () => {
+  it('gives every one-off marker edit its own gesture key', () => {
+    const a = editOpts('Deleted marker'), b = editOpts('Deleted marker');
+    expect(a.label).toBe('Deleted marker');
+    expect(a.key).not.toBe(b.key);
   });
 });
 

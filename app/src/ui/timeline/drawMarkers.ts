@@ -2,7 +2,7 @@ import type { AnalysisResult } from '../../analysis/types';
 import type { Marker } from '../../model/markers';
 import type { Tempo } from '../../model/types';
 import { sectionRects } from './lanes';
-import { laneShapes, ROW } from './markerLane';
+import { fitLabel, laneShapes, ROW } from './markerLane';
 import type { Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -10,17 +10,15 @@ const cssVar = (name: string) => getComputedStyle(document.documentElement).getP
 export interface MarkerLaneArgs { markers: readonly Marker[]; vp: Viewport; duration: number; clipStart: number; clipEnd: number; selected: string | null; analysis: AnalysisResult | null; tempo: Tempo | null }
 
 export function drawMarkerLane(c: CanvasRenderingContext2D, w: number, h: number, a: MarkerLaneArgs): void {
-  const outline = (x: number, y: number, bw: number, bh: number) => {
-    c.save(); c.globalAlpha = 1; c.strokeStyle = cssVar('--color-black'); c.lineWidth = 2;
+  const outline = (x: number, y: number, bw: number, bh: number, color = '--color-black') => {
+    c.save(); c.globalAlpha = 1; c.strokeStyle = cssVar(color); c.lineWidth = 2;
     c.strokeRect(x + 1, y + 1, Math.max(2, bw - 2), bh - 2); c.restore();
   };
   const band = (x0: number, x1: number, y: number, bh: number, fill: string, ink: string, label: string) => {
     const a0 = Math.max(0, x0), a1 = Math.min(w, x1);
     c.fillStyle = cssVar(fill); c.fillRect(a0, y, Math.max(1, a1 - a0), bh);
-    if (a1 - a0 > 30) {
-      c.save(); c.beginPath(); c.rect(a0, y, a1 - a0, bh); c.clip();
-      c.fillStyle = cssVar(ink); c.fillText(label, a0 + 5, y + bh / 2); c.restore();
-    }
+    const text = a1 - a0 > 16 ? fitLabel(label, a1 - a0 - 8, (s) => c.measureText(s).width) : '';
+    if (text) { c.fillStyle = cssVar(ink); c.fillText(text, a0 + 5, y + bh / 2); }
     return [a0, a1] as const;
   };
   // suggestion layer: detected section starts, faint, behind the editable section markers
@@ -46,7 +44,8 @@ export function drawMarkerLane(c: CanvasRenderingContext2D, w: number, h: number
       c.fillStyle = cssVar(s.color);
       c.fillRect(x - 1, ROW.range.y, 2, h - ROW.range.y);
       c.fillRect(x + 1, ROW.point.y + 2, 9, 8);
-      if (sel) outline(x - 4, ROW.point.y, 16, ROW.point.h);
+      // a black flag (Punch) gets a red outline, so the selection never reads as black on black
+      if (sel) outline(x - 5, ROW.point.y - 1, 18, ROW.point.h + 1, s.color === '--color-black' ? '--viz-marker-point' : '--color-black');
     }
   }
   c.globalAlpha = 1;

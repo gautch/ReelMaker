@@ -1,5 +1,6 @@
 import { defaultRangeLength, MERGE_EPS, type Marker, type MarkerDraft, type MarkerKind, type RangeState } from '../../model/markers';
 import type { Tempo } from '../../model/types';
+import { newGestureKey } from '../../state/history';
 import { POINT_COLOR, POINT_LABEL, RANGE_LABEL, type MarkerTypeId } from './markerLabels';
 import { timeToX, type Viewport } from './viewport';
 
@@ -50,8 +51,11 @@ export function markerHit(ms: readonly Marker[], vp: Viewport, width: number, du
     if (s.kind !== kind) continue;
     if (kind === 'section') { if (x >= s.x0 - EDGE_PX && x < s.x1) return { id: s.id, part: 'body' }; continue; }
     if (x < s.x0 - EDGE_PX || x > s.x1 + EDGE_PX) continue;
-    if (Math.abs(x - s.x1) <= EDGE_PX) return { id: s.id, part: 'end' };
-    if (Math.abs(x - s.x0) <= EDGE_PX) return { id: s.id, part: 'start' };
+    const dEnd = Math.abs(x - s.x1), dStart = Math.abs(x - s.x0);
+    // a narrow range has both edge zones under the pointer: take the nearer edge so its start stays grabbable
+    if (dEnd <= EDGE_PX && dStart <= EDGE_PX) return { id: s.id, part: dStart < dEnd ? 'start' : 'end' };
+    if (dEnd <= EDGE_PX) return { id: s.id, part: 'end' };
+    if (dStart <= EDGE_PX) return { id: s.id, part: 'start' };
     return { id: s.id, part: 'body' };
   }
   return null;
@@ -65,3 +69,29 @@ export function draftFor(type: MarkerTypeId, t: number, state: RangeState, tempo
 
 const secs = (t: number) => `${t.toFixed(3)} s`;
 export const markerTimeText = (m: Marker): string => (m.kind === 'range' ? `${secs(m.t)} - ${secs(m.end)}` : secs(m.t));
+
+/** Seconds typed in the inspector ("12.5" or "12.5 s"); null when not a finite, non-negative number. */
+export function parseTimeText(text: string): number | null {
+  const m = /^\s*(\d+(?:\.\d*)?|\.\d+)\s*s?\s*$/.exec(text);
+  if (!m) return null;
+  const t = Number(m[1]);
+  return Number.isFinite(t) ? t : null;
+}
+
+const ELLIPSIS = String.fromCharCode(0x2026);
+
+/** The label truncated with an ellipsis to fit maxW (measured by measure); empty when not even the ellipsis fits. */
+export function fitLabel(label: string, maxW: number, measure: (s: string) => number): string {
+  if (measure(label) <= maxW) return label;
+  for (let n = label.length - 1; n > 0; n--) {
+    const s = label.slice(0, n).trimEnd() + ELLIPSIS;
+    if (measure(s) <= maxW) return s;
+  }
+  return '';
+}
+
+/**
+ * Undo options for a one-off marker edit: its own gesture key, so two quick edits are two steps
+ * (edits with the same key merge within 500 ms). A drag shares one key across its moves instead.
+ */
+export const editOpts = (label: string): { label: string; key: string } => ({ label, key: newGestureKey() });

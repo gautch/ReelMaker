@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } fr
 import { useStore } from '../src/state/store';
 import { defaultProject } from '../src/model/types';
 import { DANGLING_NOTICE, EMPTY_HISTORY, onGestureInterrupt } from '../src/state/history';
+import { moveMarker, removeMarker } from '../src/model/markers';
+import { editOpts } from '../src/ui/timeline/markerLane';
 
 vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import('../src/media/sources')>()), releaseMedia: vi.fn(), retainMedia: vi.fn() }));
 
@@ -164,5 +166,24 @@ describe('history in the store', () => {
     expect(st().history.past).toHaveLength(2);
     st().undo();
     expect(st().project.text.title).toBe('AB');
+  });
+  it('two quick one-off marker edits are two undo steps', () => {
+    const ctx = { tempo: null, duration: 60 };
+    const markers = [
+      { id: 'a', kind: 'point' as const, t: 1, action: 'flash' as const },
+      { id: 'b', kind: 'point' as const, t: 2, action: 'cut' as const },
+    ];
+    st().updateProject((p) => ({ ...p, markers }), { record: false });
+    st().updateProject((p) => ({ ...p, markers: moveMarker(p.markers, 'a', 3, ctx) }), editOpts('Moved marker'));
+    now += 50;
+    st().updateProject((p) => ({ ...p, markers: removeMarker(p.markers, 'b') }), editOpts('Deleted marker'));
+    now += 50;
+    st().updateProject((p) => ({ ...p, markers: removeMarker(p.markers, 'a') }), editOpts('Deleted marker'));
+    expect(st().history.past).toHaveLength(3);
+    st().undo();
+    expect(st().project.markers.map((m) => m.id)).toEqual(['a']);
+    st().undo();
+    expect(st().project.markers.map((m) => m.id).sort()).toEqual(['a', 'b']);
+    expect(st().project.markers.find((m) => m.id === 'a')!.t).toBe(3);
   });
 });

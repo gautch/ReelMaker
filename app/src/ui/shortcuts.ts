@@ -16,3 +16,15 @@ export function isTextEntry(el: TargetLike | null | undefined): boolean {
   const tag = el.tagName.toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
+
+export type MarkerShortcut = 'drop' | 'prev' | 'next' | 'delete' | 'deselect';
+
+export function markerShortcut(e: KeyLike): MarkerShortcut | null {
+  if (e.ctrlKey || e.metaKey) return null;
+  if (e.key === 'm' || e.key === 'M') return e.altKey ? null : 'drop';
+  if (e.key === '[') return 'prev';
+  if (e.key === ']') return 'next';
+  if (e.key === 'Delete') return 'delete';
+  if (e.key === 'Escape') return 'deselect';
+  return null;
+}
