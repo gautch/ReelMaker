@@ -7,6 +7,7 @@ import type { DrumLane } from '../../analysis/types';
 import { clipWindow, snapClipStart, snapStartToBars } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import { useStore, type GridMode } from '../../state/store';
+import { newGestureKey } from '../../state/history';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
@@ -183,6 +184,7 @@ export function Timeline() {
   // buttons zoom around the playhead when it is in view, else around the view centre
   const zoomAnchor = (v: Viewport) => { const t = transport.time(); return t >= v.start && t <= v.start + v.span ? t : v.start + v.span / 2; };
   const gripDrag = useRef<{ x: number; start: number } | null>(null);
+  const gripKey = useRef('');
   const win = audio ? clipWindow({ clip, tempo }, audio.duration) : { start: 0, duration: 0 };
 
   // shown whenever cuts are on, even before two clips are in the pool, so the trigger and gap can be judged first
@@ -337,12 +339,12 @@ export function Timeline() {
               {clip.length !== 'full' && (
                 <div
                   className="grip"
-                  onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); gripDrag.current = { x: e.clientX, start: win.start }; }}
+                  onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); gripDrag.current = { x: e.clientX, start: win.start }; gripKey.current = newGestureKey(); }}
                   onPointerMove={(e) => {
                     const g = gripDrag.current; if (!g) return;
                     const raw = g.start + ((e.clientX - g.x) / width) * vp.span;
                     const start = tempo ? snapStartToBars(raw, tempo, win.duration, total) : snapClipStart(raw, win.duration, total);
-                    updateProject((p) => ({ ...p, clip: { ...p.clip, start } }));
+                    updateProject((p) => ({ ...p, clip: { ...p.clip, start } }), { key: gripKey.current, label: 'Moved clip' });
                   }}
                   onPointerUp={() => { gripDrag.current = null; }}
                   onPointerCancel={() => { gripDrag.current = null; }}

@@ -46,7 +46,7 @@ export function DirectPanel() {
     return () => cancelAnimationFrame(raf);
   }, [analysis]);
 
-  const apply = (id: PresetId) => { setPending(null); update((p) => ({ ...p, reaction: setPreset(p.reaction, id) })); };
+  const apply = (id: PresetId) => { setPending(null); update((p) => ({ ...p, reaction: setPreset(p.reaction, id) }), { label: 'Changed reaction preset' }); };
   const pick = (id: PresetId) => { if (custom) setPending(id); else apply(id); };
   const disabled = !analysis;
 
@@ -73,9 +73,9 @@ export function DirectPanel() {
             base={d.id === 'darken' ? `base ${project.dials.darken.toFixed(2)}` : undefined}
             rows={reaction.mappings.filter((m) => m.dial === d.id)}
             stems={stems}
-            onAdd={(source) => update((p) => ({ ...p, reaction: addMapping(p.reaction, d.id, source) }))}
-            onEdit={(id, patch) => update((p) => ({ ...p, reaction: editMapping(p.reaction, id, patch) }))}
-            onRemove={(id) => update((p) => ({ ...p, reaction: removeMapping(p.reaction, id) }))}
+            onAdd={(source) => update((p) => ({ ...p, reaction: addMapping(p.reaction, d.id, source) }), { label: `Changed ${d.label}` })}
+            onEdit={(id, patch) => update((p) => ({ ...p, reaction: editMapping(p.reaction, id, patch) }), { label: `Changed ${d.label}` })}
+            onRemove={(id) => update((p) => ({ ...p, reaction: removeMapping(p.reaction, id) }), { label: `Changed ${d.label}` })}
             meterRef={(el) => { meters.current[d.id] = el; }}
           />
         ))}

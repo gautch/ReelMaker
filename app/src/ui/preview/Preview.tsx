@@ -15,6 +15,7 @@ import { resolveDials } from '../../model/resolve';
 import { renderFrame } from '../../renderer/renderFrame';
 import { buildLayoutCommands, WAVE_COLUMNS } from '../../renderer/scene';
 import { useStore } from '../../state/store';
+import { newGestureKey } from '../../state/history';
 
 const PLACEHOLDER_DURATION = 30;
 const PREFETCH_LOOKAHEAD = 0.5;
@@ -75,12 +76,12 @@ export function Preview() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const drag = useRef<{ x: number; y: number; focus: { x: number; y: number } } | null>(null);
+  const drag = useRef<{ x: number; y: number; focus: { x: number; y: number }; key: string } | null>(null);
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const { project, media, ratio: r } = useStore.getState();
     if (!media.some((m) => m.id === project.background.mediaId)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY, focus: resolveDials(project, r).focus };
+    drag.current = { x: e.clientX, y: e.clientY, focus: resolveDials(project, r).focus, key: newGestureKey() };
   };
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drag.current) return;
@@ -89,7 +90,7 @@ export function Preview() {
     if (!item) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const size = previewSize(r);
-    setOverride(r, { focus: panFocus(drag.current.focus, (e.clientX - drag.current.x) / rect.width, (e.clientY - drag.current.y) / rect.height, item.width, item.height, size.width, size.height) });
+    setOverride(r, { focus: panFocus(drag.current.focus, (e.clientX - drag.current.x) / rect.width, (e.clientY - drag.current.y) / rect.height, item.width, item.height, size.width, size.height) }, { key: drag.current.key, label: 'Moved focus' });
   };
 
   return (

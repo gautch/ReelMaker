@@ -7,10 +7,12 @@ import { PreviewBar } from './ui/preview/PreviewBar';
 import { TransportBar } from './ui/preview/TransportBar';
 import { Timeline } from './ui/timeline/Timeline';
 import { useTransportSync } from './ui/useTransportSync';
+import { useHistoryShortcuts } from './ui/useHistoryShortcuts';
 import { askPersistentStorage, startSessionDraft } from './ui/projectActions';
 
 export function App() {
   useTransportSync();
+  useHistoryShortcuts();
   useEffect(() => {
     askPersistentStorage();
     return startSessionDraft();
