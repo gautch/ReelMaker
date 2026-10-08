@@ -45,6 +45,12 @@ describe('marker model', () => {
     expect(addMarker([pt('x', 5)], { kind: 'section', t: 5.0005, label: 'A' }, ctx).markers).toHaveLength(2);
     expect(addMarker([pt('x', 5)], { kind: 'point', t: 5.002, action: 'cut' }, ctx).markers).toHaveLength(2);
   });
+  it('returns the same array when the draft is identical to its twin', () => {
+    const ms = [pt('x', 5, 'flash')];
+    const r = addMarker(ms, { kind: 'point', t: 5, action: 'flash' }, ctx);
+    expect(r.markers).toBe(ms);
+    expect(r.id).toBe('x');
+  });
   it('clamps times into the track and ranges to the minimum length', () => {
     expect(addMarker([], { kind: 'point', t: -2, action: 'cut' }, ctx).markers[0].t).toBe(0);
     expect(addMarker([], { kind: 'point', t: 99, action: 'cut' }, ctx).markers[0].t).toBe(60);
@@ -72,6 +78,13 @@ describe('marker model', () => {
     expect(resizeRange(ms, 'r', 'start', 7, ctx)[0]).toMatchObject({ t: 5.875, end: 6 });
     expect(resizeRange(ms, 'r', 'end', 99, ctx)[0]).toMatchObject({ end: 60 });
     expect(resizeRange(ms, 'r', 'end', 6, ctx)).toBe(ms);
+  });
+  it('resizeRange never lets the end pass the track end, moving the start back if needed', () => {
+    const r = resizeRange([rg('r', 59.95, 60)], 'r', 'end', 59.99, ctx)[0];
+    expect(r).toMatchObject({ end: 60 });
+    expect(r.t).toBeCloseTo(59.875, 9);
+    const s = resizeRange([rg('r', 59.95, 60)], 'r', 'end', 99, ctx)[0];
+    expect(s.kind === 'range' ? s.end : -1).toBeLessThanOrEqual(60);
   });
   it('setRangeSpan sets both ends with the minimum length', () => {
     expect(setRangeSpan([rg('r', 4, 6)], 'r', 1, 3, ctx)[0]).toMatchObject({ t: 1, end: 3 });

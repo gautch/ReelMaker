@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { historyShortcut, isTextEntry, markerShortcut } from '../src/ui/shortcuts';
+import { historyKeyAction, historyShortcut, isTextEntry, markerShortcut } from '../src/ui/shortcuts';
 import { historyButton } from '../src/ui/historyLabels';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { defaultProject } from '../src/model/types';
@@ -48,5 +48,28 @@ describe('marker shortcuts', () => {
     expect(markerShortcut(key('m', { ctrlKey: true }))).toBeNull();
     expect(markerShortcut(key('Delete', { metaKey: true }))).toBeNull();
     expect(markerShortcut(key('x'))).toBeNull();
+  });
+  it('ignores a held M (key repeat) but not a repeated ] or [', () => {
+    expect(markerShortcut({ ...key('m'), repeat: true })).toBeNull();
+    expect(markerShortcut({ ...key(']'), repeat: true })).toBe('next');
+  });
+});
+
+describe('historyKeyAction', () => {
+  const z = key('z', { ctrlKey: true });
+  it('works on selects and non-text inputs, not in text entry', () => {
+    expect(historyKeyAction(z, { tagName: 'SELECT' }, false)).toBe('undo');
+    for (const type of ['color', 'checkbox', 'radio', 'range', 'button', 'file']) expect(historyKeyAction(z, { tagName: 'INPUT', type }, false)).toBe('undo');
+    for (const type of ['text', 'search', 'number', '']) expect(historyKeyAction(z, { tagName: 'INPUT', type }, false)).toBeNull();
+    expect(historyKeyAction(z, { tagName: 'TEXTAREA' }, false)).toBeNull();
+    expect(historyKeyAction(z, { tagName: 'DIV', isContentEditable: true }, false)).toBeNull();
+    expect(historyKeyAction(key('y', { ctrlKey: true }), { tagName: 'BODY' }, false)).toBe('redo');
+    expect(historyKeyAction(key('x', { ctrlKey: true }), null, false)).toBeNull();
+  });
+  it('is off while the Relink dialog is open', () => {
+    expect(historyKeyAction(z, { tagName: 'BODY' }, true)).toBeNull();
+  });
+  it('marker shortcuts stay blocked on a select', () => {
+    expect(isTextEntry({ tagName: 'SELECT' })).toBe(true);
   });
 });

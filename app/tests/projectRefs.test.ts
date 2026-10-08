@@ -72,6 +72,10 @@ describe('applyTemplate / titleFromFileName', () => {
     expect(t.accent).toBe('#112233');
     expect(t.reaction).toBe(p.reaction);
   });
+  it('drops the old song markers', () => {
+    const p = { ...defaultProject, markers: [{ id: 'k1', kind: 'point' as const, t: 3, action: 'cut' as const }] };
+    expect(applyTemplate(p, 'New').markers).toEqual([]);
+  });
   it('does not mutate its input', () => {
     const p = { ...defaultProject, tempo: { bpm: 140, offset: 0.3 }, clip: { start: 12, length: 30 as const } };
     const snap = JSON.stringify(p);

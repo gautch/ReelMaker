@@ -36,6 +36,7 @@ export function phase(tempo: Tempo, t: number, unit: 'beat' | 'bar'): number {
 /** The Marker source: value 1 for this long after every point marker in the clip. */
 export const MARKER_PULSE = 0.05;
 
+/** Precondition: times are sorted ascending. */
 export function markerPulse(times: readonly number[], t: number): number {
   let lo = 0, hi = times.length - 1, idx = -1;
   while (lo <= hi) {

@@ -38,6 +38,7 @@ export function applyTemplate(project: Project, newTitle: string): Project {
   return {
     ...project,
     tempo: null,
+    markers: [], // the old song's markers would fire at meaningless times on a new track
     clip: { ...project.clip, start: 0 },
     text: { ...project.text, title: newTitle, tempo: defaultProject.text.tempo, tempoAuto: true },
   };

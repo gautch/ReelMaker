@@ -63,11 +63,19 @@ function normalize(draft: MarkerDraft, ctx: MarkerCtx): MarkerDraft {
   return { ...draft, t: clampT(draft.t, ctx) };
 }
 
+function sameMarker(a: Marker, b: Marker): boolean {
+  const ra = a as unknown as Record<string, unknown>, rb = b as unknown as Record<string, unknown>;
+  const ka = Object.keys(ra), kb = Object.keys(rb);
+  return ka.length === kb.length && ka.every((k) => ra[k] === rb[k]);
+}
+
 export function addMarker(ms: readonly Marker[], draft: MarkerDraft, ctx: MarkerCtx): { markers: Marker[]; id: string } {
   const d = normalize(draft, ctx);
   const twin = ms.find((m) => m.kind === d.kind && Math.abs(m.t - d.t) < MERGE_EPS);
   const id = twin ? twin.id : newMarkerId();
   const m = { ...d, id } as Marker;
+  // an identical twin: nothing changes, so no undo step and no dirty flag
+  if (twin && sameMarker(twin, m)) return { markers: ms as Marker[], id };
   return { markers: sortMarkers(twin ? ms.map((x) => (x === twin ? m : x)) : [...ms, m]), id };
 }
 
@@ -103,8 +111,10 @@ export function resizeRange(ms: readonly Marker[], id: string, edge: 'start' | '
       const s = Math.max(0, Math.min(clampT(t, ctx), m.end - min));
       return s === m.t ? m : { ...m, t: s };
     }
-    const e = Math.max(clampT(t, ctx), m.t + min);
-    return e === m.end ? m : { ...m, end: e };
+    const e = Math.min(Math.max(clampT(t, ctx), m.t + min), Math.max(0, ctx.duration));
+    // near the track end the minimum length moves the start back instead of pushing the end past the track
+    const s = Math.max(0, Math.min(m.t, e - min));
+    return e === m.end && s === m.t ? m : { ...m, t: s, end: e };
   });
 }
 
