@@ -11,6 +11,7 @@ import { newGestureKey } from '../../state/history';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
+import { MarkersLane } from './MarkersLane';
 import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
@@ -322,6 +323,10 @@ export function Timeline() {
               <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawTicks(l.name, l.color)} deps={[analysis, muted[l.name], vp]} /></div>
             </div>
           ))}
+
+          <div className="tl-lane-row" style={{ display: 'contents' }}>
+            <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />
+          </div>
 
           {showStemLanes && stemRows.length > 0 && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>

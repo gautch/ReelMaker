@@ -22,3 +22,4 @@
 .tl-mini { margin-left: 96px; }
 .tl-lane.tl-lane-stem { height: 26px; }
 .tl-group { grid-column: 1 / -1; margin-top: var(--space-1); font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); }
+.tl-lane.tl-lane-markers { height: 56px; cursor: crosshair; touch-action: none; }
