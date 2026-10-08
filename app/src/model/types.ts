@@ -1,4 +1,5 @@
 import { presetReaction } from './reactionPresets';
+import type { StemId } from './stems';
 
 export type Ratio = '9:16' | '16:9';
 export type Position = 'top' | 'center' | 'bottom';
@@ -16,7 +17,8 @@ export interface BackgroundRef { mediaId: string | null; focus: Focus }
 export interface Tempo { bpm: number; offset: number } // offset: seconds of beat 1 of a bar, in [0, barLength)
 export type RatioOverride = Partial<Dials> & { focus?: Focus };
 
-export type SignalSource = 'kick' | 'snare' | 'hat' | 'low' | 'mid' | 'high' | 'beatPhase' | 'barPhase';
+export type SignalSource = 'kick' | 'snare' | 'hat' | 'low' | 'mid' | 'high' | 'beatPhase' | 'barPhase'
+  | 'drumsLevel' | 'bassLevel' | 'vocalsLevel' | 'otherLevel';
 export type DialId = 'darken' | 'flash' | 'zoom' | 'textScale' | 'waveGain';
 export type Curve = 'linear' | 'ease' | 'exp';
 export type ReactionPreset = 'off' | 'subtle' | 'punchy' | 'heavy' | 'custom';
@@ -38,6 +40,7 @@ export interface Project {
   layoutId: LayoutId;
   typefaceId: TypefaceId;
   waveformStyle: WaveformStyle;
+  waveformSource: 'mix' | StemId;
   accent: string;
   dials: Dials;
   overrides: Partial<Record<Ratio, RatioOverride>>;
@@ -56,6 +59,7 @@ export const defaultProject: Project = {
   layoutId: 'spec-sheet',
   typefaceId: 'grotesk',
   waveformStyle: 'dots',
+  waveformSource: 'mix',
   accent: '#8C8CFF',
   dials: { darken: 0.35, textScale: 1, position: 'top' },
   overrides: {},

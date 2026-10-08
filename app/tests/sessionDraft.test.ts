@@ -4,13 +4,17 @@ import { memoryKV } from '../src/project/kv';
 import { createDraftStore } from '../src/project/draft';
 import { watchSessionDraft, isSessionDirty, type DraftWatchState } from '../src/ui/sessionDraft';
 import { defaultProject } from '../src/model/types';
+import { stemFilesOf } from '../src/model/stems';
 
 const NO_MEDIA: never[] = [];
+const NO_STEMS = {};
+const DRUMS = new File(['x'], 'drums.wav');
 
 function setup() {
   const base: DraftWatchState = {
     projectName: '', project: defaultProject, ratio: '9:16', grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false },
     audio: null, media: NO_MEDIA, exporting: false, cleanProject: defaultProject, cleanName: '', cleanMedia: NO_MEDIA,
+    stems: NO_STEMS, cleanStemFiles: {},
   };
   const store = create<DraftWatchState>(() => base);
   const kv = memoryKV();
@@ -18,7 +22,7 @@ function setup() {
   const build = vi.fn((s: DraftWatchState) => ({ savedAt: 1, name: s.projectName, file: { name: s.projectName } }));
   const unsub = watchSessionDraft(store, drafts, build);
   const edit = (name: string) => store.setState({ projectName: name });
-  const markClean = () => store.setState((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media }));
+  const markClean = () => store.setState((s) => ({ cleanProject: s.project, cleanName: s.projectName, cleanMedia: s.media, cleanStemFiles: stemFilesOf(s.stems) }));
   return { store, kv, build, unsub, edit, markClean };
 }
 
@@ -123,5 +127,24 @@ describe('watchSessionDraft', () => {
     expect(isSessionDirty(store.getState())).toBe(false);
     store.setState({ media: [] });
     expect(isSessionDirty(store.getState())).toBe(true);
+  });
+
+  it('isSessionDirty counts a stems-only change', () => {
+    const { store } = setup();
+    store.setState({ stems: { drums: { file: DRUMS } } });
+    expect(isSessionDirty(store.getState())).toBe(true);
+    store.setState((s) => ({ cleanStemFiles: stemFilesOf(s.stems) }));
+    expect(isSessionDirty(store.getState())).toBe(false);
+  });
+
+  it('drafts a stems-only change and clears it when the stems baseline moves', async () => {
+    vi.useFakeTimers();
+    const { store, kv, markClean } = setup();
+    store.setState({ stems: { drums: { file: DRUMS } } });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(await kv.get('draft:me')).toBeDefined();
+    markClean();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await kv.get('draft:me')).toBeUndefined();
   });
 });

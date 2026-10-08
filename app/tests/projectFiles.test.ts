@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../src/audio/transport', () => ({ transport: { load: vi.fn(), pause: vi.fn(), unload: vi.fn() } }));
 vi.mock('../src/analysis/controller', () => ({ runAnalysis: vi.fn(), cancelAnalysis: vi.fn() }));
-vi.mock('../src/project/ingest', async (orig) => ({ ...(await orig<typeof import('../src/project/ingest')>()), ingestTrack: vi.fn(), ingestMedia: vi.fn() }));
+vi.mock('../src/project/ingest', async (orig) => ({ ...(await orig<typeof import('../src/project/ingest')>()), ingestTrack: vi.fn(), ingestMedia: vi.fn(), decodeStem: vi.fn() }));
 
 import { memoryKV } from '../src/project/kv';
 import { createHandleStore } from '../src/project/handles';
@@ -11,12 +11,14 @@ import { finishOpen, openIsLossy, safeFileStem, resolveFiles, pruneMissingMedia,
 import { buildSerializeInput, buildDraftPayload, type SessionState } from '../src/project/session';
 import type { FileRef } from '../src/project/schema';
 import type { MediaItem } from '../src/media/mediaTypes';
+import type { StemId } from '../src/model/stems';
 import { defaultProject } from '../src/model/types';
 import { useStore } from '../src/state/store';
 import { transport } from '../src/audio/transport';
 import { runAnalysis, cancelAnalysis } from '../src/analysis/controller';
-import { ingestTrack, ingestMedia } from '../src/project/ingest';
+import { ingestTrack, ingestMedia, decodeStem } from '../src/project/ingest';
 
+const realApplyLoaded = useStore.getState().applyLoaded;
 const file = (name: string, size: number): File => ({ name, size, type: 'audio/wav', lastModified: 5 } as unknown as File);
 const ref = (id: string, name: string, size: number, role: 'track' | 'media' = 'media'): FileRef => ({ id, role, name, size, type: 'x', lastModified: 1 });
 
@@ -83,6 +85,23 @@ describe('resolveFiles', () => {
     expect(r.audio?.file.name).toBe('a.wav');
     expect(r.media.get('m1')?.file.name).toBe('b.png');
   });
+  it('resolves stem refs by handle and by candidates into `stems`, never into `media`', async () => {
+    const hd = { id: 'hd' };
+    const handles = await store([['drums.wav', 4, hd]]);
+    const read = vi.fn(async () => file('drums.wav', 4));
+    const bass = file('bass.wav', 5);
+    const sref = (s: StemId, size: number): FileRef => ({ id: `stem:${s}`, role: 'stem', stem: s, name: `${s}.wav`, size, type: 'x', lastModified: 1 });
+    const r = await resolveFiles([ref('track', 't.wav', 1, 'track'), sref('drums', 4), sref('bass', 5), sref('vocals', 6), ref('m1', 'p.png', 2)], { handles, read, candidates: [bass, file('t.wav', 1)] });
+    expect(r.stems.get('drums')?.handle).toBe(hd);
+    expect(r.stems.get('bass')?.file).toBe(bass);
+    expect([...r.stems.keys()]).toEqual(['drums', 'bass']);
+    expect([...r.media.keys()]).toEqual([]);
+    expect(r.unresolved.map((x) => x.id)).toEqual(['stem:vocals', 'm1']);
+  });
+  it('a file without stems resolves to an empty stems map', async () => {
+    const r = await resolveFiles([ref('m1', 'p.png', 2)], { handles: await store(), candidates: [file('p.png', 2)] });
+    expect(r.stems.size).toBe(0);
+  });
   it('survives a handle store or reader that throws', async () => {
     const handles = { get: async () => { throw new Error('x'); }, put: async () => {} } as unknown as ReturnType<typeof createHandleStore>;
     const r = await resolveFiles([ref('m1', 'p.png', 2)], { handles });
@@ -117,6 +136,18 @@ describe('buildSerializeInput / buildDraftPayload', () => {
     const f = d.file as { files: { id: string; size: number }[] };
     expect(f.files.map((x) => [x.id, x.size])).toEqual([['track', 100], ['a', 11], ['b', 22]]);
   });
+  it('includes the stems (from each stem file) in stem order, between the track and the media', () => {
+    const stemFile = (name: string, size: number) => ({ name, size, type: 'audio/wav', lastModified: 9 } as File);
+    const s = state({ stems: { bass: { file: stemFile('b.wav', 33) }, drums: { file: stemFile('d.wav', 44) } } });
+    expect(buildSerializeInput(s).stems).toEqual([
+      { id: 'drums', name: 'd.wav', size: 44, type: 'audio/wav', lastModified: 9 },
+      { id: 'bass', name: 'b.wav', size: 33, type: 'audio/wav', lastModified: 9 },
+    ]);
+    const f = buildDraftPayload(s, () => 1).file as { files: { id: string; role: string; stem?: string }[] };
+    expect(f.files.map((x) => x.id)).toEqual(['track', 'stem:drums', 'stem:bass', 'a', 'b']);
+    expect(f.files[1]).toMatchObject({ role: 'stem', stem: 'drums' });
+  });
+  it('without stems the input has none', () => expect(buildSerializeInput(state()).stems).toEqual([]));
 });
 
 describe('finishOpen decisions', () => {
@@ -258,6 +289,81 @@ describe('finishOpen', () => {
     expect(runAnalysis).not.toHaveBeenCalled();
     expect(applied().audio).toBeNull();
   });
+
+  describe('with stems', () => {
+    const sref = (s: StemId, size = 1): FileRef => ({ id: `stem:${s}`, role: 'stem', stem: s, name: `${s}.wav`, size, type: 'x', lastModified: 1 });
+    const stemRefs = [refs[0], sref('drums'), sref('bass'), refs[1], refs[2]];
+    const handleD = { h: 'd' } as unknown as FileSystemFileHandle;
+    const withStems = () => ({ ...full(), stems: new Map<StemId, { file: File; handle?: FileSystemFileHandle }>([['drums', { file: file('drums.wav', 1), handle: handleD }], ['bass', { file: file('bass.wav', 1) }]]) });
+    const appliedStems = () => (applyLoaded.mock.calls[0][0] as { stems?: Record<string, { id: string; fileName: string }> }).stems ?? {};
+    beforeEach(() => {
+      vi.mocked(decodeStem).mockImplementation((async (id: StemId, f: File, handle?: FileSystemFileHandle) => {
+        log.push(`stem:${id}`);
+        return { id, fileName: f.name, duration: 100, sampleRate: 44100, buffer: {}, peaks: {}, file: f, ...(handle ? { handle } : {}) };
+      }) as never);
+    });
+
+    it('decodes the stems after the track and before the media, then passes them to applyLoaded', async () => {
+      expect(await finishOpen(loaded(stemRefs), withStems(), { template: false }, { handles })).toBe(true);
+      expect(log).toEqual(['track', 'stem:drums', 'stem:bass', 'media', 'apply']);
+      expect(Object.keys(appliedStems())).toEqual(['drums', 'bass']);
+      expect(appliedStems().drums.fileName).toBe('drums.wav');
+      expect(vi.mocked(decodeStem).mock.calls[0][2]).toBe(handleD);
+      expect(useStore.getState().notice).toBeNull();
+      expect(runAnalysis).toHaveBeenCalledTimes(1);
+    });
+    it('stores the handles of resolved stems', async () => {
+      await finishOpen(loaded(stemRefs), withStems(), { template: false }, { handles });
+      expect(putSpy).toHaveBeenCalledWith('drums.wav', 1, handleD);
+      expect(putSpy).toHaveBeenCalledTimes(2);
+    });
+    it('an unresolved stem is not loaded and counts as missing', async () => {
+      const res = withStems();
+      res.stems.delete('bass');
+      await finishOpen(loaded(stemRefs), res, { template: false }, { handles });
+      expect(Object.keys(appliedStems())).toEqual(['drums']);
+      expect(useStore.getState().notice).toBe('Opened with 1 missing.');
+    });
+    it('a stem that cannot be decoded is dropped and named in the notice; the open goes on', async () => {
+      vi.mocked(decodeStem).mockImplementationOnce(async () => { throw new Error('bad'); });
+      expect(await finishOpen(loaded(stemRefs), withStems(), { template: false }, { handles })).toBe(true);
+      expect(Object.keys(appliedStems())).toEqual(['bass']);
+      expect(applied().media.map((m) => m.id)).toEqual(['a', 'b']);
+      expect(useStore.getState().notice).toBe('Opened, but drums.wav could not be read.');
+    });
+    it('the template path passes no stems and decodes none', async () => {
+      await finishOpen(loaded(stemRefs), withStems(), { template: true }, { handles });
+      expect(decodeStem).not.toHaveBeenCalled();
+      expect(appliedStems()).toEqual({});
+      expect(putSpy).toHaveBeenCalledTimes(1);
+    });
+    describe('on the real store', () => {
+      const prevStem = { id: 'bass', fileName: 'old-bass.wav', duration: 100, sampleRate: 44100, buffer: {}, peaks: {}, file: file('old-bass.wav', 1) } as never;
+      beforeEach(() => {
+        useStore.setState({ applyLoaded: realApplyLoaded, stems: { bass: prevStem } });
+      });
+      it('a late media decode failure leaves the previous stems in the store', async () => {
+        vi.mocked(ingestMedia).mockRejectedValueOnce(new Error('boom'));
+        expect(await finishOpen(loaded(stemRefs), withStems(), { template: false }, { handles })).toBe(false);
+        expect(useStore.getState().stems).toEqual({ bass: prevStem });
+      });
+      it('the template path leaves the store with no stems after applyLoaded', async () => {
+        expect(await finishOpen(loaded(stemRefs), withStems(), { template: true }, { handles })).toBe(true);
+        expect(useStore.getState().stems).toEqual({});
+      });
+    });
+    it('a stem decode never touches the store before applyLoaded', async () => {
+      const orig = useStore.getState().setStem;
+      const setStem = vi.fn();
+      useStore.setState({ setStem: setStem as never });
+      try {
+        await finishOpen(loaded(stemRefs), withStems(), { template: false }, { handles });
+        expect(setStem).not.toHaveBeenCalled();
+      } finally {
+        useStore.setState({ setStem: orig });
+      }
+    });
+  });
 });
 
 describe('fitClip', () => {
@@ -306,6 +412,15 @@ describe('openIsLossy', () => {
     expect(openIsLossy(lo, res({ media: false }), new Set())).toBe(true);
     expect(openIsLossy(lo, res({ audioSize: 2 }), new Set(['a']))).toBe(true);
     expect(openIsLossy(lo, res(), new Set())).toBe(true);
+  });
+  it('counts a skipped, size-mismatched or undecodable stem as lossy', () => {
+    const sref: FileRef = { id: 'stem:drums', role: 'stem', stem: 'drums', name: 'd.wav', size: 4, type: 'x', lastModified: 1 };
+    const withStem = { ...lo, files: [...lo.files, sref] };
+    const stems = (size: number) => new Map([['drums' as StemId, { file: file('d.wav', size) }]]);
+    expect(openIsLossy(withStem, { ...res(), stems: stems(4) }, new Set(['a']), new Set(['drums']))).toBe(false);
+    expect(openIsLossy(withStem, { ...res(), stems: new Map() }, new Set(['a']), new Set())).toBe(true);
+    expect(openIsLossy(withStem, { ...res(), stems: stems(5) }, new Set(['a']), new Set(['drums']))).toBe(true);
+    expect(openIsLossy(withStem, { ...res(), stems: stems(4) }, new Set(['a']), new Set())).toBe(true);
   });
 });
 

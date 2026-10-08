@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { gridLines, visibleTicks, sectionRects, sectionColorVar, visibleCutTicks, visibleSpans } from '../src/ui/timeline/lanes';
+import { gridLines, visibleTicks, sectionRects, sectionColorVar, visibleCutTicks, visibleSpans, stemLanes } from '../src/ui/timeline/lanes';
 
 const tempo = { bpm: 120, offset: 0 }; // beat 0.5 s, bar 2 s
 const vp = { start: 0, span: 20 };      // 20 s over 1000 px => 50 px/s
@@ -82,5 +82,17 @@ describe('sectionColorVar', () => {
       expect(sectionColorVar(l)).toMatch(/^--(viz|color)-/);
     }
     expect(sectionColorVar('drop')).toBe('--viz-section-drop');
+  });
+});
+
+describe('stemLanes', () => {
+  const pk = (v: number) => ({ data: new Float32Array([v]), perSecond: 100 });
+  it('is empty with no stems loaded', () => { expect(stemLanes({})).toEqual([]); });
+  it('lists loaded stems in stem order with their own peaks', () => {
+    const bass = pk(0.2), drums = pk(0.9), vocals = pk(0.5);
+    const lanes = stemLanes({ vocals: { peaks: vocals }, bass: { peaks: bass }, drums: { peaks: drums } });
+    expect(lanes.map((l) => l.id)).toEqual(['drums', 'bass', 'vocals']);
+    expect(lanes.map((l) => l.label)).toEqual(['DRUMS', 'BASS', 'VOCALS']);
+    expect(lanes[1].peaks).toBe(bass);
   });
 });

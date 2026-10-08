@@ -20,3 +20,5 @@
 .tl-lane-canvas { display: block; }
 .tl-over { position: absolute; left: 96px; right: 0; top: 0; bottom: 0; pointer-events: none; overflow: hidden; }
 .tl-mini { margin-left: 96px; }
+.tl-lane.tl-lane-stem { height: 26px; }
+.tl-group { grid-column: 1 / -1; margin-top: var(--space-1); font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); }

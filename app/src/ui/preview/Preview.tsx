@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import './preview.css';
 import { transport } from '../../audio/transport';
 import { waveformLevels, type Peaks } from '../../audio/peaks';
+import { peaksForWaveform } from '../../audio/waveSource';
 import { frameState } from '../../engine/frameState';
 import { getTypeface, loadTypeface } from '../../layouts/typefaces';
 import { panFocus } from '../../media/crop';
@@ -30,10 +31,10 @@ export function Preview() {
     let raf = 0;
     const planner = createPlanner();
     const clockPlanner = createClockPlanner();
-    let cache: { peaks: Peaks; clipStart: number; clipDur: number; rest: number; peak: number; cols: Float32Array } | null = null;
+    let cache: { source: string; peaks: Peaks; clipStart: number; clipDur: number; rest: number; peak: number; cols: Float32Array } | null = null;
     const loop = () => {
       try {
-        const { project, audio, media, ratio: r, exporting, analysis } = useStore.getState();
+        const { project, audio, media, ratio: r, exporting, analysis, stems } = useStore.getState();
         const canvas = ref.current;
         if (canvas && !exporting) {
           const size = previewSize(r);
@@ -42,8 +43,10 @@ export function Preview() {
           const fs = frameState(t, project, r, duration, analysis);
           let cols: Float32Array;
           if (audio) {
-            if (!cache || cache.peaks !== audio.peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur || cache.rest !== project.waveRange.rest || cache.peak !== project.waveRange.peak) {
-              cache = { peaks: audio.peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, rest: project.waveRange.rest, peak: project.waveRange.peak, cols: waveformLevels(audio.peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS, project.waveRange) };
+            // keyed on the chosen source and the chosen peaks object, so switching source or replacing a stem refreshes
+            const peaks = peaksForWaveform(project.waveformSource, audio.peaks, stems);
+            if (!cache || cache.source !== project.waveformSource || cache.peaks !== peaks || cache.clipStart !== fs.clipStart || cache.clipDur !== fs.clipDur || cache.rest !== project.waveRange.rest || cache.peak !== project.waveRange.peak) {
+              cache = { source: project.waveformSource, peaks, clipStart: fs.clipStart, clipDur: fs.clipDur, rest: project.waveRange.rest, peak: project.waveRange.peak, cols: waveformLevels(peaks, fs.clipStart, fs.clipDur, WAVE_COLUMNS, project.waveRange) };
             }
             cols = cache.cols;
           } else {

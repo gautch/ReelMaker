@@ -13,6 +13,7 @@ type PresetId = Exclude<ReactionPreset, 'custom'>;
 export function DirectPanel() {
   const project = useStore((s) => s.project);
   const analysis = useStore((s) => s.analysis);
+  const stems = useStore((s) => s.stems);
   const update = useStore((s) => s.updateProject);
   const [pending, setPending] = useState<PresetId | null>(null);
   const meters = useRef<Partial<Record<DialId, HTMLDivElement | null>>>({});
@@ -69,6 +70,7 @@ export function DirectPanel() {
             key={d.id} dial={d.id} label={d.label}
             base={d.id === 'darken' ? `base ${project.dials.darken.toFixed(2)}` : undefined}
             rows={reaction.mappings.filter((m) => m.dial === d.id)}
+            stems={stems}
             onAdd={(source) => update((p) => ({ ...p, reaction: addMapping(p.reaction, d.id, source) }))}
             onEdit={(id, patch) => update((p) => ({ ...p, reaction: editMapping(p.reaction, id, patch) }))}
             onRemove={(id) => update((p) => ({ ...p, reaction: removeMapping(p.reaction, id) }))}

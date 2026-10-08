@@ -176,7 +176,59 @@ describe('file refs and clip start hardening', () => {
     const out = loadProject(JSON.stringify({ ...base, files: [r('track', 'media', { kind: 'image' }), r('a', 'media', { kind: 'image' })] }));
     expect(out.ok && out.files.map((f) => f.id)).toEqual(['a']);
   });
+  it("rejects a media ref whose id starts with 'stem:' so it cannot displace a stem ref", () => {
+    const out = loadProject(JSON.stringify({ ...base, files: [r('stem:drums', 'media', { kind: 'image' }), r('x', 'stem', { stem: 'drums', name: 'd.wav' })] }));
+    expect(out.ok && out.files.map((f) => [f.id, f.role])).toEqual([['stem:drums', 'stem']]);
+  });
   it('caps clip.start at 86400', () => {
     expect(sanitizeProject({ clip: { start: 1e12, length: 30 } }, new Set()).clip.start).toBe(86400);
+  });
+});
+
+describe('stem refs', () => {
+  const base = { app: 'mvt', version: 1 };
+  const r = (id: string, role: string, extra: object = {}) => ({ id, role, name: `${id}.x`, size: 1, type: 't', lastModified: 1, ...extra });
+  const stem = (id: 'drums' | 'bass', size = 7) => ({ id, name: `${id}.wav`, size, type: 'audio/wav', lastModified: 3 });
+  const ids = (text: string) => { const out = loadProject(text); return out.ok ? out.files.map((f) => f.id) : null; };
+
+  it('round trip: written after the track and before the media, and read back the same', () => {
+    const file = serializeProject({
+      name: 'S', project: defaultProject, view, track: { name: 't.wav', size: 100, type: 'audio/wav', lastModified: 5 },
+      stems: [stem('drums'), stem('bass', 9)], media: [media('x1')],
+    });
+    expect(file.files.map((f) => f.id)).toEqual(['track', 'stem:drums', 'stem:bass', 'x1']);
+    expect(file.files[1]).toEqual({ id: 'stem:drums', role: 'stem', stem: 'drums', name: 'drums.wav', size: 7, type: 'audio/wav', lastModified: 3 });
+    const out = loadProject(JSON.stringify(file));
+    if (!out.ok) throw new Error('should load');
+    expect(out.files.slice(0, 3)).toEqual(file.files.slice(0, 3));
+    expect(out.files.map((f) => f.id)).toEqual(['track', 'stem:drums', 'stem:bass', 'x1']);
+  });
+  it('old files without stems load unchanged (no stem refs)', () => {
+    const out = roundTrip();
+    expect(out.ok && out.files.some((f) => f.role === 'stem')).toBe(false);
+  });
+  it('keeps the first ref per stem id and forces the id to stem:<id>', () => {
+    expect(ids(JSON.stringify({ ...base, files: [r('whatever', 'stem', { stem: 'drums' }), r('stem:drums', 'stem', { stem: 'drums' }), r('b', 'stem', { stem: 'bass' })] })))
+      .toEqual(['stem:drums', 'stem:bass']);
+    const out = loadProject(JSON.stringify({ ...base, files: [r('x', 'stem', { stem: 'drums', name: 'first.wav' }), r('y', 'stem', { stem: 'drums', name: 'second.wav' })] }));
+    expect(out.ok && out.files.map((f) => [f.id, f.name, f.stem])).toEqual([['stem:drums', 'first.wav', 'drums']]);
+  });
+  it('drops unknown stem ids and a stem role without a stem field', () => {
+    expect(ids(JSON.stringify({ ...base, files: [r('a', 'stem', { stem: 'piano' }), r('b', 'stem'), r('c', 'stem', { stem: 7 }), r('d', 'stem', { stem: '__proto__' })] }))).toEqual([]);
+  });
+  it('a stem ref still needs a valid name, size, type and date', () => {
+    expect(ids(JSON.stringify({ ...base, files: [r('a', 'stem', { stem: 'drums', size: -1 }), r('b', 'stem', { stem: 'bass', name: 5 })] }))).toEqual([]);
+  });
+  it('stems count against the 300-ref cap', () => {
+    const files = [r('s1', 'stem', { stem: 'drums' }), r('s2', 'stem', { stem: 'bass' }), ...Array.from({ length: 300 }, (_, i) => r(`m${i}`, 'media', { kind: 'image' }))];
+    const got = ids(JSON.stringify({ ...base, files }))!;
+    expect(got).toHaveLength(300);
+    expect(got.slice(0, 3)).toEqual(['stem:drums', 'stem:bass', 'm0']);
+  });
+  it('stem ids are not media ids (a pool entry naming a stem is dropped)', () => {
+    const out = loadProject(JSON.stringify({ ...base, files: [r('s', 'stem', { stem: 'drums' })], project: { cuts: { pool: ['stem:drums'] }, background: { mediaId: 'stem:drums' } } }));
+    if (!out.ok) throw new Error('should load');
+    expect(out.project.cuts.pool).toEqual([]);
+    expect(out.project.background.mediaId).toBeNull();
   });
 });

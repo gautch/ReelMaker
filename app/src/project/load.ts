@@ -6,7 +6,7 @@ import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
   LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, DIAL_IDS, SIGNAL_SOURCES, CURVES,
-  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS,
+  REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES, STEM_ID_LIST,
 } from './enums';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -150,6 +150,7 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
     layoutId: oneOf(get(raw, 'layoutId'), LAYOUT_IDS, d.layoutId),
     typefaceId: oneOf(get(raw, 'typefaceId'), TYPEFACE_IDS, d.typefaceId),
     waveformStyle: oneOf(get(raw, 'waveformStyle'), WAVEFORM_STYLES, d.waveformStyle),
+    waveformSource: oneOf(get(raw, 'waveformSource'), WAVEFORM_SOURCES, d.waveformSource),
     accent: typeof accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : d.accent,
     dials: dials(get(raw, 'dials'), d.dials),
     overrides: overrides(get(raw, 'overrides')),
@@ -204,15 +205,20 @@ function fileRefs(v: unknown): FileRef[] {
   for (const e of v) {
     if (out.length >= 300) break;
     if (!isObj(e)) continue;
-    const id = get(e, 'id'), role = get(e, 'role'), name = get(e, 'name'), type = get(e, 'type');
+    const role = get(e, 'role'), name = get(e, 'name'), type = get(e, 'type');
     const size = get(e, 'size'), lm = get(e, 'lastModified');
+    // A stem ref needs a known stem id; its ref id is always `stem:<id>`, so a second ref for that stem is a duplicate.
+    const stem = role === 'stem' ? oneOf(get(e, 'stem'), STEM_ID_LIST, undefined) : undefined;
+    if (role === 'stem' && !stem) continue;
+    const id = stem ? `stem:${stem}` : get(e, 'id');
     if (typeof id !== 'string' || id.length < 1 || id.length > 64 || seen.has(id)) continue;
-    if (role !== 'track' && role !== 'media') continue;
+    if (role !== 'track' && role !== 'media' && role !== 'stem') continue;
     if (role === 'track' ? haveTrack : id === 'track') continue; // one track; 'track' is its reserved id
+    if (role === 'media' && id.startsWith('stem:')) continue; // 'stem:<id>' is reserved for stem refs
     if (typeof name !== 'string' || name.length > 260 || typeof type !== 'string' || type.length > 100) continue;
     if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) continue;
     if (typeof lm !== 'number' || !Number.isFinite(lm) || lm < 0) continue;
-    const ref: FileRef = { id, role, name, size, type, lastModified: lm };
+    const ref: FileRef = stem ? { id, role, stem, name, size, type, lastModified: lm } : { id, role, name, size, type, lastModified: lm };
     if (role === 'media') {
       const kind = oneOf(get(e, 'kind'), MEDIA_KINDS, undefined);
       if (!kind) continue;

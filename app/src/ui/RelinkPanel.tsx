@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { STEM_LABELS } from '../model/stems';
 import { resolveFiles } from '../project/files';
 import { pickAudio, pickFolderFiles, pickMedia } from '../project/pickers';
 import type { FileRef } from '../project/schema';
@@ -10,7 +11,10 @@ import {
 
 type Target = { kind: 'ref'; id: string } | { kind: 'template' };
 
-const roleLabel = (r: FileRef): string => (r.role === 'track' ? 'Track' : r.kind === 'video' ? 'Video' : 'Image');
+const roleLabel = (r: FileRef): string => (
+  r.role === 'track' ? 'Track' : r.role === 'stem' ? `${r.stem ? STEM_LABELS[r.stem] : 'Audio'} stem` : r.kind === 'video' ? 'Video' : 'Image'
+);
+const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`;
 const noRead = async (): Promise<File | null> => null;
 
 /** The Relink panel: shown when an opened project (or a restored draft) has files that could not be found. */
@@ -62,7 +66,11 @@ function RelinkDialog() {
 
   const rows = state.refs.filter((r) => state.listed.includes(r.id));
   const left = remainingRefs(state);
-  const leftMedia = left.filter((r) => r.role === 'media').length + state.skipped.size;
+  // What will be left out: clips and stems with no file yet, plus the skipped ones.
+  const leftOut = (role: FileRef['role']) => state.refs.filter((r) => r.role === role && (state.skipped.has(r.id) || left.includes(r))).length;
+  const leftClips = leftOut('media');
+  const leftStems = leftOut('stem');
+  const leftText = [leftClips ? plural(leftClips, 'clip') : '', leftStems ? plural(leftStems, 'stem') : ''].filter(Boolean).join(' and ');
   const ready = canOpen(state);
 
   const run = async (fn: () => Promise<void>) => {
@@ -111,7 +119,7 @@ function RelinkDialog() {
   });
 
   const pickOne = (t: Target, role: FileRef['role']) => run(async () => {
-    if (role === 'track') {
+    if (role === 'track' || role === 'stem') {
       const picked = await pickAudio();
       if (picked === undefined) { target.current = t; audioInput.current?.click(); return; }
       if (picked) await pickedFor(t, picked);
@@ -208,7 +216,7 @@ function RelinkDialog() {
                 </span>
                 <div className="relink-actions">
                   <button className="btn ghost" disabled={working} aria-label={`Pick file for ${r.name}`} onClick={() => { void pickOne({ kind: 'ref', id: r.id }, r.role); }}>{'Pick file\u2026'}</button>
-                  {r.role === 'media' && st !== 'skipped' && st !== 'found' && (
+                  {r.role !== 'track' && st !== 'skipped' && st !== 'found' && (
                     <button className="btn ghost" disabled={working} aria-label={`Skip ${r.name}`} onClick={() => setState((s) => skipRef(s, r.id))}>Skip</button>
                   )}
                   {r.role === 'track' && (
@@ -229,7 +237,7 @@ function RelinkDialog() {
         {error && <p className="relink-error" role="alert">{error}</p>}
         <p className="relink-hint">
           {ready
-            ? (leftMedia ? `${leftMedia} clip${leftMedia > 1 ? 's' : ''} will be left out.` : 'Everything is linked.')
+            ? (leftText ? `${leftText} will be left out.` : 'Everything is linked.')
             : 'The track is missing: locate it, or use a different track to keep the look and start fresh on a new song.'}
         </p>
         <div className="relink-foot">

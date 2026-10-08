@@ -2,35 +2,38 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AnalysisError } from '../src/analysis/errors';
 import type { AnalysisResult } from '../src/analysis/types';
 
-type Job = { promise: Promise<AnalysisResult>; cancel: () => void; resolve: (r: AnalysisResult) => void; reject: (e: unknown) => void; onProgress: (p: { stage: 'spectrum' | 'tempo' | 'hits' | 'sections'; fraction: number }) => void; cancelled: boolean };
+type Job = { promise: Promise<AnalysisResult>; cancel: () => void; resolve: (r: AnalysisResult) => void; reject: (e: unknown) => void; onProgress: (p: { stage: 'spectrum' | 'stems' | 'tempo' | 'hits' | 'sections'; fraction: number }) => void; cancelled: boolean; stems: unknown };
 const jobs: Job[] = [];
 
 vi.mock('../src/analysis/client', () => ({
-  startAnalysis: (_buffer: unknown, onProgress: Job['onProgress']) => {
+  startAnalysis: (_buffer: unknown, onProgress: Job['onProgress'], _timeoutMs?: number, stems?: unknown) => {
     let resolve!: Job['resolve'], reject!: Job['reject'];
     const promise = new Promise<AnalysisResult>((res, rej) => { resolve = res; reject = rej; });
-    const job: Job = { promise, resolve, reject, onProgress, cancelled: false, cancel: () => { job.cancelled = true; reject(new DOMException('Aborted', 'AbortError')); } };
+    const job: Job = { promise, resolve, reject, onProgress, cancelled: false, stems, cancel: () => { job.cancelled = true; reject(new DOMException('Aborted', 'AbortError')); } };
     jobs.push(job);
     return job;
   },
 }));
 
 import { runAnalysis, cancelAnalysis } from '../src/analysis/controller';
-import { useStore } from '../src/state/store';
+import { useStore, type StemState } from '../src/state/store';
+import type { StemId } from '../src/model/stems';
 import { defaultProject } from '../src/model/types';
 
 const result = (bpm: number): AnalysisResult => ({
   detected: { bpm, offset: 0.2, confidence: 0.9, alternatives: [] },
   hits: { kick: [], snare: [], hat: [] }, sections: [], durationSec: 100, analysisMs: 5,
   energy: { rate: 86, t0: 0, low: new Float32Array(0), mid: new Float32Array(0), high: new Float32Array(0) },
+  tempoSource: 'mix', stemLevels: {}, stemNotes: [],
 });
 const audio = { fileName: 'a.wav', duration: 100, sampleRate: 44100, peaks: { data: new Float32Array(0), perSecond: 100 }, buffer: {} as AudioBuffer };
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const stemOf = (id: StemId, buffer: AudioBuffer): StemState => ({ id, fileName: `${id}.wav`, duration: buffer.duration, sampleRate: 44100, buffer, peaks: { data: new Float32Array(0), perSecond: 100 }, file: {} as File });
 
 beforeEach(() => {
   jobs.length = 0;
   cancelAnalysis();
-  useStore.setState({ project: defaultProject, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, notice: null });
+  useStore.setState({ project: defaultProject, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, notice: null, stems: {} });
 });
 
 describe('runAnalysis', () => {
@@ -113,5 +116,64 @@ describe('runAnalysis', () => {
     cancelAnalysis();
     await tick();
     expect(useStore.getState().notice).toBeNull();
+  });
+
+  it('passes no stems when none are loaded', () => {
+    runAnalysis(audio);
+    expect(jobs[0].stems).toBeUndefined();
+  });
+
+  it('passes the loaded stem buffers to the analysis', () => {
+    const drums = { duration: 100 } as AudioBuffer;
+    const bass = { duration: 99 } as AudioBuffer;
+    useStore.setState({ stems: { drums: stemOf('drums', drums), bass: stemOf('bass', bass) } });
+    runAnalysis(audio);
+    expect(jobs[0].stems).toEqual({ drums, bass });
+    expect((jobs[0].stems as Record<string, AudioBuffer>).drums).toBe(drums);
+  });
+
+  it('shows the first stem note as a warning and still applies the tempo', async () => {
+    runAnalysis(audio);
+    jobs[0].resolve({ ...result(140), stemNotes: ['The drums stem could not be used (silent or too short); using the mix.', 'second'] });
+    await tick();
+    const s = useStore.getState();
+    expect(s.notice).toBe('The drums stem could not be used (silent or too short); using the mix. (+1 more)');
+    expect(s.noticeKind).toBe('warning');
+    expect(s.project.tempo).toEqual({ bpm: 140, offset: 0.2 });
+    expect(s.analysisStatus).toEqual({ state: 'done' });
+  });
+
+  it('does not set a notice when there are no stem notes', async () => {
+    runAnalysis(audio);
+    jobs[0].resolve(result(140));
+    await tick();
+    expect(useStore.getState().notice).toBeNull();
+  });
+
+  it('counts further stem notes after the first', async () => {
+    runAnalysis(audio);
+    jobs[0].resolve({ ...result(140), stemNotes: ['First note.', 'Second note.', 'Third note.'] });
+    await tick();
+    expect(useStore.getState().notice).toBe('First note. (+2 more)');
+  });
+
+  it('does not repeat the same stem note on a later analysis of the same stems, and shows it again when the stems change', async () => {
+    const note = ['Dedupe note.'];
+    const f1 = {} as File;
+    useStore.setState({ stems: { drums: { ...stemOf('drums', {} as AudioBuffer), file: f1 } } });
+    runAnalysis(audio);
+    jobs[0].resolve({ ...result(140), stemNotes: note });
+    await tick();
+    expect(useStore.getState().notice).toBe('Dedupe note.');
+    useStore.getState().setNotice(null);
+    runAnalysis(audio);
+    jobs[1].resolve({ ...result(140), stemNotes: note });
+    await tick();
+    expect(useStore.getState().notice).toBeNull();
+    useStore.setState({ stems: { drums: { ...stemOf('drums', {} as AudioBuffer), file: {} as File } } });
+    runAnalysis(audio);
+    jobs[2].resolve({ ...result(140), stemNotes: note });
+    await tick();
+    expect(useStore.getState().notice).toBe('Dedupe note.');
   });
 });

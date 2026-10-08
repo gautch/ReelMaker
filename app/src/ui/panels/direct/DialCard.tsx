@@ -1,6 +1,7 @@
+import type { StemId } from '../../../model/stems';
 import type { Curve, DialId, Mapping, SignalSource } from '../../../model/types';
 import { RailSlider } from '../../controls/RailSlider';
-import { CURVES, SOURCES } from './labels';
+import { CURVES, sourceOptions, unloadedStemSource } from './labels';
 
 type Patch = Partial<Omit<Mapping, 'id'>>;
 
@@ -9,6 +10,7 @@ interface Props {
   label: string;
   base?: string;
   rows: Mapping[];
+  stems: Partial<Record<StemId, unknown>>; // loaded stems: level sources are offered only for these
   onAdd: (source?: SignalSource) => void;
   onEdit: (id: string, patch: Patch) => void;
   onRemove: (id: string) => void;
@@ -18,7 +20,7 @@ interface Props {
 const secs = (v: number) => `${v.toFixed(2)} s`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-function Row({ dial, m, index, onAdd, onEdit, onRemove }: { dial: DialId; m: Mapping | null; index: number } & Pick<Props, 'onAdd' | 'onEdit' | 'onRemove'>) {
+function Row({ dial, m, index, stems, onAdd, onEdit, onRemove }: { dial: DialId; m: Mapping | null; index: number } & Pick<Props, 'stems' | 'onAdd' | 'onEdit' | 'onRemove'>) {
   const pickSource = (v: string) => {
     if (v === 'off') { if (m) onRemove(m.id); return; }
     if (m) onEdit(m.id, { source: v as SignalSource });
@@ -31,11 +33,12 @@ function Row({ dial, m, index, onAdd, onEdit, onRemove }: { dial: DialId; m: Map
           <span>Source</span>
           <select aria-label={`${dial} source ${index + 1}`} value={m ? m.source : 'off'} onChange={(e) => pickSource(e.target.value)}>
             <option value="off">Off</option>
-            {SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            {sourceOptions(stems, m?.source).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </label>
         {m && <button className="btn ghost map-remove" aria-label="Remove source" onClick={() => onRemove(m.id)}>Remove</button>}
       </div>
+      {m && unloadedStemSource(m.source, stems) && <p className="kv">no stem loaded</p>}
       {m && (
         <>
           <RailSlider label="Amount" value={m.amount} min={0} max={1} step={0.05} onChange={(v) => onEdit(m.id, { amount: v })} format={pct} />
@@ -60,7 +63,7 @@ function Row({ dial, m, index, onAdd, onEdit, onRemove }: { dial: DialId; m: Map
   );
 }
 
-export function DialCard({ dial, label, base, rows, onAdd, onEdit, onRemove, meterRef }: Props) {
+export function DialCard({ dial, label, base, rows, stems, onAdd, onEdit, onRemove, meterRef }: Props) {
   return (
     <div className="group dial-card">
       <div className="dial-head">
@@ -69,8 +72,8 @@ export function DialCard({ dial, label, base, rows, onAdd, onEdit, onRemove, met
         <div className="meter" aria-hidden="true"><div ref={meterRef} className="meter-fill" /></div>
       </div>
       {rows.length === 0
-        ? <Row dial={dial} m={null} index={0} onAdd={onAdd} onEdit={onEdit} onRemove={onRemove} />
-        : rows.map((m, i) => <Row key={m.id} dial={dial} m={m} index={i} onAdd={onAdd} onEdit={onEdit} onRemove={onRemove} />)}
+        ? <Row dial={dial} m={null} index={0} stems={stems} onAdd={onAdd} onEdit={onEdit} onRemove={onRemove} />
+        : rows.map((m, i) => <Row key={m.id} dial={dial} m={m} index={i} stems={stems} onAdd={onAdd} onEdit={onEdit} onRemove={onRemove} />)}
       {rows.length > 0 && (
         <div className="chips" style={{ marginTop: 'var(--space-2)' }}>
           <button className="btn ghost" onClick={() => onAdd()}>+ Add source</button>

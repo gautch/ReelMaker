@@ -1,11 +1,12 @@
 import { transport } from '../audio/transport';
 import { runAnalysis, cancelAnalysis } from '../analysis/controller';
 import type { MediaItem } from '../media/mediaTypes';
+import type { StemId } from '../model/stems';
 import type { Project } from '../model/types';
-import { useStore, type AudioState } from '../state/store';
+import { useStore, type AudioState, type StemsState } from '../state/store';
 import { idbKV } from './kv';
 import { createHandleStore, readWithPermission } from './handles';
-import { fitClip, ingestMedia, ingestTrack } from './ingest';
+import { decodeStem, fitClip, ingestMedia, ingestTrack } from './ingest';
 import { MAX_FILE_BYTES, type LoadResult } from './load';
 import { applyTemplate, matchFiles, titleFromFileName } from './refs';
 import type { FileRef, ProjectFile } from './schema';
@@ -14,11 +15,15 @@ type Resolved = { file: File; handle?: FileSystemFileHandle };
 export interface Resolution {
   audio: Resolved | null;
   media: Map<string, Resolved>;
+  /** Resolved stems by stem id (absent: none). `resolveFiles` and the Relink panel always fill it. */
+  stems?: Map<StemId, Resolved>;
   /** Every ref without a usable file (including those listed in `sizeMismatch`, which are not used until confirmed). */
   unresolved: FileRef[];
   /** Same-name candidates of a different size, by ref id (the track's id is 'track'). */
   sizeMismatch: Map<string, File>;
 }
+/** A resolution with its stems map filled. */
+export type FullResolution = Resolution & { stems: Map<StemId, Resolved> };
 
 const norm = (n: string): string => n.normalize('NFC').toLowerCase();
 
@@ -31,7 +36,7 @@ const norm = (n: string): string => n.normalize('NFC').toLowerCase();
 export async function resolveFiles(
   refs: FileRef[],
   deps: { handles: ReturnType<typeof createHandleStore>; read?: typeof readWithPermission; candidates?: File[] },
-): Promise<Resolution> {
+): Promise<FullResolution> {
   const read = deps.read ?? readWithPermission;
   // All reads start together so every permission prompt begins inside the same user activation;
   // results are then processed in ref order.
@@ -58,15 +63,17 @@ export async function resolveFiles(
     sizeMismatch = m.sizeMismatch;
   }
   const media = new Map<string, Resolved>();
+  const stems = new Map<StemId, Resolved>();
   let audio: Resolved | null = null;
   const unresolved: FileRef[] = [];
   for (const ref of refs) {
     const r = found.get(ref.id);
     if (!r) unresolved.push(ref);
     else if (ref.role === 'track') audio = r;
+    else if (ref.role === 'stem') { if (ref.stem) stems.set(ref.stem, r); }
     else media.set(ref.id, r);
   }
-  return { audio, media, unresolved, sizeMismatch };
+  return { audio, media, stems, unresolved, sizeMismatch };
 }
 
 // ---- pure decision pieces of finishOpen ----
@@ -128,8 +135,10 @@ function watchPostOpenTempo(): void {
 }
 
 /**
- * Applies an opened project atomically: the track is decoded first, then the media, and only then does
- * `applyLoaded` run. A track that cannot be decoded leaves the session untouched and sets a notice.
+ * Applies an opened project atomically: the track is decoded first, then the resolved stems (without touching
+ * the store), then the media, and only then does `applyLoaded` run. A track that cannot be decoded leaves the
+ * session untouched and sets a notice; a stem or clip that cannot be decoded is left out and named in the notice,
+ * and unresolved stems count as missing. The template path (a different track) loads no stems.
  * Never throws.
  */
 export async function finishOpen(
@@ -158,6 +167,22 @@ export async function finishOpen(
       cancelAnalysis();
       transport.unload();
     }
+    // Stems belong to the saved track: the template path (a different track) loads none of them.
+    const stemRefs = opts.template ? [] : loaded.files.filter((r) => r.role === 'stem' && r.stem);
+    const stems: StemsState = {};
+    const unreadableStems: string[] = [];
+    let stemsFound = 0;
+    for (const ref of stemRefs) {
+      const id = ref.stem!;
+      const r = resolution.stems?.get(id);
+      if (!r) continue;
+      stemsFound++;
+      try {
+        stems[id] = await decodeStem(id, r.file, r.handle);
+      } catch {
+        unreadableStems.push(r.file.name);
+      }
+    }
     const mediaRefs = loaded.files.filter((r) => r.role === 'media');
     const toImport = mediaRefs.filter((r) => resolution.media.has(r.id));
     const picked = toImport.map((r) => resolution.media.get(r.id)!);
@@ -171,12 +196,12 @@ export async function finishOpen(
     const fitted = audio ? fitClip(pruned, audio.duration) : pruned;
     const project = fitted.clip.start === pruned.clip.start && fitted.clip.length === pruned.clip.length ? pruned : fitted;
 
-    store.applyLoaded({ project, name: loaded.name, view: loaded.view, audio, media: items });
+    store.applyLoaded({ project, name: loaded.name, view: loaded.view, audio, media: items, stems });
     applied = true;
     trackLoaded = false; // committed
     const hadTrackRef = loaded.files.some((r) => r.role === 'track');
-    const unreadable = imported.rejected.map((r) => r.name);
-    const missingCount = mediaRefs.length - toImport.length + (hadTrackRef && !resolution.audio ? 1 : 0);
+    const unreadable = [...unreadableStems, ...imported.rejected.map((r) => r.name)];
+    const missingCount = mediaRefs.length - toImport.length + (hadTrackRef && !resolution.audio ? 1 : 0) + stemRefs.length - stemsFound;
     if (missingCount > 0 || unreadable.length > 0) {
       store.setNotice(`Opened${missingCount ? ` with ${missingCount} missing` : ''}${unreadable.length ? `${missingCount ? '; ' : ', but '}${unreadable.join(', ')} could not be read` : ''}.`, 'warning');
     }
@@ -188,6 +213,7 @@ export async function finishOpen(
     const puts: Promise<void>[] = [];
     if (resolution.audio?.handle) puts.push(handles.put(resolution.audio.file.name, resolution.audio.file.size, resolution.audio.handle));
     for (const r of resolution.media.values()) if (r.handle) puts.push(handles.put(r.file.name, r.file.size, r.handle));
+    if (!opts.template) for (const r of resolution.stems?.values() ?? []) if (r.handle) puts.push(handles.put(r.file.name, r.file.size, r.handle));
     await Promise.all(puts);
     return true;
   } catch {
@@ -199,12 +225,18 @@ export async function finishOpen(
 
 /**
  * True when the opened session does not match the saved file's references: a ref left out, a file of another
- * size in use, or a media file that failed to import (`openedMediaIds` = ids now in the store).
+ * size in use, or a media file or stem that failed to load (`openedMediaIds` / `openedStemIds` = ids now in the store).
  */
-export function openIsLossy(loaded: Extract<LoadResult, { ok: true }>, resolution: Resolution, openedMediaIds: ReadonlySet<string>): boolean {
+export function openIsLossy(
+  loaded: Extract<LoadResult, { ok: true }>, resolution: Resolution, openedMediaIds: ReadonlySet<string>,
+  openedStemIds: ReadonlySet<StemId> = new Set(),
+): boolean {
   return loaded.files.some((ref) => {
-    const r = ref.role === 'track' ? resolution.audio : resolution.media.get(ref.id);
+    const r = ref.role === 'track' ? resolution.audio
+      : ref.role === 'stem' ? (ref.stem ? resolution.stems?.get(ref.stem) : undefined)
+      : resolution.media.get(ref.id);
     if (!r || r.file.size !== ref.size) return true;
+    if (ref.role === 'stem') return !ref.stem || !openedStemIds.has(ref.stem);
     return ref.role === 'media' && !openedMediaIds.has(ref.id);
   });
 }

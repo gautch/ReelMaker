@@ -1,4 +1,5 @@
 import './panels.css';
+import { effectiveWaveSource, waveSourceOptions } from '../../audio/waveSource';
 import { accentPresets } from '../../layouts/accents';
 import { resolveDials } from '../../model/resolve';
 import { defaultProject, type Dials, type Position } from '../../model/types';
@@ -12,6 +13,10 @@ export function StylePanel() {
   const update = useStore((s) => s.updateProject);
   const setOverride = useStore((s) => s.setOverride);
   const clearOverride = useStore((s) => s.clearOverride);
+  const stems = useStore((s) => s.stems);
+  // an unloaded stem shows Mix as the effective choice; the saved value is left alone
+  const waveSource = effectiveWaveSource(project.waveformSource, stems);
+  const waveSources = waveSourceOptions(stems);
   const d = resolveDials(project, ratio);
 
   const setDial = <K extends keyof Dials>(key: K, value: Dials[K]) => {
@@ -46,6 +51,13 @@ export function StylePanel() {
         <div className="chips">
           <button className="btn ghost" onClick={() => update((p) => ({ ...p, waveRange: { ...defaultProject.waveRange } }))}>Reset</button>
         </div>
+      </div>
+      <div className="group">
+        <h4>Waveform source</h4>
+        <div className="seg seg-tight" role="group" aria-label="Waveform source">
+          {waveSources.map((o) => <button key={o.id} aria-pressed={waveSource === o.id} onClick={() => update((p) => ({ ...p, waveformSource: o.id }))}>{o.label}</button>)}
+        </div>
+        {waveSources.length === 1 && <p className="kv">Load stems in the Audio tab to draw the waveform from one stem.</p>}
       </div>
       <div className="group">
         <h4>Adjust{' \u00b7 '}{ratio}</h4>
