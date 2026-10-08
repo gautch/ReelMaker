@@ -77,7 +77,7 @@ describe('reactionAt', () => {
     expect(at('2bars', 6.9, 3)).toBe(0); expect(at('2bars', 7.0, 3)).toBe(1); expect(at('2bars', 11.0, 3)).toBe(2);
     expect(at('kick', 3.5, 2)).toBe(2); // kicks at 2 and 3 count (2.1 inside the gap); the kick at 1 is ignored
     expect(at('kick', 3.5, 0)).toBe(0); // 3 kicks -> 3 % 3
-    expect(at('bar', 4.5, 0)).toBe(reactionAt({ ...r, textSwap: 'bar' }, analysis, tempo, 2, 4.5).textSwapIndex);
+    expect(at('bar', 4.5, 0)).toBe(1); // offset 1: bar lines at 1, 3, 5 -> one bar counted
   });
   it('text swap bars land on the bar grid from the first bar line at or after the clip start', () => {
     const idx = (tp: { bpm: number; offset: number }, ts: number, cs: number) => reactionAt({ ...r, textSwap: 'bar' }, analysis, tp, 2, ts, cs).textSwapIndex;
