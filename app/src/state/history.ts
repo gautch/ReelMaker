@@ -1,12 +1,13 @@
 import type { Project } from '../model/types';
 
-export interface Step { project: Project; label?: string }
+/** A snapshot; tempoUserEdited is the store's flag at that moment, restored with it so a later analysis behaves the same. */
+export interface Step { project: Project; label?: string; tempoUserEdited?: boolean }
 export interface History { past: Step[]; future: Step[]; lastKey: string | null; lastAt: number }
 export const HISTORY_LIMIT = 100;
 export const MERGE_MS = 500;
 export const GESTURE_PREFIX = 'gesture:';
 export const EMPTY_HISTORY: History = Object.freeze({ past: [], future: [], lastKey: null, lastAt: -Infinity }) as History;
-export interface RecordOpts { label?: string; key?: string }
+export interface RecordOpts { label?: string; key?: string; tempoUserEdited?: boolean }
 export const DANGLING_NOTICE = 'Undo restored settings that used removed media; those references were cleared.';
 
 type Rec = Record<string, unknown>;
@@ -56,24 +57,36 @@ export function record(h: History, prev: Project, next: Project, now: number, op
   if (h.past.length > 0 && h.lastKey === key && (key.startsWith(GESTURE_PREFIX) || now - h.lastAt <= MERGE_MS)) {
     return { past: h.past, future: [], lastKey: key, lastAt: now };
   }
-  const label = opts.label ?? defaultLabel(key);
-  const past = [...h.past, label === undefined ? { project: prev } : { project: prev, label }];
+  const past = [...h.past, moved(prev, opts.label ?? defaultLabel(key), opts.tempoUserEdited)];
   if (past.length > HISTORY_LIMIT) past.splice(0, past.length - HISTORY_LIMIT);
   return { past, future: [], lastKey: key, lastAt: now };
 }
 
-const moved = (project: Project, label: string | undefined): Step => (label === undefined ? { project } : { project, label });
-
-export function undo(h: History, current: Project): { history: History; project: Project } | null {
-  const step = h.past[h.past.length - 1];
-  if (!step) return null;
-  return { project: step.project, history: { past: h.past.slice(0, -1), future: [...h.future, moved(current, step.label)], lastKey: null, lastAt: -Infinity } };
+/** Ends any merge run, so the next recorded edit is a new step (used after an unrecorded edit). */
+export function breakMerge(h: History): History {
+  return h.lastKey === null ? h : { ...h, lastKey: null, lastAt: -Infinity };
 }
 
-export function redo(h: History, current: Project): { history: History; project: Project } | null {
+function moved(project: Project, label: string | undefined, tempoUserEdited: boolean | undefined): Step {
+  const step: Step = label === undefined ? { project } : { project, label };
+  if (tempoUserEdited !== undefined) step.tempoUserEdited = tempoUserEdited;
+  return step;
+}
+
+export interface Restored { history: History; project: Project; tempoUserEdited?: boolean }
+const restored = (step: Step, history: History): Restored =>
+  (step.tempoUserEdited === undefined ? { project: step.project, history } : { project: step.project, history, tempoUserEdited: step.tempoUserEdited });
+
+export function undo(h: History, current: Project, currentTempoUserEdited?: boolean): Restored | null {
+  const step = h.past[h.past.length - 1];
+  if (!step) return null;
+  return restored(step, { past: h.past.slice(0, -1), future: [...h.future, moved(current, step.label, currentTempoUserEdited)], lastKey: null, lastAt: -Infinity });
+}
+
+export function redo(h: History, current: Project, currentTempoUserEdited?: boolean): Restored | null {
   const step = h.future[h.future.length - 1];
   if (!step) return null;
-  return { project: step.project, history: { past: [...h.past, moved(current, step.label)], future: h.future.slice(0, -1), lastKey: null, lastAt: -Infinity } };
+  return restored(step, { past: [...h.past, moved(current, step.label, currentTempoUserEdited)], future: h.future.slice(0, -1), lastKey: null, lastAt: -Infinity });
 }
 
 /** Applies a change that is not an undo step (the analysis tempo) to every stored snapshot, so undo never reverts it. */

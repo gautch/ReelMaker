@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { useStore } from '../src/state/store';
 import { defaultProject } from '../src/model/types';
 import { DANGLING_NOTICE, EMPTY_HISTORY, onGestureInterrupt } from '../src/state/history';
@@ -7,14 +7,16 @@ vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import(
 
 const NONE: never[] = [];
 let now = 1_000_000;
+let nowSpy: MockInstance<() => number> | null = null;
 beforeEach(() => {
   now = 1_000_000;
-  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
   useStore.setState({
     project: defaultProject, cleanProject: defaultProject, history: EMPTY_HISTORY, media: NONE, cleanMedia: NONE, audio: null, analysis: null,
     exporting: false, notice: null, tempoUserEdited: false, projectName: '', cleanName: '', stems: {}, cleanStemFiles: {},
   });
 });
+afterEach(() => { nowSpy?.mockRestore(); nowSpy = null; });
 const st = () => useStore.getState();
 const setTitle = (title: string) => st().updateProject((p) => ({ ...p, text: { ...p.text, title } }));
 const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
@@ -115,5 +117,52 @@ describe('history in the store', () => {
     setTitle('B');
     st().clearHistory();
     expect(st().history).toEqual(EMPTY_HISTORY);
+  });
+  it('setOverride, clearOverride and a user tempo that change nothing record nothing and keep the project', () => {
+    const p = st().project;
+    st().clearOverride('9:16', ['darken']);
+    expect(st().project).toBe(p);
+    st().setOverride('16:9', { darken: 0.9 });
+    const q = st().project;
+    now += 1000;
+    st().setOverride('16:9', { darken: 0.9 });
+    expect(st().project).toBe(q);
+    now += 1000;
+    st().clearOverride('16:9', ['textScale']);
+    expect(st().project).toBe(q);
+    expect(st().history.past).toHaveLength(1);
+    now += 1000;
+    st().setTempo({ bpm: 128, offset: 0.25 }, true);
+    const r = st().project;
+    now += 1000;
+    st().setTempo({ bpm: 128, offset: 0.25 }, true);
+    expect(st().project).toBe(r);
+    expect(st().history.past).toHaveLength(2);
+  });
+  it('undo and redo restore whether the tempo was edited by the user', () => {
+    st().setTempo({ bpm: 120, offset: 0 });
+    expect(st().tempoUserEdited).toBe(false);
+    now += 1000;
+    st().setTempo({ bpm: 128, offset: 0 }, true);
+    expect(st().tempoUserEdited).toBe(true);
+    now += 1000;
+    setTitle('A');
+    st().undo();
+    expect(st().tempoUserEdited).toBe(true);
+    st().undo();
+    expect(st().project.tempo).toEqual({ bpm: 120, offset: 0 });
+    expect(st().tempoUserEdited).toBe(false);
+    st().redo();
+    expect(st().tempoUserEdited).toBe(true);
+  });
+  it('an unrecorded edit breaks a merge run', () => {
+    setTitle('A');
+    now += 100;
+    st().updateProject((p) => ({ ...p, text: { ...p.text, title: 'AB' } }), { record: false });
+    now += 100;
+    setTitle('ABC');
+    expect(st().history.past).toHaveLength(2);
+    st().undo();
+    expect(st().project.text.title).toBe('AB');
   });
 });

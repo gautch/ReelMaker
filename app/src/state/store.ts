@@ -10,7 +10,9 @@ import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverrid
 import type { ViewState } from '../project/schema';
 import { bumpStemGeneration } from './stemGeneration';
 import { sameStemFiles, stemFilesOf, type StemFiles, type StemId } from '../model/stems';
-import { EMPTY_HISTORY, DANGLING_NOTICE, interruptGestures, rebase, record, redo as redoStep, sanitizeMediaRefs, undo as undoStep, type History } from './history';
+import {
+  EMPTY_HISTORY, DANGLING_NOTICE, breakMerge, interruptGestures, rebase, record, redo as redoStep, sanitizeMediaRefs, undo as undoStep, type History, type Restored,
+} from './history';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
@@ -98,29 +100,37 @@ export const useStore = create<AppState>((set, get) => {
   /** Sets the edited project and records the previous one as an undo step (unless opts.record is false). */
   const commit = (s: AppState, next: Project, opts: EditOpts = {}): Partial<AppState> | AppState => {
     if (next === s.project) return s;
-    if (opts.record === false) return { project: next };
-    return { project: next, history: record(s.history, s.project, next, Date.now(), opts) };
+    // An unrecorded edit still ends a merge run, so a later edit of the same field is its own step.
+    if (opts.record === false) return { project: next, history: breakMerge(s.history) };
+    return { project: next, history: record(s.history, s.project, next, Date.now(), { label: opts.label, key: opts.key, tempoUserEdited: s.tempoUserEdited }) };
   };
   /** Applies an undo/redo result, clearing references to media that has left the session since. */
-  const restore = (s: AppState, r: { history: History; project: Project } | null): Partial<AppState> | AppState => {
+  const restore = (s: AppState, r: Restored | null): Partial<AppState> | AppState => {
     if (!r) return s;
     const { project, dropped } = sanitizeMediaRefs(r.project, new Set(s.media.map((m) => m.id)));
-    return dropped ? { project, history: r.history, notice: DANGLING_NOTICE, noticeKind: 'warning' } : { project, history: r.history };
+    const flag = r.tempoUserEdited === undefined ? {} : { tempoUserEdited: r.tempoUserEdited };
+    return dropped ? { project, history: r.history, ...flag, notice: DANGLING_NOTICE, noticeKind: 'warning' } : { project, history: r.history, ...flag };
   };
   return {
   project: defaultProject,
   updateProject: (fn, opts) => set((s) => commit(s, fn(s.project), opts)),
-  setOverride: (ratio, patch, opts) => set((s) => commit(s, { ...s.project, overrides: { ...s.project.overrides, [ratio]: { ...s.project.overrides[ratio], ...patch } } }, opts)),
+  setOverride: (ratio, patch, opts) => set((s) => {
+    const cur = s.project.overrides[ratio];
+    if ((Object.keys(patch) as (keyof RatioOverride)[]).every((k) => cur !== undefined && k in cur && cur[k] === patch[k])) return s;
+    return commit(s, { ...s.project, overrides: { ...s.project.overrides, [ratio]: { ...cur, ...patch } } }, opts);
+  }),
   clearOverride: (ratio, keys, opts) => set((s) => {
-    const next = { ...s.project.overrides[ratio] };
+    const cur = s.project.overrides[ratio];
+    if (!cur || !keys.some((k) => k in cur)) return s;
+    const next = { ...cur };
     for (const k of keys) delete next[k];
     const overrides = { ...s.project.overrides };
     if (Object.keys(next).length === 0) delete overrides[ratio]; else overrides[ratio] = next;
     return commit(s, { ...s.project, overrides }, opts);
   }),
   history: EMPTY_HISTORY,
-  undo: () => { if (get().exporting) return; interruptGestures(); set((s) => restore(s, undoStep(s.history, s.project))); },
-  redo: () => { if (get().exporting) return; interruptGestures(); set((s) => restore(s, redoStep(s.history, s.project))); },
+  undo: () => { if (get().exporting) return; interruptGestures(); set((s) => restore(s, undoStep(s.history, s.project, s.tempoUserEdited))); },
+  redo: () => { if (get().exporting) return; interruptGestures(); set((s) => restore(s, redoStep(s.history, s.project, s.tempoUserEdited))); },
   clearHistory: () => set({ history: EMPTY_HISTORY }),
   audio: null, setAudio: (audio) => set({ audio }),
   stems: NO_STEMS,
@@ -167,10 +177,15 @@ export const useStore = create<AppState>((set, get) => {
   analysisStatus: { state: 'idle' }, setAnalysisStatus: (analysisStatus) => set({ analysisStatus }),
   tempoUserEdited: false, setTempoUserEdited: (tempoUserEdited) => set({ tempoUserEdited }),
   setTempo: (tempo, userEdited = false) => set((s) => {
+    const old = s.project.tempo;
+    // A user edit to the tempo already in place changes nothing (no step, same project); it still marks the tempo as the user's.
+    if (userEdited && (old === tempo || (old !== null && tempo !== null && old.bpm === tempo.bpm && old.offset === tempo.offset))) {
+      return s.tempoUserEdited ? s : { tempoUserEdited: true };
+    }
     const apply = (p: Project) => withTempo(p, tempo, s.audio ? s.audio.duration : null);
     const project = apply(s.project);
     // A user edit is an undo step; the analysis tempo is rebased into every snapshot so undo never brings back the old one.
-    const history = userEdited ? record(s.history, s.project, project, Date.now(), { label: 'Changed tempo' }) : rebase(s.history, apply);
+    const history = userEdited ? record(s.history, s.project, project, Date.now(), { label: 'Changed tempo', tempoUserEdited: s.tempoUserEdited }) : rebase(s.history, apply);
     return { project, history, tempoUserEdited: userEdited || s.tempoUserEdited };
   }),
   beginNewTrack: () => set((s) => ({

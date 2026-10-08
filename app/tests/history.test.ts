@@ -108,6 +108,17 @@ describe('record, undo, redo', () => {
     expect(sanitizeMediaRefs(ok, new Set(['a'])).project).toBe(ok);
     expect(sanitizeMediaRefs(ok, new Set(['a'])).dropped).toBe(false);
   });
+  it('carries the tempoUserEdited flag with each step through undo and redo', () => {
+    const a = withTitle(p0, 'A');
+    const h = record(EMPTY_HISTORY, p0, a, 0, { tempoUserEdited: false });
+    expect(h.past[0].tempoUserEdited).toBe(false);
+    const u = undo(h, a, true)!;
+    expect(u.tempoUserEdited).toBe(false);
+    expect(u.history.future[0].tempoUserEdited).toBe(true);
+    const r = redo(u.history, p0, false)!;
+    expect(r.tempoUserEdited).toBe(true);
+    expect(r.history.past[0].tempoUserEdited).toBe(false);
+  });
   it('interruptGestures calls the registered enders until they unregister', () => {
     const fn = vi.fn();
     const off = onGestureInterrupt(fn);
