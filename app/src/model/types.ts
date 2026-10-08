@@ -1,5 +1,6 @@
 import { presetReaction } from './reactionPresets';
 import type { StemId } from './stems';
+import type { Marker } from './markers';
 
 export type Ratio = '9:16' | '16:9';
 export type Position = 'top' | 'center' | 'bottom';
@@ -52,6 +53,7 @@ export interface Project {
   waveRange: WaveRange;
   cuts: Cuts;
   direction: Direction;
+  markers: Marker[];
 }
 
 export const defaultProject: Project = {
@@ -71,4 +73,5 @@ export const defaultProject: Project = {
   waveRange: { rest: 0.25, peak: 1 },
   cuts: { enabled: false, pool: [], every: 'bar', minGap: 1, order: 'sequence', seed: 1, playback: 'running' },
   direction: { enabled: false, every: 'bar', minGap: 1 },
+  markers: [],
 };

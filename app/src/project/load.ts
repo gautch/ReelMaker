@@ -181,6 +181,7 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
       every: oneOf(get(dir, 'every'), CUT_EVERY, d.direction.every),
       minGap: num(get(dir, 'minGap'), 0.2, 4, d.direction.minGap),
     },
+    markers: [], // sanitised in a later task
   };
   reseedMappingIds(project.reaction.mappings);
   return project;
