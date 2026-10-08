@@ -1,4 +1,4 @@
-import { defaultRangeLength, MERGE_EPS, type Marker, type MarkerDraft, type MarkerKind, type RangeState } from '../../model/markers';
+import { defaultRangeLength, MAX_MARKERS, MERGE_EPS, type Marker, type MarkerDraft, type MarkerKind, type RangeState } from '../../model/markers';
 import type { Tempo } from '../../model/types';
 import { newGestureKey } from '../../state/history';
 import { POINT_COLOR, POINT_LABEL, RANGE_LABEL, type MarkerTypeId } from './markerLabels';
@@ -67,15 +67,28 @@ export function draftFor(type: MarkerTypeId, t: number, state: RangeState, tempo
   return { kind: 'point', t, action: type };
 }
 
-const secs = (t: number) => `${t.toFixed(3)} s`;
-export const markerTimeText = (m: Marker): string => (m.kind === 'range' ? `${secs(m.t)} - ${secs(m.end)}` : secs(m.t));
-
 /** Seconds typed in the inspector ("12.5" or "12.5 s"); null when not a finite, non-negative number. */
 export function parseTimeText(text: string): number | null {
   const m = /^\s*(\d+(?:\.\d*)?|\.\d+)\s*s?\s*$/.exec(text);
   if (!m) return null;
   const t = Number(m[1]);
   return Number.isFinite(t) ? t : null;
+}
+
+/** The time to move to from the inspector text, or null when it does not parse or is within 0.5 ms of the current time (no-op). */
+export function timeCommit(text: string, current: number): number | null {
+  const t = parseTimeText(text);
+  return t === null || Math.abs(t - current) <= 0.0005 ? null : t;
+}
+
+/** Whether a placement fits under MAX_MARKERS (a draft that merges into a same-kind twin never adds one). */
+export function canAddMarker(ms: readonly Marker[], draft: MarkerDraft): boolean {
+  return ms.length < MAX_MARKERS || ms.some((m) => m.kind === draft.kind && Math.abs(m.t - draft.t) < MERGE_EPS);
+}
+
+/** The range starting within 1 ms of t (drawing a range there would merge into it). */
+export function rangeStartingAt(ms: readonly Marker[], t: number): Marker | null {
+  return ms.find((m) => m.kind === 'range' && Math.abs(m.t - t) < MERGE_EPS) ?? null;
 }
 
 const ELLIPSIS = String.fromCharCode(0x2026);

@@ -6,11 +6,12 @@ import {
 } from '../../model/markers';
 import { newGestureKey, onGestureInterrupt } from '../../state/history';
 import { useStore } from '../../state/store';
+import { useProjectFlow } from '../projectActions';
 import { historyButton } from '../historyLabels';
 import { isTextEntry, markerShortcut } from '../shortcuts';
 import { drawMarkerLane } from './drawMarkers';
 import { LaneCanvas } from './LaneCanvas';
-import { draftFor, editOpts, markerHit, parseTimeText, MARKER_LANE_H } from './markerLane';
+import { canAddMarker, draftFor, editOpts, markerHit, rangeStartingAt, timeCommit, MARKER_LANE_H } from './markerLane';
 import { MARKER_TYPES, POINT_LABEL, RANGE_LABEL, typeLabel, type MarkerTypeId } from './markerLabels';
 import { xToTime, type Viewport } from './viewport';
 
@@ -41,6 +42,8 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
   /** The time field while it is being typed in (null: shows the marker's time). */
   const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const cancelTime = useRef(false);
+  /** The marker the time field was focused on and its current text, so a blur commits to that marker even after the selection moved. */
+  const timeEdit = useRef<{ id: string; text: string } | null>(null);
   const drag = useRef<Drag | null>(null);
   const ctx: MarkerCtx = { tempo, duration };
   const sel = markers.find((m) => m.id === selected) ?? null;
@@ -58,10 +61,14 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
   const edit = (fn: (ms: Marker[]) => Marker[], opts: { label: string; key: string }) =>
     updateProject((p) => { const next = fn(p.markers); return next === p.markers ? p : { ...p, markers: next }; }, opts);
 
+  const limitReached = () => useStore.getState().setNotice('Marker limit reached', 'warning');
+
   const place = (t: number) => {
+    const draft = draftFor(type, t, rangeState, tempo);
+    if (!canAddMarker(useStore.getState().project.markers, draft)) { limitReached(); return; }
     let id: string | null = null;
     updateProject((p) => {
-      const res = addMarker(p.markers, draftFor(type, t, rangeState, tempo), ctx);
+      const res = addMarker(p.markers, draft, ctx);
       id = res.id;
       return { ...p, markers: res.markers };
     }, editOpts(`Added ${typeLabel(type)}`));
@@ -78,14 +85,16 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
   };
 
   const commitTime = () => {
-    const cancelled = cancelTime.current;
+    const cancelled = cancelTime.current, te = timeEdit.current;
     cancelTime.current = false;
-    if (timeDraft === null) return;
-    const t = parseTimeText(timeDraft);
+    timeEdit.current = null;
     setTimeDraft(null);
-    if (cancelled || t === null || !selId) return;
-    const id = selId;
-    edit((ms) => moveMarker(ms, id, t, ctx), editOpts('Moved marker'));
+    if (cancelled || !te) return;
+    const m = useStore.getState().project.markers.find((k) => k.id === te.id);
+    if (!m) return;
+    const t = timeCommit(te.text, m.t); // null: unparsable or unchanged (focus and blur alone never record a step)
+    if (t === null) return;
+    edit((ms) => moveMarker(ms, te.id, t, ctx), editOpts('Moved marker'));
   };
 
   const local = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -126,6 +135,11 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
       const a = e.altKey ? d.t0 : snapToGrid(d.t0, tempo), b = timeAt(x, e.altKey);
       const lo = Math.min(a, b), hi = Math.max(a, b);
       if (d.id === null) {
+        const cur = useStore.getState().project.markers;
+        const twin = rangeStartingAt(cur, lo);
+        // a draw starting on an existing range would merge into it: select that range instead
+        if (twin) { drag.current = null; setSelected(twin.id); return; }
+        if (!canAddMarker(cur, { kind: 'range', t: lo, end: hi, state: rangeState })) { drag.current = null; limitReached(); return; }
         let id: string | null = null;
         updateProject((p) => {
           const res = addMarker(p.markers, { kind: 'range', t: lo, end: hi, state: rangeState }, ctx);
@@ -151,7 +165,7 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const action = markerShortcut(e);
-      if (!action || isTextEntry(e.target as HTMLElement | null) || useStore.getState().exporting) return;
+      if (!action || isTextEntry(e.target as HTMLElement | null) || useStore.getState().exporting || useProjectFlow.getState().relink !== null) return;
       e.preventDefault();
       if (action === 'drop') place(transport.time());
       else if (action === 'prev' || action === 'next') {
@@ -173,14 +187,14 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
       <div className="tl-mk-bar" role="toolbar" aria-label="Markers">
         <label className="tl-mk-field">
           <span>Type</span>
-          <select value={type} disabled={exporting} onChange={(e) => setType(e.target.value as MarkerTypeId)}>
+          <select value={type} disabled={exporting} onChange={(e) => { setType(e.target.value as MarkerTypeId); e.currentTarget.blur(); }}>
             {MARKER_TYPES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </label>
         {type === 'range' && (
           <label className="tl-mk-field">
             <span>State</span>
-            <select value={rangeState} disabled={exporting} onChange={(e) => setRangeState(e.target.value as RangeState)}>
+            <select value={rangeState} disabled={exporting} onChange={(e) => { setRangeState(e.target.value as RangeState); e.currentTarget.blur(); }}>
               {RANGE_STATES.map((s) => <option key={s} value={s}>{RANGE_LABEL[s]}</option>)}
             </select>
           </label>
@@ -188,7 +202,7 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
         {confirmSections ? (
           <span className="tl-mk-field" role="group" aria-label="Replace section markers">
             <span>Replace your {sectionCount} section marker{sectionCount === 1 ? '' : 's'}?</span>
-            <button className="btn" disabled={exporting} onClick={(e) => { copyDetected(); e.currentTarget.blur(); }}>Replace</button>
+            <button className="btn" disabled={exporting || detected.length === 0} onClick={(e) => { copyDetected(); e.currentTarget.blur(); }}>Replace</button>
             <button className="btn ghost" onClick={(e) => { setConfirmSections(false); e.currentTarget.blur(); }}>Keep</button>
           </span>
         ) : (
@@ -212,12 +226,12 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
           <>
             <span className="tl-mk-kind">{KIND_TEXT[sel.kind]}</span>
             {sel.kind === 'point' && (
-              <select aria-label="Action" value={sel.action} disabled={exporting} onChange={(e) => { const action = e.target.value as PointAction; edit((ms) => updateMarker(ms, selId, { action }), editOpts('Changed marker')); }}>
+              <select aria-label="Action" value={sel.action} disabled={exporting} onChange={(e) => { const action = e.target.value as PointAction; edit((ms) => updateMarker(ms, selId, { action }), editOpts('Changed marker')); e.currentTarget.blur(); }}>
                 {POINT_ACTIONS.map((a) => <option key={a} value={a}>{POINT_LABEL[a]}</option>)}
               </select>
             )}
             {sel.kind === 'range' && (
-              <select aria-label="State" value={sel.state} disabled={exporting} onChange={(e) => { const state = e.target.value as RangeState; edit((ms) => updateMarker(ms, selId, { state }), editOpts('Changed range')); }}>
+              <select aria-label="State" value={sel.state} disabled={exporting} onChange={(e) => { const state = e.target.value as RangeState; edit((ms) => updateMarker(ms, selId, { state }), editOpts('Changed range')); e.currentTarget.blur(); }}>
                 {RANGE_STATES.map((s) => <option key={s} value={s}>{RANGE_LABEL[s]}</option>)}
               </select>
             )}
@@ -232,8 +246,8 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
               <input
                 type="text" className="tl-mk-time" aria-label="Marker time in seconds" inputMode="decimal" spellCheck={false} disabled={exporting}
                 value={timeDraft ?? timeText(sel.t)}
-                onFocus={(e) => { setTimeDraft(timeText(sel.t)); e.currentTarget.select(); }}
-                onChange={(e) => setTimeDraft(e.target.value)}
+                onFocus={(e) => { const text = timeText(sel.t); timeEdit.current = { id: sel.id, text }; setTimeDraft(text); e.currentTarget.select(); }}
+                onChange={(e) => { const text = e.target.value; if (timeEdit.current) timeEdit.current.text = text; setTimeDraft(text); }}
                 onBlur={commitTime}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.currentTarget.blur();

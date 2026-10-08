@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { Marker } from '../src/model/markers';
-import { draftFor, editOpts, fitLabel, laneShapes, markerHit, markerTimeText, parseTimeText } from '../src/ui/timeline/markerLane';
+import { MAX_MARKERS, type Marker } from '../src/model/markers';
+import { canAddMarker, draftFor, editOpts, fitLabel, laneShapes, markerHit, parseTimeText, rangeStartingAt, timeCommit } from '../src/ui/timeline/markerLane';
 import { MARKER_TYPES, POINT_COLOR, RANGE_LABEL, typeLabel } from '../src/ui/timeline/markerLabels';
 
 const vp = { start: 0, span: 10 }; // 10 px per second at width 100
@@ -88,15 +88,39 @@ describe('editOpts', () => {
   });
 });
 
-describe('draftFor and markerTimeText', () => {
+describe('draftFor', () => {
   it('builds the draft for the chosen type', () => {
     expect(draftFor('punch', 3, 'drop', null)).toEqual({ kind: 'point', t: 3, action: 'punch' });
     expect(draftFor('section', 3, 'drop', null)).toEqual({ kind: 'section', t: 3, label: 'Section' });
     expect(draftFor('range', 3, 'freeze', { bpm: 120, offset: 0 })).toEqual({ kind: 'range', t: 3, end: 5, state: 'freeze' });
     expect(draftFor('range', 3, 'freeze', null)).toEqual({ kind: 'range', t: 3, end: 5, state: 'freeze' });
   });
-  it('formats the exact time', () => {
-    expect(markerTimeText({ id: 'a', kind: 'point', t: 12.3456, action: 'cut' })).toBe('12.346 s');
-    expect(markerTimeText({ id: 'b', kind: 'range', t: 2, end: 4, state: 'drop' })).toBe('2.000 s - 4.000 s');
+});
+
+describe('timeCommit', () => {
+  it('returns the new time only when the text parses and differs from the current time by more than 0.5 ms', () => {
+    expect(timeCommit('12.346', 12.3456)).toBeNull(); // the seeded, rounded text: no-op
+    expect(timeCommit('12.3455', 12.3456)).toBeNull();
+    expect(timeCommit('12.5', 12.3456)).toBe(12.5);
+    expect(timeCommit('abc', 1)).toBeNull();
+    expect(timeCommit('', 1)).toBeNull();
+  });
+});
+
+describe('canAddMarker', () => {
+  const full: Marker[] = Array.from({ length: MAX_MARKERS }, (_, i) => ({ id: `m${i}`, kind: 'point' as const, t: i, action: 'flash' as const }));
+  it('refuses a new marker at the cap but allows one that merges into a twin', () => {
+    expect(canAddMarker(ms, { kind: 'point', t: 1, action: 'cut' })).toBe(true);
+    expect(canAddMarker(full, { kind: 'point', t: 0.5, action: 'cut' })).toBe(false);
+    expect(canAddMarker(full, { kind: 'point', t: 3.0004, action: 'cut' })).toBe(true);
+    expect(canAddMarker(full, { kind: 'section', t: 3, label: 'x' })).toBe(false);
+  });
+});
+
+describe('rangeStartingAt', () => {
+  it('finds a range whose start is within 1 ms', () => {
+    expect(rangeStartingAt(ms, 2.0005)?.id).toBe('r');
+    expect(rangeStartingAt(ms, 2.01)).toBeNull();
+    expect(rangeStartingAt(ms, 5)).toBeNull(); // a point, not a range
   });
 });
