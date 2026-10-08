@@ -75,7 +75,7 @@ describe('reactionAt', () => {
     expect(at('bar', 3.0, 3)).toBe(0); expect(at('bar', 4.9, 3)).toBe(0);
     expect(at('bar', 5.0, 3)).toBe(1); expect(at('bar', 7.0, 3)).toBe(2); expect(at('bar', 9.0, 3)).toBe(0);
     expect(at('2bars', 6.9, 3)).toBe(0); expect(at('2bars', 7.0, 3)).toBe(1); expect(at('2bars', 11.0, 3)).toBe(2);
-    expect(at('kick', 3.5, 2)).toBe(2); // kicks at 2 and 3 count (2.1 inside the gap); the kick at 1 is ignored
+    expect(at('kick', 3.5, 2)).toBe(1); // the kick at 2 opens the clip (no swap), 2.1 is inside the gap, 3 counts; the kick at 1 is ignored
     expect(at('kick', 3.5, 0)).toBe(0); // 3 kicks -> 3 % 3
     expect(at('bar', 4.5, 0)).toBe(1); // offset 1: bar lines at 1, 3, 5 -> one bar counted
   });
@@ -117,5 +117,27 @@ describe('text nudge dial', () => {
     const later = reactionAt(r, analysis, tempo, 0, 1.3).deltas.textNudge;
     expect(on).toBeGreaterThan(0);
     expect(later).toBeLessThan(on);
+  });
+});
+
+describe('kick text swap at the clip start', () => {
+  const r: Reaction = { preset: 'custom', textSwap: 'kick', mappings: [] };
+  const idx = (kicks: number[], t: number, cs: number) => reactionAt(r, { ...analysis, hits: { kick: kicks.map((k) => ({ t: k, strength: 1 })), snare: [], hat: [] } } as AnalysisResult, tempo, 2, t, cs).textSwapIndex;
+  for (const d of [0, 0.01, -0.005]) {
+    it(`a kick at clip start ${d >= 0 ? '+' : ''}${d} s is the opening kick and keeps the title`, () => {
+      expect(idx([3 + d, 5], 3, 3)).toBe(0);
+      expect(idx([3 + d, 5], 3.03, 3)).toBe(0);
+      expect(idx([3 + d, 5], 4.9, 3)).toBe(0);
+      expect(idx([3 + d, 5], 5, 3)).toBe(1);
+      expect(idx([3 + d, 3.3, 5], 4, 3)).toBe(0); // 3.3 is inside the gap after the opening kick
+    });
+  }
+  it('a kick 0.2 s after the clip start swaps', () => {
+    expect(idx([3.2, 5], 3.1, 3)).toBe(0);
+    expect(idx([3.2, 5], 3.2, 3)).toBe(1);
+    expect(idx([3.2, 5], 5, 3)).toBe(2);
+  });
+  it('a kick more than 50 ms before the clip start is ignored', () => {
+    expect(idx([2.9, 3.2], 3.2, 3)).toBe(1);
   });
 });

@@ -63,6 +63,14 @@ describe('waveformCmds', () => {
         expect((huge[0] as { w: number }).w).toBeLessThanOrEqual(pitch * 0.95 + 1e-9);
       }
     });
+    it('wider bars stay centred on the thickness-1 bar and inside the box', () => {
+      for (const style of ['bars', 'mirror'] as const) {
+        const a = waveformCmds(style, box, columns, 0.5, colors, 1).filter((c) => c.op === 'rect') as { x: number; w: number }[];
+        const b = waveformCmds(style, box, columns, 0.5, colors, 2).filter((c) => c.op === 'rect') as { x: number; w: number }[];
+        for (let k = 1; k < a.length - 1; k++) expect(b[k].x + b[k].w / 2).toBeCloseTo(a[k].x + a[k].w / 2, 9);
+        for (const c of b) { expect(c.x).toBeGreaterThanOrEqual(box.x); expect(c.x + c.w).toBeLessThanOrEqual(box.x + box.w + 1e-9); }
+      }
+    });
     it('oscilloscope line width grows', () => {
       const lw = (t: number) => (waveformCmds('oscilloscope', box, columns, 0.5, colors, t)[0] as { lineWidth: number }).lineWidth;
       expect(lw(2)).toBeGreaterThan(lw(1));

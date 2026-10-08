@@ -33,7 +33,7 @@ export function waveformCmds(
     const a = resample(columns, n);
     for (let i = 0; i < n; i++) {
       const h = Math.max(2, a[i] * box.h);
-      const x = box.x + i * pitch;
+      const x = Math.max(box.x, Math.min(box.x + box.w - drawW, box.x + i * pitch + (barW - drawW) / 2)); // wider bars stay centred on their slot
       const y = style === 'bars' ? box.y + box.h - h : box.y + (box.h - h) / 2;
       cmds.push({ op: 'rect', x, y, w: drawW, h, fill: colorFor(i, n) });
     }

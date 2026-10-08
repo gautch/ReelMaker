@@ -15,13 +15,18 @@ export const ZERO_MODULATION: Modulation = Object.freeze({
 });
 
 const KICK_GAP = 0.4;
+/** A kick within this distance of the clip start is the opening kick: it keeps the title (and starts the gap) but does not swap. */
+const KICK_OPEN = 0.05;
 
 function swapCount(reaction: Reaction, analysis: AnalysisResult, tempo: Tempo | null, t: number, clipStart: number): number | null {
   if (reaction.textSwap === 'kick') {
     let count = 0, last = -Infinity;
     for (const h of analysis.hits.kick) {
       if (h.t > t) break;
-      if (h.t < clipStart) continue;
+      if (h.t - clipStart < KICK_OPEN) {
+        if (h.t - clipStart > -KICK_OPEN) last = h.t; // the opening kick
+        continue;
+      }
       if (h.t - last >= KICK_GAP) { count++; last = h.t; }
     }
     return count;

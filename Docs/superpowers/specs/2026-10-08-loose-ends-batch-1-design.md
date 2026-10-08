@@ -41,13 +41,13 @@ Written after implementation (Tasks 1 to 5). Where this section differs from the
 
 ### 2. Clip-relative bars
 
-- `reactionAt` and `swapCount` take `clipStart = 0`; bars are `max(0, floor((t - clipStart) / barLength))` and kicks before `clipStart` are skipped (the 0.4 s gap is kept). `frameState` passes the window start.
-- Bars are now counted from `clipStart` instead of `tempo.offset`. The result is identical when the offset is 0 or the clip start is bar-snapped. The Direct tab meter loop is unchanged (it shows dial values only).
+- `reactionAt` and `swapCount` take `clipStart = 0`; bars are `max(0, floor((t - clipStart) / barLength))` and kicks before `clipStart` are skipped (the 0.4 s gap is kept). A kick within 50 ms of `clipStart` (either side) is the opening kick: it keeps the title and starts the 0.4 s gap but is not counted, so a bar-snapped clip start on a downbeat kick does not flash the title for 0-1 frames. `frameState` passes the window start.
+- Bars are now counted from `clipStart` instead of `tempo.offset`. The result is identical when the offset is 0 or the clip start is bar-snapped. The Direct tab meter loop passes the same clip start (the clip window start) for consistency.
 
 ### 3. Waveform thickness
 
 - `scene.ts` passes `thickness = 1 + (waveGain - 1) * 0.5`; all 9 layouts pass it through (`LayoutInput.waveform.thickness`, optional, default 1).
-- Clamps: bar and mirror width to 0.95 of the bar pitch; dot radius to 0.48 of the spacing; radial line width to the larger of the base width and the arc pitch. Layout snapshots are unchanged.
+- Clamps: bar and mirror width to 0.95 of the bar pitch; dot radius to 0.48 of the spacing; radial line width to the larger of the base width and the arc pitch. Wider bars stay centred on their thickness-1 slot (clamped inside the box). Layout snapshots are unchanged.
 
 ### 4. Text nudge
 

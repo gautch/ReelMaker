@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import './panels.css';
 import { transport } from '../../audio/transport';
+import { clipWindow } from '../../model/clip';
 import type { DialId, ReactionPreset } from '../../model/types';
 import { addMapping, editMapping, removeMapping, setPreset, setTextSwap, usableAlternates } from '../../reaction/edit';
 import { DIAL_SCALE, reactionAt } from '../../reaction/evaluate';
@@ -33,7 +34,8 @@ export function DirectPanel() {
     let raf = 0;
     const tick = () => {
       const s = useStore.getState();
-      const mod = reactionAt(s.project.reaction, s.analysis, s.project.tempo, usableAlternates(s.project).length, transport.time());
+      const clipStart = s.audio ? clipWindow(s.project, s.audio.duration).start : 0; // same clip start as frameState
+      const mod = reactionAt(s.project.reaction, s.analysis, s.project.tempo, usableAlternates(s.project).length, transport.time(), clipStart);
       for (const d of DIALS) {
         const el = meters.current[d.id];
         if (el) el.style.width = `${Math.min(1, Math.max(0, mod.deltas[d.id] / DIAL_SCALE[d.id])) * 100}%`;
