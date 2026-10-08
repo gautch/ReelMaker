@@ -50,7 +50,7 @@ export async function ingestTrack(file: File, handle?: FileSystemFileHandle, opt
     store.updateProject((p) => {
       const fitted = fitClip(p, buffer.duration);
       return { ...fitted, text: autoTitles.includes(p.text.title) ? { ...p.text, title } : p.text };
-    });
+    }, { record: false });
     runAnalysis(state);
     store.setNotice(null);
     const stale = staleStemsNotice(prevName !== undefined, Object.keys(useStore.getState().stems).length);

@@ -10,6 +10,7 @@ import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverrid
 import type { ViewState } from '../project/schema';
 import { bumpStemGeneration } from './stemGeneration';
 import { sameStemFiles, stemFilesOf, type StemFiles, type StemId } from '../model/stems';
+import { EMPTY_HISTORY, DANGLING_NOTICE, interruptGestures, rebase, record, redo as redoStep, sanitizeMediaRefs, undo as undoStep, type History } from './history';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
 export type TabId = 'audio' | 'layout' | 'text' | 'background' | 'style' | 'direct' | 'export';
@@ -25,11 +26,23 @@ export type LaneName = 'kick' | 'snare' | 'hat';
 export interface StemState { id: StemId; fileName: string; duration: number; sampleRate: number; buffer: AudioBuffer; peaks: Peaks; file: File; handle?: FileSystemFileHandle }
 export type StemsState = Partial<Record<StemId, StemState>>;
 
+export interface EditOpts { label?: string; key?: string; record?: boolean }
+
+/** The tempo change setTempo makes (re-snapped clip start, automatic tempo text), as a pure function. */
+export function withTempo(p: Project, tempo: Tempo | null, duration: number | null): Project {
+  let project: Project = { ...p, tempo };
+  if (duration !== null && project.clip.length !== 'full') project = { ...project, clip: { ...project.clip, start: clipWindow(project, duration).start } };
+  if (tempo && project.text.tempoAuto) project = { ...project, text: { ...project.text, tempo: `${formatBpm(tempo.bpm)} BPM` } };
+  return project;
+}
+
 interface AppState {
   project: Project;
-  updateProject: (fn: (p: Project) => Project) => void;
-  setOverride: (ratio: Ratio, patch: RatioOverride) => void;
-  clearOverride: (ratio: Ratio, keys: (keyof RatioOverride)[]) => void;
+  updateProject: (fn: (p: Project) => Project, opts?: EditOpts) => void;
+  setOverride: (ratio: Ratio, patch: RatioOverride, opts?: EditOpts) => void;
+  clearOverride: (ratio: Ratio, keys: (keyof RatioOverride)[], opts?: EditOpts) => void;
+  /** Undo/redo stacks of project snapshots (session only, not saved). */
+  history: History; undo: () => void; redo: () => void; clearHistory: () => void;
   audio: AudioState | null; setAudio: (a: AudioState | null) => void;
   /** Loaded stems; replacing the mix keeps them, opening a project replaces them. Always a new object on change. */
   stems: StemsState;
@@ -81,19 +94,34 @@ function revokeMediaUrl(item: MediaItem | undefined): void {
   } catch { /* ignore */ }
 }
 
-export const useStore = create<AppState>((set) => ({
+export const useStore = create<AppState>((set, get) => {
+  /** Sets the edited project and records the previous one as an undo step (unless opts.record is false). */
+  const commit = (s: AppState, next: Project, opts: EditOpts = {}): Partial<AppState> | AppState => {
+    if (next === s.project) return s;
+    if (opts.record === false) return { project: next };
+    return { project: next, history: record(s.history, s.project, next, Date.now(), opts) };
+  };
+  /** Applies an undo/redo result, clearing references to media that has left the session since. */
+  const restore = (s: AppState, r: { history: History; project: Project } | null): Partial<AppState> | AppState => {
+    if (!r) return s;
+    const { project, dropped } = sanitizeMediaRefs(r.project, new Set(s.media.map((m) => m.id)));
+    return dropped ? { project, history: r.history, notice: DANGLING_NOTICE, noticeKind: 'warning' } : { project, history: r.history };
+  };
+  return {
   project: defaultProject,
-  updateProject: (fn) => set((s) => ({ project: fn(s.project) })),
-  setOverride: (ratio, patch) => set((s) => ({
-    project: { ...s.project, overrides: { ...s.project.overrides, [ratio]: { ...s.project.overrides[ratio], ...patch } } },
-  })),
-  clearOverride: (ratio, keys) => set((s) => {
+  updateProject: (fn, opts) => set((s) => commit(s, fn(s.project), opts)),
+  setOverride: (ratio, patch, opts) => set((s) => commit(s, { ...s.project, overrides: { ...s.project.overrides, [ratio]: { ...s.project.overrides[ratio], ...patch } } }, opts)),
+  clearOverride: (ratio, keys, opts) => set((s) => {
     const next = { ...s.project.overrides[ratio] };
     for (const k of keys) delete next[k];
     const overrides = { ...s.project.overrides };
     if (Object.keys(next).length === 0) delete overrides[ratio]; else overrides[ratio] = next;
-    return { project: { ...s.project, overrides } };
+    return commit(s, { ...s.project, overrides }, opts);
   }),
+  history: EMPTY_HISTORY,
+  undo: () => { if (get().exporting) return; interruptGestures(); set((s) => restore(s, undoStep(s.history, s.project))); },
+  redo: () => { if (get().exporting) return; interruptGestures(); set((s) => restore(s, redoStep(s.history, s.project))); },
+  clearHistory: () => set({ history: EMPTY_HISTORY }),
   audio: null, setAudio: (audio) => set({ audio }),
   stems: NO_STEMS,
   setStem: (id, stem) => set((s) => {
@@ -139,15 +167,14 @@ export const useStore = create<AppState>((set) => ({
   analysisStatus: { state: 'idle' }, setAnalysisStatus: (analysisStatus) => set({ analysisStatus }),
   tempoUserEdited: false, setTempoUserEdited: (tempoUserEdited) => set({ tempoUserEdited }),
   setTempo: (tempo, userEdited = false) => set((s) => {
-    let project: Project = { ...s.project, tempo };
-    if (s.audio && project.clip.length !== 'full') {
-      project = { ...project, clip: { ...project.clip, start: clipWindow(project, s.audio.duration).start } };
-    }
-    if (tempo && project.text.tempoAuto) project = { ...project, text: { ...project.text, tempo: `${formatBpm(tempo.bpm)} BPM` } };
-    return { project, tempoUserEdited: userEdited || s.tempoUserEdited };
+    const apply = (p: Project) => withTempo(p, tempo, s.audio ? s.audio.duration : null);
+    const project = apply(s.project);
+    // A user edit is an undo step; the analysis tempo is rebased into every snapshot so undo never brings back the old one.
+    const history = userEdited ? record(s.history, s.project, project, Date.now(), { label: 'Changed tempo' }) : rebase(s.history, apply);
+    return { project, history, tempoUserEdited: userEdited || s.tempoUserEdited };
   }),
   beginNewTrack: () => set((s) => ({
-    analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false,
+    analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, history: EMPTY_HISTORY,
     project: { ...s.project, tempo: null, text: { ...s.project.text, tempo: defaultProject.text.tempo, tempoAuto: true } },
   })),
   grid: 'bars', setGrid: (grid) => set({ grid }),
@@ -173,9 +200,11 @@ export const useStore = create<AppState>((set) => ({
       analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: project.tempo !== null,
       notice: null, noticeKind: 'error',
       cleanProject: project, cleanName: name, cleanMedia: media, cleanStemFiles: stemFilesOf(stems), dirty: false,
+      history: EMPTY_HISTORY,
     };
   }),
-}));
+  };
+});
 
 useStore.subscribe((s) => {
   const dirty = s.project !== s.cleanProject || s.projectName !== s.cleanName || s.media !== s.cleanMedia || !sameStemFiles(s.stems, s.cleanStemFiles);
