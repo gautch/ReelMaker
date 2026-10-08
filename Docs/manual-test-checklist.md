@@ -134,3 +134,21 @@ Use the real stems in `Docs/Sample Tracks` (Get Weird and Shut The Whole World O
 - [ ] Replace the mix in the Audio tab: the stems stay loaded and analysis runs again.
 - [ ] Export a short clip with stems loaded: the audio is the mix (not a stem), and the video is otherwise unchanged except for the chosen waveform source.
 - [ ] Memory with four stems loaded: note the browser's memory use (each decoded stem is about 60-90 MB).
+
+## Loose ends batch 1
+
+Use Chrome or Edge with a track that has a clear kick (Get Weird works).
+
+- [ ] Direct tab: map Low energy to Zoom punch. The punch lands with the kick, not before it (compare with the kick ticks on the timeline).
+- [ ] Map Bass level (with a bass stem loaded) to Zoom or Overlay darkness: it lines up with the kicks and the drum lane, not ahead of them.
+- [ ] Clip that starts mid-song (set the clip start away from the first bar) with Text swap on bars: it begins on the title and swaps on the following bar lines. Repeat with swap on kicks: the title shows until the first counted kick.
+- [ ] Waveform response: map Kick to it. The bars (also the line and the dots in those styles) get thicker as well as taller on the hit, and settle back. With no mapping nothing changes.
+- [ ] Text nudge: map Kick to Text nudge. The text lifts a few percent of the frame height on the kick and eases back. Check these layouts at 9:16 and 16:9:
+  - Spec sheet: the text stays inside its bracket frame, also with Position top; the brackets and waveform stay fixed.
+  - Caption box, Waveform card and Vinyl 9:16: the whole box, card or stack lifts, waveform included.
+  - Letterbox: only the title in the top bar lifts, and it stays inside the bar.
+  - Other layouts: text lifts, waveform stays.
+- [ ] Existing presets and saved projects open unchanged (the Text nudge dial starts with no mappings).
+- [ ] Soak page, visible tab, with a clean 30 fps MP4 background: the Media line reads "source 30 fps". With an NTSC (29.97) or phone (variable rate) clip, or a WebM, it reads "unknown fps" (always seeks, as before).
+- [ ] Export a 60 fps clip over 30 fps footage with a video background and compare the render time with before (previously about 2x slower than image backgrounds for sparse keyframes). Expect a saving only if the footage has a start offset; with zero offset 60 over 30 still seeks every frame. Try 120 fps over 30 fps too (about half the seeks). Check the soak or export log in a visible tab. Before ____ , after ____ .
+- [ ] The video background still moves smoothly, with no repeated or stale frames, in the exports above.
