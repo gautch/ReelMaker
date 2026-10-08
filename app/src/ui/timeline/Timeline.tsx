@@ -36,6 +36,7 @@ export function Timeline() {
   const toggleLane = useStore((s) => s.toggleLane);
   const updateProject = useStore((s) => s.updateProject);
   const cuts = useStore((s) => s.project.cuts);
+  const markers = useStore((s) => s.project.markers);
   const direction = useStore((s) => s.project.direction);
   const hasVideo = useStore((s) => s.media.some((m) => m.kind === 'video'));
   const showFlips = direction.enabled && hasVideo;
@@ -188,7 +189,7 @@ export function Timeline() {
   const win = audio ? clipWindow({ clip, tempo }, audio.duration) : { start: 0, duration: 0 };
 
   // shown whenever cuts are on, even before two clips are in the pool, so the trigger and gap can be judged first
-  const cutMoments = cuts.enabled ? cutTimes(cuts, analysis, tempo, win.start, win.start + win.duration) : null;
+  const cutMoments = cuts.enabled ? cutTimes(cuts, analysis, tempo, win.start, win.start + win.duration, markers) : null;
 
   // plain call like cutMoments: needs no video or pool
   const flips = showFlips ? flipTimes(direction, analysis, tempo, win.start, win.start + win.duration) : null;
@@ -301,7 +302,7 @@ export function Timeline() {
           {cuts.enabled && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-lab">CUTS</div>
-              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[cuts, analysis, tempo, win.start, win.duration, vp]} /></div>
+              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[cuts, markers, analysis, tempo, win.start, win.duration, vp]} /></div>
             </div>
           )}
 

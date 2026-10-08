@@ -1,4 +1,4 @@
-import type { LayoutId, TypefaceId, WaveformStyle, Position, ClipLength, CutEvery, DialId, SignalSource, Curve, ReactionPreset, TextSwapMode, Ratio } from '../model/types';
+import type { LayoutId, TypefaceId, WaveformStyle, Position, ClipLength, CutEvery, CutTrigger, DialId, SignalSource, Curve, ReactionPreset, TextSwapMode, Ratio } from '../model/types';
 import type { StemId } from '../model/stems';
 import { MARKER_KINDS, POINT_ACTIONS, RANGE_STATES, type MarkerKind, type PointAction, type RangeState } from '../model/markers';
 import type { GridMode, LaneName } from '../state/store';
@@ -10,6 +10,7 @@ export const WAVEFORM_STYLES = ['none', 'bars', 'mirror', 'oscilloscope', 'dots'
 export const POSITIONS = ['top', 'center', 'bottom'] as const satisfies readonly Position[];
 export const CLIP_LENGTHS = [15, 30, 60, 'full'] as const satisfies readonly ClipLength[];
 export const CUT_EVERY = ['beat', '2beats', 'bar', '2bars', '4bars', 'kick', 'snare'] as const satisfies readonly CutEvery[];
+export const CUT_TRIGGERS = ['beat', '2beats', 'bar', '2bars', '4bars', 'kick', 'snare', 'marker'] as const satisfies readonly CutTrigger[];
 export const DIAL_IDS = ['darken', 'flash', 'zoom', 'textScale', 'waveGain', 'textNudge'] as const satisfies readonly DialId[];
 export const SIGNAL_SOURCES = ['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase', 'drumsLevel', 'bassLevel', 'vocalsLevel', 'otherLevel', 'marker'] as const satisfies readonly SignalSource[];
 export const STEM_ID_LIST = ['drums', 'bass', 'vocals', 'other'] as const satisfies readonly StemId[];
@@ -29,7 +30,7 @@ type Exhaustive<U, L extends readonly unknown[]> = [Exclude<U, L[number]>] exten
 export const ENUMS_EXHAUSTIVE: [
   Exhaustive<LayoutId, typeof LAYOUT_IDS>, Exhaustive<TypefaceId, typeof TYPEFACE_IDS>,
   Exhaustive<WaveformStyle, typeof WAVEFORM_STYLES>, Exhaustive<Position, typeof POSITIONS>,
-  Exhaustive<ClipLength, typeof CLIP_LENGTHS>, Exhaustive<CutEvery, typeof CUT_EVERY>,
+  Exhaustive<ClipLength, typeof CLIP_LENGTHS>, Exhaustive<CutEvery, typeof CUT_EVERY>, Exhaustive<CutTrigger, typeof CUT_TRIGGERS>,
   Exhaustive<DialId, typeof DIAL_IDS>, Exhaustive<SignalSource, typeof SIGNAL_SOURCES>,
   Exhaustive<Curve, typeof CURVES>, Exhaustive<ReactionPreset, typeof REACTION_PRESETS>,
   Exhaustive<TextSwapMode, typeof TEXT_SWAP_MODES>, Exhaustive<Ratio, typeof RATIOS>,
@@ -38,4 +39,4 @@ export const ENUMS_EXHAUSTIVE: [
   Exhaustive<'image' | 'video', typeof MEDIA_KINDS>,
   Exhaustive<StemId, typeof STEM_ID_LIST>, Exhaustive<'mix' | StemId, typeof WAVEFORM_SOURCES>,
   Exhaustive<PointAction, typeof POINT_ACTIONS>, Exhaustive<RangeState, typeof RANGE_STATES>, Exhaustive<MarkerKind, typeof MARKER_KINDS>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

@@ -53,7 +53,7 @@ export function Preview() {
           } else {
             cols = Float32Array.from({ length: WAVE_COLUMNS }, (_, k) => 0.2 + 0.6 * Math.abs(Math.sin(k / 7)));
           }
-          const plan = planner(project.cuts, media, analysis, project.tempo, fs.clipStart, fs.clipStart + fs.clipDur);
+          const plan = planner(project.cuts, media, analysis, project.tempo, fs.clipStart, fs.clipStart + fs.clipDur, project.markers);
           const clock = clockPlanner(project.direction, analysis, project.tempo, fs.clipStart, fs.clipStart + fs.clipDur);
           const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs, clock);
           const item = media.find((m) => m.id === bg.mediaId) ?? null;

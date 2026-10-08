@@ -3,14 +3,36 @@ import type { AnalysisResult } from '../analysis/types';
 import { beatLength } from '../analysis/tempoMath';
 import { positionAt } from '../direction/clock';
 import type { DirectionClock } from '../direction/clock';
+import type { Marker } from '../model/markers';
 
 export interface CutPlan { times: number[]; ids: string[] }
 export const EMPTY_PLAN: CutPlan = { times: [], ids: [] };
 
 const GRID_BEATS: Record<string, number> = { beat: 1, '2beats': 2, bar: 4, '2bars': 8, '4bars': 16 };
 
-export function cutTimes(cuts: Cuts, analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number): number[] {
-  return cuts.enabled ? triggerTimes(cuts.every, cuts.minGap, analysis, tempo, from, to) : [];
+/** Times of Cut point markers strictly inside (from, to). */
+export function cutMarkerTimes(markers: readonly Marker[], from: number, to: number): number[] {
+  const out: number[] = [];
+  for (const m of markers) if (m.kind === 'point' && m.action === 'cut' && m.t > from + 1e-9 && m.t < to) out.push(m.t);
+  return out;
+}
+
+function spaced(times: number[], minGap: number, from: number): number[] {
+  const out: number[] = [];
+  let last = from;
+  for (const t of times) if (t - last >= minGap - 1e-9) { out.push(t); last = t; }
+  return out;
+}
+
+/** The Markers trigger cuts only at Cut markers; any other trigger also cuts at them, its own times yielding within the minimum gap. */
+export function cutTimes(cuts: Cuts, analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number, markers: readonly Marker[] = []): number[] {
+  if (!cuts.enabled) return [];
+  const forced = spaced(cutMarkerTimes(markers, from, to), cuts.minGap, from);
+  if (cuts.every === 'marker') return forced;
+  const base = triggerTimes(cuts.every, cuts.minGap, analysis, tempo, from, to);
+  if (forced.length === 0) return base;
+  const kept = base.filter((b) => forced.every((f) => Math.abs(b - f) >= cuts.minGap - 1e-9));
+  return [...kept, ...forced].sort((a, b) => a - b);
 }
 
 export function triggerTimes(every: CutEvery, minGap: number, analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number): number[] {
@@ -68,10 +90,10 @@ function shuffled(pool: string[], seed: number): string[] {
   return a;
 }
 
-export function buildCutPlan(cuts: Cuts, usablePool: string[], analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number): CutPlan {
+export function buildCutPlan(cuts: Cuts, usablePool: string[], analysis: AnalysisResult | null, tempo: Tempo | null, from: number, to: number, markers: readonly Marker[] = []): CutPlan {
   const n = usablePool.length;
   if (n < 2) return EMPTY_PLAN;
-  const times = cutTimes(cuts, analysis, tempo, from, to);
+  const times = cutTimes(cuts, analysis, tempo, from, to, markers);
   if (times.length === 0) return EMPTY_PLAN;
   const need = times.length + 1;
   const ids: string[] = [];

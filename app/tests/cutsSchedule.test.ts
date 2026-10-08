@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { defaultProject } from '../src/model/types';
-import { backgroundAt, buildCutPlan, cutIndexAt, cutTimes, upcomingBackground, EMPTY_PLAN } from '../src/cuts/schedule';
+import { backgroundAt, buildCutPlan, cutIndexAt, cutMarkerTimes, cutTimes, upcomingBackground, EMPTY_PLAN } from '../src/cuts/schedule';
 import { createPlanner, summarizePlan, usablePool } from '../src/cuts/plan';
 import { buildDirectionClock } from '../src/direction/clock';
 import type { AnalysisResult } from '../src/analysis/types';
+import type { Marker } from '../src/model/markers';
 
 const on = { ...defaultProject.cuts, enabled: true, minGap: 0.2 };
 const t120 = { bpm: 120, offset: 0 }; // beat 0.5 s, bar 2 s
@@ -189,5 +190,33 @@ describe('backgroundAt with a direction clock', () => {
   it('upcomingBackground uses the position at the cut', () => {
     expect(upcomingBackground(plan, 'running', f(1.8), 0.5, clock)).toEqual({ mediaId: 'b', layerTime: 1 });
     expect(upcomingBackground(plan, 'restart', f(1.8), 0.5, clock)).toEqual({ mediaId: 'b', layerTime: 0 });
+  });
+});
+
+describe('marker cuts', () => {
+  const cut = (id: string, t: number): Marker => ({ id, kind: 'point', t, action: 'cut' });
+  const flash: Marker = { id: 'f', kind: 'point', t: 2, action: 'flash' };
+  it('the Markers trigger cuts at Cut markers inside the window, spaced by the minimum gap', () => {
+    close(cutTimes({ ...on, every: 'marker', minGap: 0.2 }, null, null, 0, 10, [cut('a', 1), cut('b', 1.1), flash, cut('c', 3), cut('d', 12)]), [1, 3]);
+    expect(cutTimes({ ...on, every: 'marker' }, null, t120, 0, 10, [])).toEqual([]);
+    expect(cutTimes({ ...on, every: 'marker', enabled: false }, null, t120, 0, 10, [cut('a', 1)])).toEqual([]);
+  });
+  it('Cut markers force cuts on top of another trigger, which yields within the minimum gap', () => {
+    close(cutTimes({ ...on, every: 'bar', minGap: 1 }, null, t120, 0, 10, [cut('a', 3)]), [2, 3, 4, 6, 8]);
+    close(cutTimes({ ...on, every: 'bar', minGap: 1.5 }, null, t120, 0, 10, [cut('a', 3)]), [3, 6, 8]);
+    expect(cutTimes({ ...on, every: 'bar' }, null, t120, 0, 10, [flash])).toEqual(cutTimes({ ...on, every: 'bar' }, null, t120, 0, 10));
+  });
+  it('cutMarkerTimes keeps only Cut markers strictly inside the window', () => {
+    expect(cutMarkerTimes([cut('a', 0), cut('b', 4), flash, cut('c', 10)], 0, 10)).toEqual([4]);
+  });
+  it('the plan and the planner include marker cuts and follow marker edits', () => {
+    const cuts = { ...on, every: 'marker' as const, pool: ['a', 'b'] };
+    const ms = [cut('x', 2), cut('y', 5)];
+    expect(buildCutPlan(cuts, ['a', 'b'], null, null, 0, 10, ms)).toEqual({ times: [2, 5], ids: ['a', 'b', 'a'] });
+    const plan = createPlanner();
+    const media = [{ id: 'a' }, { id: 'b' }];
+    const p1 = plan(cuts, media, null, null, 0, 10, ms);
+    expect(plan(cuts, media, null, null, 0, 10, ms)).toBe(p1);
+    expect(plan(cuts, media, null, null, 0, 10, [cut('x', 2)])).not.toBe(p1);
   });
 });

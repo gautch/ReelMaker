@@ -103,6 +103,11 @@ describe('sanitizeProject', () => {
   it('a missing reaction becomes the subtle preset', () => {
     expect(sanitizeProject({}, none).reaction.preset).toBe('subtle');
   });
+  it('accepts the Markers cut trigger for cuts but not for direction', () => {
+    const p = sanitizeProject({ cuts: { every: 'marker' }, direction: { every: 'marker' } }, new Set());
+    expect(p.cuts.every).toBe('marker');
+    expect(p.direction.every).toBe('bar');
+  });
   it('is safe against prototype pollution', () => {
     const text = '{"app":"mvt","version":1,"project":{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":2}},"dials":{"__proto__":{"polluted":3}}}}';
     const r = loadProject(text);

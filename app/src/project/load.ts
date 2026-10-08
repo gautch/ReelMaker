@@ -6,7 +6,7 @@ import { validSourceGrid } from '../media/sourceFps';
 import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
-  LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, DIAL_IDS, SIGNAL_SOURCES, CURVES,
+  LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
   REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES, STEM_ID_LIST,
   MARKER_KINDS, POINT_ACTIONS, RANGE_STATES,
 } from './enums';
@@ -214,7 +214,7 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
     cuts: {
       enabled: bool(get(cuts, 'enabled'), d.cuts.enabled),
       pool: idList(get(cuts, 'pool'), mediaIds),
-      every: oneOf(get(cuts, 'every'), CUT_EVERY, d.cuts.every),
+      every: oneOf(get(cuts, 'every'), CUT_TRIGGERS, d.cuts.every),
       minGap: num(get(cuts, 'minGap'), 0.2, 4, d.cuts.minGap),
       order: oneOf(get(cuts, 'order'), CUT_ORDERS, d.cuts.order),
       seed: Math.round(num(get(cuts, 'seed'), 0, 1e9, d.cuts.seed)),

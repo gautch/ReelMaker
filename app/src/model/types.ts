@@ -29,8 +29,10 @@ export interface WaveRange { rest: number; peak: number } // fractions of the wa
 export interface Reaction { preset: ReactionPreset; mappings: Mapping[]; textSwap: TextSwapMode }
 
 export type CutEvery = 'beat' | '2beats' | 'bar' | '2bars' | '4bars' | 'kick' | 'snare';
+// Direction keeps CutEvery: markers do not drive playback direction.
+export type CutTrigger = CutEvery | 'marker';
 export interface Cuts {
-  enabled: boolean; pool: string[]; every: CutEvery; minGap: number;
+  enabled: boolean; pool: string[]; every: CutTrigger; minGap: number;
   order: 'sequence' | 'shuffle'; seed: number; playback: 'running' | 'restart';
 }
 
