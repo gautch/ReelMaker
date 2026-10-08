@@ -85,6 +85,7 @@ A Markers lane under the existing lanes shares the timeline's zoom, scroll and p
 - Not recorded: the tempo written by analysis, audio, stem and media file operations, view state (ratio, grid, tab, lane mutes).
 - Opening a project, starting a new track and replacing the audio clear the history. A fresh analysis does not.
 - Undo after a media item was removed keeps the project but drops references to media that are no longer in the session (background id, cut pool entries) and shows a notice.
+- The Undo and Redo buttons in the header show the step counts ("Undo 12", "Redo 3") and grey out at zero. Each step may carry a short label ("Moved marker", "Edited title", "Changed Darken") set by the edit that made it; the button tooltip shows "Undo: <label>" when there is one and plain "Undo" otherwise. A history list to jump to any step is a follow-up.
 - The dirty indicator compares the project to the saved baseline by reference, so undoing back to the saved project is clean again.
 
 ## Project file
@@ -111,4 +112,5 @@ Schema version 1 is unchanged; `markers` is an optional field. The loader (`sani
 - Section looks and blending between sections (3c-2); per-section playback direction.
 - Editing detected hits and re-detection controls (3d).
 - Multi-select and copy and paste of markers; markers as a cut-count or direction trigger.
+- A History dropdown listing all steps with names, to jump to any point.
 - Tuning of the recipe numbers after user testing.
