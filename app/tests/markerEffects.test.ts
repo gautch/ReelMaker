@@ -156,3 +156,14 @@ describe('blank in the scene', () => {
     expect(f.blank).toBe(0);
   });
 });
+
+describe('marker source in frameState', () => {
+  it('a point marker of any action drives a Marker mapping; markers outside the clip do not', () => {
+    const map: Mapping = { ...zoomKick, source: 'marker', amount: 1 };
+    const p = { ...withMarkers([pt(10, 'cut')]), reaction: { preset: 'custom' as const, textSwap: 'off' as const, mappings: [map] } };
+    expect(fs(p, 10.01).zoom).toBeCloseTo(DIAL_LIMIT.zoom, 9);
+    expect(fs(p, 10.2).zoom).toBe(0);
+    const outside = { ...p, tempo: null, clip: { start: 20, length: 15 as const } };
+    expect(fs(outside, 10.01).zoom).toBe(0);
+  });
+});

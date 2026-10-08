@@ -4,7 +4,7 @@ import { presetReaction, newMappingId, reseedMappingIds } from '../src/model/rea
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
 import { layouts } from '../src/layouts/registry';
 import { typefaces } from '../src/layouts/typefaces';
-import { DIAL_IDS, LAYOUT_IDS, MARKER_KINDS, POINT_ACTIONS, RANGE_STATES, TYPEFACE_IDS } from '../src/project/enums';
+import { DIAL_IDS, LAYOUT_IDS, MARKER_KINDS, POINT_ACTIONS, RANGE_STATES, SIGNAL_SOURCES, TYPEFACE_IDS } from '../src/project/enums';
 import { newMarkerId, sortMarkers, type Marker } from '../src/model/markers';
 import { loadProject, migrate, sanitizeProject, MAX_FILE_BYTES } from '../src/project/load';
 
@@ -301,5 +301,15 @@ describe('markers in projects', () => {
     expect([...MARKER_KINDS]).toEqual(['point', 'range', 'section']);
     expect([...POINT_ACTIONS]).toEqual(['flash', 'cut', 'punch', 'next-line', 'blank']);
     expect([...RANGE_STATES]).toEqual(['breakdown', 'drop', 'blackout', 'freeze', 'spotlight']);
+  });
+});
+
+describe('marker signal source', () => {
+  it('survives sanitizeProject and is a known source', () => {
+    const m = { id: 'm1', dial: 'flash', source: 'marker', amount: 1, curve: 'linear', attack: 0, release: 0.2, threshold: 0, invert: false };
+    const p = sanitizeProject({ reaction: { preset: 'custom', textSwap: 'off', mappings: [m] } }, new Set());
+    expect(p.reaction.mappings).toHaveLength(1);
+    expect(p.reaction.mappings[0].source).toBe('marker');
+    expect([...SIGNAL_SOURCES]).toContain('marker');
   });
 });

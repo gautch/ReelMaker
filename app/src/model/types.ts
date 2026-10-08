@@ -19,7 +19,7 @@ export interface Tempo { bpm: number; offset: number } // offset: seconds of bea
 export type RatioOverride = Partial<Dials> & { focus?: Focus };
 
 export type SignalSource = 'kick' | 'snare' | 'hat' | 'low' | 'mid' | 'high' | 'beatPhase' | 'barPhase'
-  | 'drumsLevel' | 'bassLevel' | 'vocalsLevel' | 'otherLevel';
+  | 'drumsLevel' | 'bassLevel' | 'vocalsLevel' | 'otherLevel' | 'marker';
 export type DialId = 'darken' | 'flash' | 'zoom' | 'textScale' | 'waveGain' | 'textNudge';
 export type Curve = 'linear' | 'ease' | 'exp';
 export type ReactionPreset = 'off' | 'subtle' | 'punchy' | 'heavy' | 'custom';

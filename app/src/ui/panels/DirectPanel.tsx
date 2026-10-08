@@ -5,6 +5,7 @@ import { clipWindow } from '../../model/clip';
 import type { DialId, ReactionPreset } from '../../model/types';
 import { addMapping, editMapping, removeMapping, setPreset, setTextSwap, usableAlternates } from '../../reaction/edit';
 import { DIAL_SCALE, reactionAt } from '../../reaction/evaluate';
+import { markerSignals } from '../../reaction/markerEffects';
 import { useStore } from '../../state/store';
 import { DialCard } from './direct/DialCard';
 import { DIALS, PRESETS, TEXT_SWAP_MODES } from './direct/labels';
@@ -34,8 +35,9 @@ export function DirectPanel() {
     let raf = 0;
     const tick = () => {
       const s = useStore.getState();
-      const clipStart = s.audio ? clipWindow(s.project, s.audio.duration).start : 0; // same clip start as frameState
-      const mod = reactionAt(s.project.reaction, s.analysis, s.project.tempo, usableAlternates(s.project).length, transport.time(), clipStart);
+      const w = s.audio ? clipWindow(s.project, s.audio.duration) : { start: 0, duration: 0 }; // same clip window as frameState
+      const t = transport.time();
+      const mod = reactionAt(s.project.reaction, s.analysis, s.project.tempo, usableAlternates(s.project).length, t, w.start, markerSignals(s.project.markers, t, w.start, w.start + w.duration));
       for (const d of DIALS) {
         const el = meters.current[d.id];
         if (el) el.style.width = `${Math.min(1, Math.max(0, mod.deltas[d.id] / DIAL_SCALE[d.id])) * 100}%`;

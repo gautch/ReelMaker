@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { curveAt, hitEnvelope, phase, signalFn } from '../src/reaction/signals';
+import { curveAt, hitEnvelope, markerPulse, phase, signalFn } from '../src/reaction/signals';
 import type { AnalysisResult } from '../src/analysis/types';
 
 const hits = [{ t: 1, strength: 1 }, { t: 2, strength: 0.5 }];
@@ -46,5 +46,21 @@ describe('signalFn', () => {
   it('phases need a tempo', () => {
     expect(signalFn('barPhase', analysis, null)).toBeNull();
     expect(signalFn('beatPhase', analysis, { bpm: 120, offset: 0 })!(0.25)).toBeCloseTo(0.5, 10);
+  });
+});
+
+describe('markerPulse', () => {
+  it('is 1 for 50 ms after each marker and 0 otherwise', () => {
+    expect(markerPulse([1, 3], 0.99)).toBe(0);
+    expect(markerPulse([1, 3], 1)).toBe(1);
+    expect(markerPulse([1, 3], 1.049)).toBe(1);
+    expect(markerPulse([1, 3], 1.05)).toBe(0);
+    expect(markerPulse([1, 3], 3.01)).toBe(1);
+    expect(markerPulse([], 1)).toBe(0);
+  });
+  it('signalFn serves the marker source from the pulse times', () => {
+    const a = { hits: { kick: [], snare: [], hat: [] }, energy: { rate: 10, t0: 0, low: new Float32Array(2), mid: new Float32Array(2), high: new Float32Array(2) } } as unknown as AnalysisResult;
+    expect(signalFn('marker', a, null, [2])!(2.01)).toBe(1);
+    expect(signalFn('marker', a, null)!(2.01)).toBe(0);
   });
 });

@@ -11,7 +11,7 @@ export const DIALS: { id: DialId; label: string }[] = [
 export const SOURCES: { id: SignalSource; label: string }[] = [
   { id: 'kick', label: 'Kick' }, { id: 'snare', label: 'Snare' }, { id: 'hat', label: 'Hat' },
   { id: 'low', label: 'Low energy' }, { id: 'mid', label: 'Mid energy' }, { id: 'high', label: 'High energy' },
-  { id: 'beatPhase', label: 'Beat phase' }, { id: 'barPhase', label: 'Bar phase' },
+  { id: 'beatPhase', label: 'Beat phase' }, { id: 'barPhase', label: 'Bar phase' }, { id: 'marker', label: 'Marker' },
   { id: 'drumsLevel', label: 'Drums level' }, { id: 'bassLevel', label: 'Bass level' },
   { id: 'vocalsLevel', label: 'Vocals level' }, { id: 'otherLevel', label: 'Other level' },
 ];

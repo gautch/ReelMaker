@@ -2,7 +2,7 @@ import { barLength } from '../analysis/tempoMath';
 import type { AnalysisResult } from '../analysis/types';
 import type { DialId, Reaction, Tempo } from '../model/types';
 import { mappingValue } from './mapping';
-import { signalFn } from './signals';
+import { markerPulse, signalFn } from './signals';
 
 export const DIAL_SCALE: Record<DialId, number> = { darken: 0.5, flash: 0.6, zoom: 0.08, textScale: 0.5, waveGain: 1, textNudge: 0.03 };
 export const DIAL_LIMIT: Record<DialId, number> = { darken: 0.35, flash: 0.6, zoom: 0.08, textScale: 1.5, waveGain: 1, textNudge: 0.05 };
@@ -46,7 +46,7 @@ export function reactionAt(reaction: Reaction, analysis: AnalysisResult | null, 
   if (!analysis && marks.pulses.length === 0 && marks.nextLines === 0) return ZERO_MODULATION;
   const sums: Record<DialId, number> = { darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0, textNudge: 0 };
   for (const m of reaction.mappings) {
-    const fn = analysis ? signalFn(m.source, analysis, tempo) : null;
+    const fn = analysis ? signalFn(m.source, analysis, tempo, marks.pulses) : m.source === 'marker' ? (x: number) => markerPulse(marks.pulses, x) : null;
     if (!fn) continue;
     sums[m.dial] += mappingValue(m, fn, t) * DIAL_SCALE[m.dial];
   }
