@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { INK, T, WHITE, contentBox, fitTitle, metaText, positionY, unit } from './helpers';
+import { INK, T, WHITE, contentBox, fitTitle, metaText, nudgePx, positionY, unit } from './helpers';
 
 export const vinyl: LayoutDef = {
   id: 'vinyl', label: 'Vinyl', defaultPosition: 'center',
@@ -20,11 +20,11 @@ export const vinyl: LayoutDef = {
     let cx: number, cy: number, tx: number, ty: number;
     if (portrait) {
       const total = 2 * R + 56 * U + textH;
-      const top = positionY(i.position, B, total);
+      const top = positionY(i.position, B, total) - nudgePx(i); // portrait: record and text are one stacked block
       cx = w / 2; cy = top + R; tx = w / 2; ty = top + 2 * R + 56 * U;
     } else {
       cx = B.x + R; cy = positionY(i.position, B, 2 * R) + R;
-      tx = cx + R + 90 * U; ty = positionY(i.position, B, textH);
+      tx = cx + R + 90 * U; ty = positionY(i.position, B, textH) - nudgePx(i); // landscape: only the text lifts
     }
 
     const c: DrawCmd[] = [
@@ -35,7 +35,7 @@ export const vinyl: LayoutDef = {
     c.push({ op: 'circle', cx, cy, r: R * 0.035, fill: INK });
     if (i.waveform.style !== 'none') {
       const d = R * 0.96;
-      c.push(...waveformCmds('radial', { x: cx - d, y: cy - d, w: 2 * d, h: 2 * d }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds('radial', { x: cx - d, y: cy - d, w: 2 * d, h: 2 * d }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
     }
     const align = portrait ? 'center' : 'left';
     title.lines.forEach((l, k) => c.push(T(i, l, tx, ty + k * title.size * 1.05, title.size, { bold: true, align })));

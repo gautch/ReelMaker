@@ -19,7 +19,7 @@ export type RatioOverride = Partial<Dials> & { focus?: Focus };
 
 export type SignalSource = 'kick' | 'snare' | 'hat' | 'low' | 'mid' | 'high' | 'beatPhase' | 'barPhase'
   | 'drumsLevel' | 'bassLevel' | 'vocalsLevel' | 'otherLevel';
-export type DialId = 'darken' | 'flash' | 'zoom' | 'textScale' | 'waveGain';
+export type DialId = 'darken' | 'flash' | 'zoom' | 'textScale' | 'waveGain' | 'textNudge';
 export type Curve = 'linear' | 'ease' | 'exp';
 export type ReactionPreset = 'off' | 'subtle' | 'punchy' | 'heavy' | 'custom';
 export type TextSwapMode = 'off' | 'bar' | '2bars' | 'kick';

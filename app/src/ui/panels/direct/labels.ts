@@ -5,6 +5,7 @@ import { STEM_OF_SOURCE } from '../../../reaction/signals';
 export const DIALS: { id: DialId; label: string }[] = [
   { id: 'darken', label: 'Overlay darkness' }, { id: 'flash', label: 'Flash' }, { id: 'zoom', label: 'Zoom punch' },
   { id: 'textScale', label: 'Text scale' }, { id: 'waveGain', label: 'Waveform response' },
+  { id: 'textNudge', label: 'Text nudge' },
 ];
 
 export const SOURCES: { id: SignalSource; label: string }[] = [

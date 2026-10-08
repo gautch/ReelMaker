@@ -70,6 +70,25 @@ describe('reactionAt', () => {
     expect(at('kick', 2.5)).toBe(2);
     expect(at('bar', 4.5, 0)).toBe(0); // no alternates
   });
+  it('text swap counts from the clip start', () => {
+    const at = (mode: Reaction['textSwap'], t: number, cs: number) => reactionAt({ ...r, textSwap: mode }, analysis, { bpm: 120, offset: 1 }, 2, t, cs).textSwapIndex;
+    expect(at('bar', 3.0, 3)).toBe(0); expect(at('bar', 4.9, 3)).toBe(0);
+    expect(at('bar', 5.0, 3)).toBe(1); expect(at('bar', 7.0, 3)).toBe(2); expect(at('bar', 9.0, 3)).toBe(0);
+    expect(at('2bars', 6.9, 3)).toBe(0); expect(at('2bars', 7.0, 3)).toBe(1); expect(at('2bars', 11.0, 3)).toBe(2);
+    expect(at('kick', 3.5, 2)).toBe(1); // the kick at 2 opens the clip (no swap), 2.1 is inside the gap, 3 counts; the kick at 1 is ignored
+    expect(at('kick', 3.5, 0)).toBe(0); // 3 kicks -> 3 % 3
+    expect(at('bar', 4.5, 0)).toBe(1); // offset 1: bar lines at 1, 3, 5 -> one bar counted
+  });
+  it('text swap bars land on the bar grid from the first bar line at or after the clip start', () => {
+    const idx = (tp: { bpm: number; offset: number }, ts: number, cs: number) => reactionAt({ ...r, textSwap: 'bar' }, analysis, tp, 2, ts, cs).textSwapIndex;
+    const off = { bpm: 120, offset: 0.5 };
+    expect(idx(off, 0.4, 0)).toBe(0); expect(idx(off, 2.4, 0)).toBe(0);
+    expect(idx(off, 2.5, 0)).toBe(1); expect(idx(off, 4.4, 0)).toBe(1);
+    expect(idx(off, 4.5, 0)).toBe(2); expect(idx(off, 6.4, 0)).toBe(2);
+    const o1 = { bpm: 120, offset: 1 }; // bar lines at 1, 3, 5
+    expect(idx(o1, 4.9, 2.9999)).toBe(0); expect(idx(o1, 5.0, 2.9999)).toBe(1);
+    expect(idx(o1, 2.99, 2.9999)).toBe(0);
+  });
   it('out-of-order evaluation gives identical results for the same time', () => {
     const p = presetReaction('punchy');
     const a = reactionAt(p, analysis, tempo, 1, 1.05);
@@ -83,5 +102,42 @@ describe('reactionAt', () => {
     const first = times.map((t) => reactionAt(p, analysis, tempo, 1, t));
     const again = [...times].reverse().map((t) => reactionAt(p, analysis, tempo, 1, t)).reverse();
     expect(again).toEqual(first);
+  });
+});
+
+describe('text nudge dial', () => {
+  it('scale and limit are fractions of the frame height and the zero modulation has the key', () => {
+    expect(DIAL_SCALE.textNudge).toBe(0.03);
+    expect(DIAL_LIMIT.textNudge).toBe(0.05);
+    expect(ZERO_MODULATION.deltas.textNudge).toBe(0);
+  });
+  it('a kick mapping lifts on the kick and less 0.3 s later', () => {
+    const r: Reaction = { preset: 'custom', textSwap: 'off', mappings: [{ ...base, dial: 'textNudge', source: 'kick' }] };
+    const on = reactionAt(r, analysis, tempo, 0, 1).deltas.textNudge;
+    const later = reactionAt(r, analysis, tempo, 0, 1.3).deltas.textNudge;
+    expect(on).toBeGreaterThan(0);
+    expect(later).toBeLessThan(on);
+  });
+});
+
+describe('kick text swap at the clip start', () => {
+  const r: Reaction = { preset: 'custom', textSwap: 'kick', mappings: [] };
+  const idx = (kicks: number[], t: number, cs: number) => reactionAt(r, { ...analysis, hits: { kick: kicks.map((k) => ({ t: k, strength: 1 })), snare: [], hat: [] } } as AnalysisResult, tempo, 2, t, cs).textSwapIndex;
+  for (const d of [0, 0.01, -0.005]) {
+    it(`a kick at clip start ${d >= 0 ? '+' : ''}${d} s is the opening kick and keeps the title`, () => {
+      expect(idx([3 + d, 5], 3, 3)).toBe(0);
+      expect(idx([3 + d, 5], 3.03, 3)).toBe(0);
+      expect(idx([3 + d, 5], 4.9, 3)).toBe(0);
+      expect(idx([3 + d, 5], 5, 3)).toBe(1);
+      expect(idx([3 + d, 3.3, 5], 4, 3)).toBe(0); // 3.3 is inside the gap after the opening kick
+    });
+  }
+  it('a kick 0.2 s after the clip start swaps', () => {
+    expect(idx([3.2, 5], 3.1, 3)).toBe(0);
+    expect(idx([3.2, 5], 3.2, 3)).toBe(1);
+    expect(idx([3.2, 5], 5, 3)).toBe(2);
+  });
+  it('a kick more than 50 ms before the clip start is ignored', () => {
+    expect(idx([2.9, 3.2], 3.2, 3)).toBe(1);
   });
 });

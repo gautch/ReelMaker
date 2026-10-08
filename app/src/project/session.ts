@@ -13,7 +13,7 @@ export interface SessionState {
   grid: GridMode;
   mutedLanes: Record<LaneName, boolean>;
   audio: Pick<AudioState, 'file'> | null;
-  media: Pick<MediaItem, 'id' | 'name' | 'kind' | 'tags' | 'inPoint' | 'outPoint' | 'file'>[];
+  media: Pick<MediaItem, 'id' | 'name' | 'kind' | 'tags' | 'inPoint' | 'outPoint' | 'file' | 'sourceFps' | 'sourcePhase'>[];
   /** Loaded stems (absent or empty: none). */
   stems?: Partial<Record<StemId, Pick<StemState, 'file'>>>;
 }
@@ -32,6 +32,7 @@ export function buildSerializeInput(state: SessionState): SerializeInput {
     }),
     media: state.media.map((m) => ({
       id: m.id, name: m.name, kind: m.kind, tags: m.tags, inPoint: m.inPoint, outPoint: m.outPoint,
+      ...(typeof m.sourceFps === 'number' ? { sourceFps: m.sourceFps, sourcePhase: m.sourcePhase } : {}),
       file: { size: m.file.size, type: m.file.type, lastModified: m.file.lastModified },
     })),
   };

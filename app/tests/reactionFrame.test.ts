@@ -50,6 +50,16 @@ describe('scene', () => {
     expect(withSwap).not.toBe(plain);
     expect(withSwap).toContain('SECOND LINE');
   });
+  it('derives waveform thickness from waveGain', () => {
+    const p = { ...project, waveformStyle: 'dots' as const };
+    const cols = new Float32Array(120).fill(0.3);
+    const base = frameState(0, p, '9:16', 100);
+    const maxR = (gain: number) => Math.max(...buildLayoutCommands(p, '9:16', 540, 960, { ...base, waveGain: gain }, cols).filter((c) => c.op === 'circle').map((c) => (c as { r: number }).r));
+    expect(maxR(2) / maxR(1)).toBeCloseTo(1.5, 9);
+    expect(maxR(0.5) / maxR(1)).toBeCloseTo(0.75, 9);
+    const g1 = buildLayoutCommands(p, '9:16', 540, 960, { ...base, waveGain: 1 }, cols);
+    expect(g1).toEqual(buildLayoutCommands(p, '9:16', 540, 960, { ...base, waveGain: 1 }, cols));
+  });
 });
 
 describe('renderFrame', () => {
@@ -84,5 +94,28 @@ describe('renderFrame', () => {
     const layout = calls.indexOf('globalAlpha=0.7');
     expect(layout).toBeGreaterThan(white);
     expect(calls.slice(white, layout)).toContain('globalAlpha=1');
+  });
+});
+
+describe('frameState textNudge', () => {
+  const nudge = { id: 'n', dial: 'textNudge' as const, source: 'kick' as const, amount: 1, curve: 'linear' as const, attack: 0, release: 0, threshold: 0, invert: false };
+  const withMappings = (mappings: typeof nudge[]) => ({ ...project, reaction: { preset: 'custom' as const, textSwap: 'off' as const, mappings } });
+  it('is 0 without analysis', () => {
+    expect(frameState(10, withMappings([nudge]), '9:16', 100).textNudge).toBe(0);
+  });
+  it('is the clamped fraction with a kick mapping', () => {
+    expect(frameState(10, withMappings([nudge]), '9:16', 100, analysis).textNudge).toBeCloseTo(0.03, 10);
+    const many = withMappings(Array.from({ length: 5 }, (_, k) => ({ ...nudge, id: `n${k}` })));
+    expect(frameState(10, many, '9:16', 100, analysis).textNudge).toBeCloseTo(DIAL_LIMIT.textNudge, 10);
+    expect(frameState(10, withMappings([{ ...nudge, amount: -1 }]), '9:16', 100, analysis).textNudge).toBeGreaterThanOrEqual(0);
+  });
+  it('the scene passes the nudge to the layout', () => {
+    const fs = frameState(0, project, '9:16', 100);
+    const cols = new Float32Array(120).fill(0.3);
+    const firstY = (n: number) => {
+      const c = buildLayoutCommands({ ...project, layoutId: 'plain-caption' }, '9:16', 540, 960, { ...fs, textNudge: n }, cols).find((x) => x.op === 'text');
+      return c && c.op === 'text' ? c.y : NaN;
+    };
+    expect(firstY(0) - firstY(0.04)).toBeCloseTo(0.04 * 960, 6);
   });
 });

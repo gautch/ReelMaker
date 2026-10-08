@@ -219,7 +219,7 @@ async function run(): Promise<void> {
   }
   const hasVideo = media.some((m) => m.kind === 'video');
   const directionOn = $<HTMLInputElement>('direction').checked && hasVideo;
-  log(`Media: ${media.map((m) => `${m.name} ${m.width}x${m.height}${m.kind === 'video' ? ` ${m.duration.toFixed(2)}s` : ''}`).join(', ')}`);
+  log(`Media: ${media.map((m) => `${m.name} ${m.width}x${m.height}${m.kind === 'video' ? ` ${m.duration.toFixed(2)}s, source ${m.sourceFps ?? 'unknown'} fps` : ''}`).join(', ')}`);
   log(`Direction ${directionOn ? 'on' : 'off'}${!hasVideo ? ' (no video)' : ''}${hasVideo ? `, video keyframes ${keyframeMs > 0 ? `every ${keyframeMs} ms` : 'encoder default'}` : ''}`);
 
   const audio: AudioState = { fileName: 'soak.wav', duration: buffer.duration, sampleRate: RATE, peaks, buffer, file: new File([], 'soak.wav') };

@@ -2,6 +2,7 @@ import { defaultProject } from '../model/types';
 import type { Project, Mapping, Focus, Position, Dials, RatioOverride, Tempo } from '../model/types';
 import { reseedMappingIds } from '../model/reactionPresets';
 import { normalizeOffset } from '../analysis/tempoMath';
+import { validSourceGrid } from '../media/sourceFps';
 import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
@@ -227,6 +228,8 @@ function fileRefs(v: unknown): FileRef[] {
       if (Array.isArray(tags)) ref.tags = tags.slice(0, 50).filter((t): t is string => typeof t === 'string').map((t) => t.slice(0, 40));
       const a = get(e, 'inPoint'), b = get(e, 'outPoint');
       if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a) { ref.inPoint = a; ref.outPoint = b; }
+      const grid = validSourceGrid(get(e, 'sourceFps'), get(e, 'sourcePhase'));
+      if (grid) { ref.sourceFps = grid.fps; ref.sourcePhase = grid.phase; }
     }
     if (role === 'track') haveTrack = true;
     seen.add(id);

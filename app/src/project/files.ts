@@ -1,6 +1,7 @@
 import { transport } from '../audio/transport';
 import { runAnalysis, cancelAnalysis } from '../analysis/controller';
 import type { MediaItem } from '../media/mediaTypes';
+import { validSourceGrid } from '../media/sourceFps';
 import type { StemId } from '../model/stems';
 import type { Project } from '../model/types';
 import { useStore, type AudioState, type StemsState } from '../state/store';
@@ -91,14 +92,17 @@ export function projectForOpen(project: Project, opts: { template: boolean }, tr
   return opts.template && trackName ? applyTemplate(project, titleFromFileName(trackName)) : project;
 }
 
-/** Restores the saved tags and in/out points onto freshly imported items (import resets them). */
+/** Restores the saved tags and in/out points onto freshly imported items (import resets them), and the saved source frame grid when the import could not measure one. */
 export function applyRefMeta(item: MediaItem, ref: FileRef): MediaItem {
   const tags = [...(ref.tags ?? [])];
   if (item.kind === 'image') return { ...item, tags };
   const ok = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
   const inPoint = ok(ref.inPoint) ? Math.max(0, Math.min(ref.inPoint, item.duration)) : item.inPoint;
   const outPoint = ok(ref.outPoint) ? Math.max(0, Math.min(ref.outPoint, item.duration)) : item.outPoint;
-  return { ...item, tags, inPoint, outPoint: outPoint > inPoint ? outPoint : item.outPoint };
+  const grid = validSourceGrid(item.sourceFps, item.sourcePhase) ?? validSourceGrid(ref.sourceFps, ref.sourcePhase);
+  const { sourcePhase: _phase, ...rest } = item;
+  const frames = grid ? { sourceFps: grid.fps, sourcePhase: grid.phase } : { sourceFps: null };
+  return { ...rest, tags, inPoint, outPoint: outPoint > inPoint ? outPoint : item.outPoint, ...frames };
 }
 
 /** True when `next` differs from `start` only by what `setTempo` writes (tempo, clip.start, text.tempo). */

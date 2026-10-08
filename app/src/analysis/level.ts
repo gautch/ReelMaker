@@ -6,7 +6,7 @@ export function buildLevel(samples: Float32Array, sampleRate: number): LevelCurv
   const hop = Math.max(1, Math.round(sampleRate * 0.02));
   const window = Math.max(1, Math.round(sampleRate * 0.05));
   const rate = sampleRate / hop;
-  const t0 = window / 2 / sampleRate;
+  const t0 = window / sampleRate; // end of the window, like the onset convention
   if (samples.length < window) return { rate, t0, values: new Float32Array(0) };
   const n = Math.floor((samples.length - window) / hop) + 1;
   const db = new Float32Array(n);
@@ -23,8 +23,8 @@ export function buildLevel(samples: Float32Array, sampleRate: number): LevelCurv
   if (!(hi - lo >= 3)) return { rate, t0, values: out };
   const v = new Float32Array(n);
   for (let i = 0; i < n; i++) v[i] = Math.min(1, Math.max(0, (db[i] - lo) / (hi - lo)));
-  const win = Math.max(1, Math.round(0.08 * rate));
-  const before = Math.floor(win / 2), after = win - 1 - before;
+  const win = Math.max(1, Math.round(0.04 * rate));
+  const before = win - 1, after = 0; // trailing (causal): a rise never shows before the loud sound
   const prefix = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + v[i];
   for (let i = 0; i < n; i++) {

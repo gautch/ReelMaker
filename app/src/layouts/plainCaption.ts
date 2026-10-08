@@ -1,6 +1,6 @@
 import type { DrawCmd } from '../renderer/commands';
 import type { LayoutDef } from './types';
-import { T, contentBox, drawLines, fitTitle, positionY, shiftCmds, unit } from './helpers';
+import { T, contentBox, drawLines, fitTitle, nudgePx, positionY, shiftCmds, unit } from './helpers';
 
 export const plainCaption: LayoutDef = {
   id: 'plain-caption', label: 'Plain caption', defaultPosition: 'bottom',
@@ -17,6 +17,6 @@ export const plainCaption: LayoutDef = {
       c.push(T(i, i.text.artist, B.x, y, sz, { alpha: 0.9 }));
       y += sz * 1.2;
     }
-    return shiftCmds(c, positionY(i.position, B, y));
+    return shiftCmds(c, positionY(i.position, B, y) - nudgePx(i));
   },
 };

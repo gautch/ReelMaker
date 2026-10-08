@@ -16,7 +16,7 @@ export function resample(columns: Float32Array, n: number): Float32Array {
 }
 
 export function waveformCmds(
-  style: WaveformStyle, box: Box, columns: Float32Array, progress: number, colors: { base: string; played: string },
+  style: WaveformStyle, box: Box, columns: Float32Array, progress: number, colors: { base: string; played: string }, thickness = 1,
 ): DrawCmd[] {
   const cmds: DrawCmd[] = [];
   const isPlayed = (i: number, n: number) => (i + 0.5) / n <= progress;
@@ -27,13 +27,15 @@ export function waveformCmds(
   if (style === 'bars' || style === 'mirror') {
     const barW = Math.max(3, box.w / 90);
     const gap = barW * 0.8;
-    const n = Math.max(8, Math.floor(box.w / (barW + gap)));
+    const pitch = barW + gap;
+    const drawW = Math.min(barW * thickness, pitch * 0.95);
+    const n = Math.max(8, Math.floor(box.w / pitch));
     const a = resample(columns, n);
     for (let i = 0; i < n; i++) {
       const h = Math.max(2, a[i] * box.h);
-      const x = box.x + i * (barW + gap);
+      const x = Math.max(box.x, Math.min(box.x + box.w - drawW, box.x + i * pitch + (barW - drawW) / 2)); // wider bars stay centred on their slot
       const y = style === 'bars' ? box.y + box.h - h : box.y + (box.h - h) / 2;
-      cmds.push({ op: 'rect', x, y, w: barW, h, fill: colorFor(i, n) });
+      cmds.push({ op: 'rect', x, y, w: drawW, h, fill: colorFor(i, n) });
     }
     return cmds;
   }
@@ -45,7 +47,7 @@ export function waveformCmds(
     const pts: number[] = [];
     for (let i = 0; i < n; i++) pts.push(box.x + (i * box.w) / (n - 1), cy + (i % 2 === 0 ? -1 : 1) * (a[i] * box.h) / 2);
     const split = Math.max(0, Math.min(n - 1, Math.floor(progress * (n - 1))));
-    const lw = Math.max(2, box.h / 40);
+    const lw = Math.max(2, box.h / 40) * thickness;
     if (split >= 1) cmds.push({ op: 'path', points: pts.slice(0, (split + 1) * 2), stroke: colors.played, lineWidth: lw });
     if (split < n - 1) cmds.push({ op: 'path', points: pts.slice(split * 2), stroke: colors.base, lineWidth: lw });
     return cmds;
@@ -62,7 +64,7 @@ export function waveformCmds(
       for (let r = 0; r < rows; r++) {
         const on = r < lit;
         cmds.push({
-          op: 'circle', cx: x0 + sp * (i + 0.5), cy: box.y + box.h - sp * (r + 0.5), r: sp * 0.22,
+          op: 'circle', cx: x0 + sp * (i + 0.5), cy: box.y + box.h - sp * (r + 0.5), r: Math.min(sp * 0.22 * thickness, sp * 0.48),
           fill: on ? colorFor(i, cols) : colors.base, alpha: on ? 1 : 0.16,
         });
       }
@@ -77,7 +79,9 @@ export function waveformCmds(
   const a = resample(columns, n);
   const r0 = half * 0.44;
   const maxLen = half - r0 - 2;
-  const lw = Math.max(2, (2 * Math.PI * r0) / n * 0.5);
+  const arcPitch = (2 * Math.PI * r0) / n;
+  const lw0 = Math.max(2, arcPitch * 0.5);
+  const lw = Math.min(lw0 * thickness, Math.max(lw0, arcPitch));
   for (let i = 0; i < n; i++) {
     const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
     const len = Math.max(2, a[i] * maxLen);

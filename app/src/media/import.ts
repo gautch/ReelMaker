@@ -1,5 +1,6 @@
 import { coverRect } from './crop';
 import type { MediaItem } from './mediaTypes';
+import { measureSourceGrid } from './sourceFps';
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|mkv)$/i;
@@ -66,7 +67,11 @@ export async function importFiles(files: File[], opts: ImportOptions = {}): Prom
       } else {
         const v = await loadVideo(url);
         await seekVideo(v, Math.min(0.1, v.duration / 2));
-        items.push({ ...mediaIdentity(index, opts), name: file.name, kind, file, url, width: v.videoWidth, height: v.videoHeight, duration: v.duration, tags: [], thumb: thumbFrom(v, v.videoWidth, v.videoHeight), inPoint: 0, outPoint: v.duration });
+        const thumb = thumbFrom(v, v.videoWidth, v.videoHeight);
+        // Best effort, at most about 1.5 s: null (hidden page, no API, timeout, no exact grid) means the export seeks every frame.
+        const grid = await measureSourceGrid(v).catch(() => null);
+        const frames = grid ? { sourceFps: grid.fps, sourcePhase: grid.phase } : { sourceFps: null };
+        items.push({ ...mediaIdentity(index, opts), name: file.name, kind, file, url, width: v.videoWidth, height: v.videoHeight, duration: v.duration, tags: [], thumb, inPoint: 0, outPoint: v.duration, ...frames });
       }
     } catch {
       URL.revokeObjectURL(url);

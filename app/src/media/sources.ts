@@ -1,6 +1,7 @@
 import type { BackgroundLayer } from '../renderer/renderFrame';
 import { loopLayers, type LoopLayer } from './loop';
 import type { MediaItem } from './mediaTypes';
+import { safeFrameIndex, validSourceGrid } from './sourceFps';
 
 const LOOP_FADE = 0.5;
 
@@ -45,20 +46,40 @@ export function mediaTimeFor(item: { inPoint: number; outPoint: number }, layerT
   return Math.min(item.outPoint - 0.001, item.inPoint + layerTime);
 }
 
-class VideoSource {
+/**
+ * The source frame certainly shown at `mediaTime`, or null when the item has no trusted frame grid or the time is
+ * too close to a predicted frame boundary (then the export must seek). See media/sourceFps.ts for the safety model.
+ */
+function sourceFrameIndex(item: MediaItem, mediaTime: number): number | null {
+  const grid = validSourceGrid(item.sourceFps, item.sourcePhase);
+  return grid ? safeFrameIndex(mediaTime, grid) : null;
+}
+
+/** Two elements per video (the loop crossfade needs both). Exported for tests, which pass fake elements. */
+export class VideoSource {
   readonly elements: [HTMLVideoElement, HTMLVideoElement];
-  constructor(public item: MediaItem) {
-    const make = () => {
+  /** Per slot: the source frame the export's last completed seek certainly shows, null when unknown or the element moved since. */
+  private lastIdx: [number | null, number | null] = [null, null];
+  constructor(public item: MediaItem, makeElement?: () => HTMLVideoElement) {
+    const make = makeElement ?? (() => {
       const v = document.createElement('video');
       v.src = item.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
       return v;
-    };
+    });
     this.elements = [make(), make()];
+  }
+  /** Forgets which frame each element shows, so the next export frame seeks. Call whenever anything else moves an element. */
+  forgetFrames() { this.lastIdx = [null, null]; }
+  /** Takes the store's latest copy of the item; a different file or frame rate forgets the remembered frames. */
+  setItem(item: MediaItem) {
+    if (item.file !== this.item.file || item.sourceFps !== this.item.sourceFps || item.sourcePhase !== this.item.sourcePhase) this.forgetFrames();
+    this.item = item;
   }
   private mediaTime(l: LoopLayer) {
     return mediaTimeFor(this.item, l.time);
   }
   syncPreview(layers: LoopLayer[], playing: boolean) {
+    this.forgetFrames();
     const used = new Set(layers.map((l) => l.slot));
     this.elements.forEach((el, slot) => { if (!used.has(slot as 0 | 1) && !el.paused) el.pause(); });
     for (const l of layers) {
@@ -74,16 +95,35 @@ class VideoSource {
       }
     }
   }
+  /**
+   * Seeks each layer's element to its media time. The seek is skipped only when the item has a trusted frame grid,
+   * the new time lies safely inside the same source frame as the element's last completed export seek (both at
+   * least GRID_TOL_S from the predicted boundaries, so no boundary lies between them), the element still sits at a
+   * time inside that frame, and it is not seeking and has its picture (readyState >= 2). A frame is recorded only
+   * when the element's currentTime ended within 1 ms of the target and inside that frame, so the loose 'seeked'
+   * acceptance of seekTo cannot leave a wrong frame remembered. Unknown grid: every frame seeks, as before.
+   */
   async frameAt(layers: LoopLayer[]): Promise<void> {
     this.elements.forEach((el) => el.pause());
-    for (const l of layers) await seekTo(this.elements[l.slot], this.mediaTime(l));
+    for (const l of layers) {
+      const el = this.elements[l.slot];
+      const t = this.mediaTime(l);
+      const idx = sourceFrameIndex(this.item, t);
+      if (idx !== null && idx === this.lastIdx[l.slot] && !el.seeking && el.readyState >= 2 && sourceFrameIndex(this.item, el.currentTime) === idx) continue;
+      this.lastIdx[l.slot] = null; // unknown until the seek lands (a failed seek must not leave a stale index)
+      await seekTo(el, t);
+      if (idx !== null && Math.abs(el.currentTime - t) < 0.001 && sourceFrameIndex(this.item, el.currentTime) === idx) this.lastIdx[l.slot] = idx;
+    }
   }
-  dispose() { this.elements.forEach((el) => { el.pause(); el.removeAttribute('src'); el.load(); }); }
+  dispose() {
+    this.forgetFrames();
+    this.elements.forEach((el) => { el.pause(); el.removeAttribute('src'); el.load(); });
+  }
 }
 
 function videoSource(item: MediaItem): VideoSource {
   let s = videoSources.get(item.id);
-  if (!s) { s = new VideoSource(item); videoSources.set(item.id, s); } else s.item = item;
+  if (!s) { s = new VideoSource(item); videoSources.set(item.id, s); } else s.setItem(item);
   return s;
 }
 
@@ -116,6 +156,7 @@ export function prefetchBackground(item: MediaItem, layerTime: number): void {
   const layer = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE)[0];
   const el = src.elements[layer.slot];
   const want = mediaTimeFor(item, layer.time);
+  src.forgetFrames();
   if (el.paused && Math.abs(el.currentTime - want) > 0.05) el.currentTime = want;
 }
 

@@ -4,7 +4,8 @@ import { presetReaction } from '../src/model/reactionPresets';
 
 describe('direct labels', () => {
   it('cover every dial, source, preset, curve and swap mode', () => {
-    expect(DIALS.map((d) => d.id)).toEqual(['darken', 'flash', 'zoom', 'textScale', 'waveGain']);
+    expect(DIALS.map((d) => d.id)).toEqual(['darken', 'flash', 'zoom', 'textScale', 'waveGain', 'textNudge']);
+    expect(DIALS[DIALS.length - 1]).toEqual({ id: 'textNudge', label: 'Text nudge' });
     expect(SOURCES.map((s) => s.id)).toEqual(['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase', 'drumsLevel', 'bassLevel', 'vocalsLevel', 'otherLevel']);
     expect(SOURCES.slice(8).map((s) => s.label)).toEqual(['Drums level', 'Bass level', 'Vocals level', 'Other level']);
     expect(PRESETS.map((p) => p.id)).toEqual(['off', 'subtle', 'punchy', 'heavy']);
