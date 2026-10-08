@@ -47,6 +47,14 @@ describe('buildLevel', () => {
     expect(at(5)).toBeLessThan(0.2);
     for (const v of lv.values) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
   });
+  it('a level step rises within 0.03 s of the true step time', () => {
+    const ts = 10;
+    const lv = buildLevel(tone(20, (t) => (t < ts ? 0.05 : 0.8)), sr);
+    let rise = -1;
+    for (let i = 0; i < lv.values.length; i++) if (lv.values[i] > 0.05) { rise = lv.t0 + i / lv.rate; break; }
+    expect(rise).toBeGreaterThan(0);
+    expect(Math.abs(rise - ts)).toBeLessThanOrEqual(0.03);
+  });
   it('silence and constant tone give zeros', () => {
     expect(Math.max(...buildLevel(new Float32Array(sr * 5), sr).values)).toBe(0);
     expect(Math.max(...buildLevel(tone(5, () => 0.3), sr).values)).toBe(0);
@@ -54,7 +62,7 @@ describe('buildLevel', () => {
   it('rate and t0 follow the hop and window; very short input has no values and does not throw', () => {
     const lv = buildLevel(tone(2, () => 0.5), sr);
     expect(lv.rate).toBeCloseTo(sr / Math.round(sr * 0.02), 6);
-    expect(lv.t0).toBeCloseTo(Math.round(sr * 0.05) / 2 / sr, 9);
+    expect(lv.t0).toBeCloseTo(Math.round(sr * 0.05) / sr, 9);
     expect(buildLevel(new Float32Array(100), sr).values.length).toBe(0);
   });
   it('a partly corrupt input stays finite and within 0..1', () => {

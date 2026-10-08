@@ -1,4 +1,4 @@
-import { FRAME, type BandName, type Spectrum } from './dsp/spectrum';
+import { ONSET_DELAY_SAMPLES, type BandName, type Spectrum } from './dsp/spectrum';
 import type { EnergyCurves } from './types';
 
 function normaliseBand(x: Float32Array, rate: number): Float32Array {
@@ -12,7 +12,7 @@ function normaliseBand(x: Float32Array, rate: number): Float32Array {
   const v = new Float32Array(n);
   for (let i = 0; i < n; i++) v[i] = Math.min(1, Math.max(0, (x[i] - lo) / (hi - lo)));
   const win = Math.max(1, Math.round(0.08 * rate));
-  const before = Math.floor(win / 2), after = win - 1 - before;
+  const before = win - 1, after = 0; // trailing (causal): a rise never shows before the hit
   const prefix = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + v[i];
   for (let i = 0; i < n; i++) {
@@ -24,5 +24,5 @@ function normaliseBand(x: Float32Array, rate: number): Float32Array {
 
 export function buildEnergy(spec: Spectrum): EnergyCurves {
   const band = (b: BandName) => normaliseBand(spec.energy[b], spec.frameRate);
-  return { rate: spec.frameRate, t0: FRAME / 2 / spec.sampleRate, low: band('low'), mid: band('mid'), high: band('high') };
+  return { rate: spec.frameRate, t0: ONSET_DELAY_SAMPLES / spec.sampleRate, low: band('low'), mid: band('mid'), high: band('high') };
 }
