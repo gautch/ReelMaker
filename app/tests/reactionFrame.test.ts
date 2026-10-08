@@ -50,6 +50,16 @@ describe('scene', () => {
     expect(withSwap).not.toBe(plain);
     expect(withSwap).toContain('SECOND LINE');
   });
+  it('derives waveform thickness from waveGain', () => {
+    const p = { ...project, waveformStyle: 'dots' as const };
+    const cols = new Float32Array(120).fill(0.3);
+    const base = frameState(0, p, '9:16', 100);
+    const maxR = (gain: number) => Math.max(...buildLayoutCommands(p, '9:16', 540, 960, { ...base, waveGain: gain }, cols).filter((c) => c.op === 'circle').map((c) => (c as { r: number }).r));
+    expect(maxR(2) / maxR(1)).toBeCloseTo(1.5, 9);
+    expect(maxR(0.5) / maxR(1)).toBeCloseTo(0.75, 9);
+    const g1 = buildLayoutCommands(p, '9:16', 540, 960, { ...base, waveGain: 1 }, cols);
+    expect(g1).toEqual(buildLayoutCommands(p, '9:16', 540, 960, { ...base, waveGain: 1 }, cols));
+  });
 });
 
 describe('renderFrame', () => {

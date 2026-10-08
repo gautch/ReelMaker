@@ -35,7 +35,7 @@ export const vinyl: LayoutDef = {
     c.push({ op: 'circle', cx, cy, r: R * 0.035, fill: INK });
     if (i.waveform.style !== 'none') {
       const d = R * 0.96;
-      c.push(...waveformCmds('radial', { x: cx - d, y: cy - d, w: 2 * d, h: 2 * d }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds('radial', { x: cx - d, y: cy - d, w: 2 * d, h: 2 * d }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
     }
     const align = portrait ? 'center' : 'left';
     title.lines.forEach((l, k) => c.push(T(i, l, tx, ty + k * title.size * 1.05, title.size, { bold: true, align })));

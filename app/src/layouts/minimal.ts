@@ -17,7 +17,7 @@ export const minimal: LayoutDef = {
     y += 36 * U;
     if (i.waveform.style !== 'none') {
       const wh = 70 * U, ww = B.w * 0.6;
-      c.push(...waveformCmds(i.waveform.style, { x: w / 2 - ww / 2, y, w: ww, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds(i.waveform.style, { x: w / 2 - ww / 2, y, w: ww, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
       y += wh + 24 * U;
     }
     const meta = metaText(i);

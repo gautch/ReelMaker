@@ -21,7 +21,7 @@ export const headline: LayoutDef = {
       y += sz * 1.2;
     }
     const out = shiftCmds(c, positionY(i.position, textBox, y));
-    if (waveH) out.push(...waveformCmds(i.waveform.style, { x: B.x, y: B.y + B.h - waveH, w: B.w, h: waveH }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+    if (waveH) out.push(...waveformCmds(i.waveform.style, { x: B.x, y: B.y + B.h - waveH, w: B.w, h: waveH }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
     return out;
   },
 };

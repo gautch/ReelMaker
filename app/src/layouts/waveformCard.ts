@@ -26,7 +26,7 @@ export const waveformCard: LayoutDef = {
     if (i.waveform.style !== 'none') {
       y += 12 * U;
       const wh = (i.ratio === '9:16' ? 240 : 190) * U;
-      c.push(...waveformCmds(i.waveform.style, { x: x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds(i.waveform.style, { x: x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
       y += wh + 16 * U;
       const sz = 22 * U * s;
       c.push(T(i, i.timeCurrent, x + pad, y, sz, { meta: true, spacing: 2 * U, alpha: 0.75 }));

@@ -27,7 +27,7 @@ export const editorial: LayoutDef = {
     y += sz * 1.4 + 40 * U;
     if (i.waveform.style !== 'none') {
       const wh = 70 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
       y += wh;
     }
     return shiftCmds(c, positionY(i.position, B, y));

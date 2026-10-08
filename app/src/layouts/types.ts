@@ -6,7 +6,7 @@ export interface LayoutInput {
   width: number; height: number; ratio: Ratio;
   text: TextFields; typeface: Typeface; accent: string;
   textScale: number; position: Position;
-  waveform: { style: WaveformStyle; columns: Float32Array; progress: number };
+  waveform: { style: WaveformStyle; columns: Float32Array; progress: number; thickness?: number };
   timeCurrent: string; timeTotal: string;
 }
 

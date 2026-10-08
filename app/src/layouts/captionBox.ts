@@ -30,7 +30,7 @@ export const captionBox: LayoutDef = {
     if (i.waveform.style !== 'none') {
       y += 10 * U;
       const wh = 90 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: B.x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds(i.waveform.style, { x: B.x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
       y += wh;
     }
     y += pad;

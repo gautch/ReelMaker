@@ -43,4 +43,40 @@ describe('waveformCmds', () => {
     expect(none).toHaveLength(0);
     expect(all).toHaveLength(0);
   });
+  describe('thickness', () => {
+    for (const style of styles) {
+      it(`${style} at thickness 1 or omitted is identical`, () => {
+        expect(waveformCmds(style, box, columns, 0.5, colors, 1)).toEqual(waveformCmds(style, box, columns, 0.5, colors));
+      });
+      it(`${style} at thickness 2 stays inside the box`, () => {
+        for (const c of waveformCmds(style, box, columns, 0.5, colors, 2)) expect(inside(c, 8)).toBe(true);
+      });
+    }
+    it('bars and mirror get wider but never reach the slot pitch', () => {
+      for (const style of ['bars', 'mirror'] as const) {
+        const a = waveformCmds(style, box, columns, 0.5, colors, 1).filter((c) => c.op === 'rect');
+        const b = waveformCmds(style, box, columns, 0.5, colors, 2).filter((c) => c.op === 'rect');
+        const pitch = (a[1] as { x: number }).x - (a[0] as { x: number }).x;
+        const w1 = (a[0] as { w: number }).w, w2 = (b[0] as { w: number }).w;
+        expect(w2).toBeGreaterThan(w1);
+        const huge = waveformCmds(style, box, columns, 0.5, colors, 10).filter((c) => c.op === 'rect');
+        expect((huge[0] as { w: number }).w).toBeLessThanOrEqual(pitch * 0.95 + 1e-9);
+      }
+    });
+    it('oscilloscope line width grows', () => {
+      const lw = (t: number) => (waveformCmds('oscilloscope', box, columns, 0.5, colors, t)[0] as { lineWidth: number }).lineWidth;
+      expect(lw(2)).toBeGreaterThan(lw(1));
+    });
+    it('dots radius grows and is clamped to sp * 0.48', () => {
+      const r = (t: number) => (waveformCmds('dots', box, columns, 0.5, colors, t)[0] as { r: number }).r;
+      expect(r(2)).toBeGreaterThan(r(1));
+      expect(r(10)).toBeCloseTo((box.h / 8) * 0.48, 9);
+    });
+    it('radial line width grows and is clamped to the arc pitch', () => {
+      const lw = (t: number) => (waveformCmds('radial', box, columns, 0.5, colors, t)[0] as { lineWidth: number }).lineWidth;
+      const pitch = (2 * Math.PI * (Math.min(box.w, box.h) / 2) * 0.44) / 90;
+      expect(lw(2)).toBeGreaterThan(lw(1));
+      expect(lw(10)).toBeLessThanOrEqual(Math.max(lw(1), pitch) + 1e-9);
+    });
+  });
 });

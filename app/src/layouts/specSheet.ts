@@ -25,7 +25,7 @@ export const specSheet: LayoutDef = {
     y += 56 * U;
     if (i.waveform.style !== 'none') {
       const wh = 150 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: inner.x, y, w: inner.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }));
+      c.push(...waveformCmds(i.waveform.style, { x: inner.x, y, w: inner.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
       y += wh + 18 * U;
       const sz = 22 * U * s;
       c.push(T(i, i.timeCurrent, inner.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.75 }));
