@@ -96,3 +96,26 @@ describe('renderFrame', () => {
     expect(calls.slice(white, layout)).toContain('globalAlpha=1');
   });
 });
+
+describe('frameState textNudge', () => {
+  const nudge = { id: 'n', dial: 'textNudge' as const, source: 'kick' as const, amount: 1, curve: 'linear' as const, attack: 0, release: 0, threshold: 0, invert: false };
+  const withMappings = (mappings: typeof nudge[]) => ({ ...project, reaction: { preset: 'custom' as const, textSwap: 'off' as const, mappings } });
+  it('is 0 without analysis', () => {
+    expect(frameState(10, withMappings([nudge]), '9:16', 100).textNudge).toBe(0);
+  });
+  it('is the clamped fraction with a kick mapping', () => {
+    expect(frameState(10, withMappings([nudge]), '9:16', 100, analysis).textNudge).toBeCloseTo(0.03, 10);
+    const many = withMappings(Array.from({ length: 5 }, (_, k) => ({ ...nudge, id: `n${k}` })));
+    expect(frameState(10, many, '9:16', 100, analysis).textNudge).toBeCloseTo(DIAL_LIMIT.textNudge, 10);
+    expect(frameState(10, withMappings([{ ...nudge, amount: -1 }]), '9:16', 100, analysis).textNudge).toBeGreaterThanOrEqual(0);
+  });
+  it('the scene passes the nudge to the layout', () => {
+    const fs = frameState(0, project, '9:16', 100);
+    const cols = new Float32Array(120).fill(0.3);
+    const firstY = (n: number) => {
+      const c = buildLayoutCommands(project, '9:16', 540, 960, { ...fs, textNudge: n }, cols).find((x) => x.op === 'text');
+      return c && c.op === 'text' ? c.y : NaN;
+    };
+    expect(firstY(0) - firstY(0.04)).toBeCloseTo(0.04 * 960, 6);
+  });
+});

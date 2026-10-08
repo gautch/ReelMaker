@@ -4,7 +4,7 @@ import { presetReaction, newMappingId, reseedMappingIds } from '../src/model/rea
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
 import { layouts } from '../src/layouts/registry';
 import { typefaces } from '../src/layouts/typefaces';
-import { LAYOUT_IDS, TYPEFACE_IDS } from '../src/project/enums';
+import { DIAL_IDS, LAYOUT_IDS, TYPEFACE_IDS } from '../src/project/enums';
 import { loadProject, migrate, sanitizeProject, MAX_FILE_BYTES } from '../src/project/load';
 
 const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
@@ -230,5 +230,14 @@ describe('stem refs', () => {
     if (!out.ok) throw new Error('should load');
     expect(out.project.cuts.pool).toEqual([]);
     expect(out.project.background.mediaId).toBeNull();
+  });
+});
+
+describe('text nudge dial in projects', () => {
+  it('a textNudge mapping survives sanitizeProject and the dial list includes it', () => {
+    const m = { id: 'm1', dial: 'textNudge', source: 'kick', amount: 1, curve: 'linear', attack: 0, release: 0.2, threshold: 0, invert: false };
+    const p = sanitizeProject({ reaction: { preset: 'custom', textSwap: 'off', mappings: [m] } }, new Set());
+    expect(p.reaction.mappings.map((x) => x.dial)).toEqual(['textNudge']);
+    expect(DIAL_IDS).toContain('textNudge');
   });
 });

@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, drawLines, fitTitle, positionY, shiftCmds, unit } from './helpers';
+import { T, WHITE, contentBox, drawLines, fitTitle, nudgePx, positionY, shiftBlock, unit } from './helpers';
 
 export const editorial: LayoutDef = {
   id: 'editorial', label: 'Editorial', defaultPosition: 'top',
@@ -9,6 +9,7 @@ export const editorial: LayoutDef = {
     const { width: w, height: h } = i;
     const U = unit(w, h), s = i.textScale, B = contentBox(w, h);
     const c: DrawCmd[] = [];
+    const fixed = new Set<DrawCmd>(); // the waveform strip stays put while the text and rule lift
     let y = 0;
     if (i.text.smallCaps) {
       const sz = 22 * U * s;
@@ -27,9 +28,11 @@ export const editorial: LayoutDef = {
     y += sz * 1.4 + 40 * U;
     if (i.waveform.style !== 'none') {
       const wh = 70 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+      const wave = waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      wave.forEach((cmd) => fixed.add(cmd));
+      c.push(...wave);
       y += wh;
     }
-    return shiftCmds(c, positionY(i.position, B, y));
+    return shiftBlock(c, positionY(i.position, B, y), nudgePx(i), fixed);
   },
 };

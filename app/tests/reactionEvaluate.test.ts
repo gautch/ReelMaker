@@ -104,3 +104,18 @@ describe('reactionAt', () => {
     expect(again).toEqual(first);
   });
 });
+
+describe('text nudge dial', () => {
+  it('scale and limit are fractions of the frame height and the zero modulation has the key', () => {
+    expect(DIAL_SCALE.textNudge).toBe(0.03);
+    expect(DIAL_LIMIT.textNudge).toBe(0.05);
+    expect(ZERO_MODULATION.deltas.textNudge).toBe(0);
+  });
+  it('a kick mapping lifts on the kick and less 0.3 s later', () => {
+    const r: Reaction = { preset: 'custom', textSwap: 'off', mappings: [{ ...base, dial: 'textNudge', source: 'kick' }] };
+    const on = reactionAt(r, analysis, tempo, 0, 1).deltas.textNudge;
+    const later = reactionAt(r, analysis, tempo, 0, 1.3).deltas.textNudge;
+    expect(on).toBeGreaterThan(0);
+    expect(later).toBeLessThan(on);
+  });
+});

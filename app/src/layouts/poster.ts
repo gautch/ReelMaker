@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, drawLines, fitTitle, metaText, positionY, shiftCmds, unit } from './helpers';
+import { T, WHITE, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit } from './helpers';
 
 export const poster: LayoutDef = {
   id: 'poster', label: 'Poster', defaultPosition: 'bottom',
@@ -9,6 +9,7 @@ export const poster: LayoutDef = {
     const { width: w, height: h } = i;
     const U = unit(w, h), s = i.textScale, B = contentBox(w, h);
     const c: DrawCmd[] = [];
+    const fixed = new Set<DrawCmd>(); // the waveform strip stays put while the text lifts
     let y = 0;
     const title = fitTitle(i.text.title.toUpperCase(), 230 * U * s, B.w, i.typeface.charW, 4);
     const meta = metaText(i);
@@ -23,9 +24,11 @@ export const poster: LayoutDef = {
     }
     if (i.waveform.style !== 'none') {
       const wh = 80 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+      const wave = waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      wave.forEach((cmd) => fixed.add(cmd));
+      c.push(...wave);
       y += wh;
     }
-    return shiftCmds(c, positionY(i.position, B, y));
+    return shiftBlock(c, positionY(i.position, B, y), nudgePx(i), fixed);
   },
 };

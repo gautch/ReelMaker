@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, brackets, drawLines, fitTitle, metaText, positionY, shiftCmds, unit } from './helpers';
+import { T, WHITE, brackets, drawLines, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit } from './helpers';
 
 export const specSheet: LayoutDef = {
   id: 'spec-sheet', label: 'Spec sheet', defaultPosition: 'top',
@@ -12,6 +12,7 @@ export const specSheet: LayoutDef = {
     const pad = 36 * U;
     const inner = { x: F.x + pad, y: F.y + pad, w: F.w - 2 * pad, h: F.h - 2 * pad };
     const c: DrawCmd[] = [];
+    const fixed = new Set<DrawCmd>(); // the waveform, its time labels and the meta line under them stay put
     let y = 0;
     if (i.text.smallCaps) {
       const sz = 22 * U * s;
@@ -25,19 +26,23 @@ export const specSheet: LayoutDef = {
     y += 56 * U;
     if (i.waveform.style !== 'none') {
       const wh = 150 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: inner.x, y, w: inner.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+      const wave = waveformCmds(i.waveform.style, { x: inner.x, y, w: inner.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      c.push(...wave);
       y += wh + 18 * U;
       const sz = 22 * U * s;
-      c.push(T(i, i.timeCurrent, inner.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.75 }));
-      c.push(T(i, i.timeTotal, inner.x + inner.w, y, sz, { meta: true, align: 'right', spacing: 2 * U, alpha: 0.75 }));
+      const times = [T(i, i.timeCurrent, inner.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.75 }), T(i, i.timeTotal, inner.x + inner.w, y, sz, { meta: true, align: 'right', spacing: 2 * U, alpha: 0.75 })];
+      c.push(...times);
+      [...wave, ...times].forEach((cmd) => fixed.add(cmd));
       y += sz * 1.8;
     }
     const meta = metaText(i);
     if (meta) {
       const sz = 22 * U * s;
-      c.push(T(i, meta, inner.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.8 }));
+      const m = T(i, meta, inner.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.8 });
+      if (fixed.size) fixed.add(m);
+      c.push(m);
       y += sz * 1.2;
     }
-    return [...brackets(F, 32 * U, Math.max(2, 2 * U), WHITE), ...shiftCmds(c, positionY(i.position, inner, y))];
+    return [...brackets(F, 32 * U, Math.max(2, 2 * U), WHITE), ...shiftBlock(c, positionY(i.position, inner, y), nudgePx(i), fixed)];
   },
 };

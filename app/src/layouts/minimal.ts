@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, fitTitle, metaText, positionY, shiftCmds, unit } from './helpers';
+import { T, WHITE, contentBox, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit } from './helpers';
 
 export const minimal: LayoutDef = {
   id: 'minimal', label: 'Minimal', defaultPosition: 'center',
@@ -9,6 +9,7 @@ export const minimal: LayoutDef = {
     const { width: w, height: h } = i;
     const U = unit(w, h), s = i.textScale, B = contentBox(w, h);
     const c: DrawCmd[] = [];
+    const fixed = new Set<DrawCmd>(); // the waveform and the meta line under it stay put while the title and rule lift
     let y = 0;
     const title = fitTitle(i.text.title, 72 * U * s, B.w * 0.8, i.typeface.charW, 2);
     title.lines.forEach((l, k) => c.push(T(i, l, w / 2, y + k * title.size * 1.05, title.size, { bold: true, align: 'center' })));
@@ -17,15 +18,19 @@ export const minimal: LayoutDef = {
     y += 36 * U;
     if (i.waveform.style !== 'none') {
       const wh = 70 * U, ww = B.w * 0.6;
-      c.push(...waveformCmds(i.waveform.style, { x: w / 2 - ww / 2, y, w: ww, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+      const wave = waveformCmds(i.waveform.style, { x: w / 2 - ww / 2, y, w: ww, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      wave.forEach((cmd) => fixed.add(cmd));
+      c.push(...wave);
       y += wh + 24 * U;
     }
     const meta = metaText(i);
     if (meta) {
       const sz = 22 * U * s;
-      c.push(T(i, meta, w / 2, y, sz, { meta: true, align: 'center', spacing: 2 * U, alpha: 0.75 }));
+      const m = T(i, meta, w / 2, y, sz, { meta: true, align: 'center', spacing: 2 * U, alpha: 0.75 });
+      if (fixed.size) fixed.add(m);
+      c.push(m);
       y += sz * 1.2;
     }
-    return shiftCmds(c, positionY(i.position, B, y));
+    return shiftBlock(c, positionY(i.position, B, y), nudgePx(i), fixed);
   },
 };

@@ -69,6 +69,14 @@ export function shiftCmds(cmds: DrawCmd[], dy: number): DrawCmd[] {
   });
 }
 
+/** Text nudge in pixels: how far the positioned text block lifts this frame. */
+export const nudgePx = (i: LayoutInput): number => (i.nudge ?? 0) * i.height;
+
+/** Shifts every command down by dy and lifts the ones not in `fixed` by `lift` (with lift 0 this equals shiftCmds). */
+export function shiftBlock(cmds: DrawCmd[], dy: number, lift: number, fixed: ReadonlySet<DrawCmd>): DrawCmd[] {
+  return cmds.map((c) => shiftCmds([c], fixed.has(c) ? dy : dy - lift)[0]);
+}
+
 export function brackets(b: Box, len: number, lineWidth: number, color: string): DrawCmd[] {
   const l = (x1: number, y1: number, x2: number, y2: number): DrawCmd => ({ op: 'line', x1, y1, x2, y2, stroke: color, lineWidth, alpha: 0.85 });
   const x2 = b.x + b.w, y2 = b.y + b.h;

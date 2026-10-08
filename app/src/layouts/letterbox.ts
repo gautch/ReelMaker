@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, fitTitle, metaText, unit } from './helpers';
+import { T, WHITE, contentBox, fitTitle, metaText, nudgePx, unit } from './helpers';
 
 export const letterbox: LayoutDef = {
   id: 'letterbox', label: 'Letterbox', defaultPosition: 'center',
@@ -14,7 +14,7 @@ export const letterbox: LayoutDef = {
       { op: 'rect', x: 0, y: h - bar, w, h: bar, fill: '#000000' },
     ];
     const title = fitTitle(i.text.title, 64 * U * s, B.w, i.typeface.charW, 1);
-    c.push(T(i, title.lines[0], B.x, (bar - title.size) / 2, title.size, { bold: true }));
+    c.push(T(i, title.lines[0], B.x, (bar - title.size) / 2 - nudgePx(i), title.size, { bold: true })); // only the top-bar title nudges
     const meta = metaText(i);
     const msz = 22 * U * s;
     const bottomTop = h - bar;

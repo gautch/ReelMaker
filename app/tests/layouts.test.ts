@@ -5,6 +5,7 @@ import { specSheet } from '../src/layouts/specSheet';
 import { plainCaption } from '../src/layouts/plainCaption';
 import { poster } from '../src/layouts/poster';
 import { layouts } from '../src/layouts/registry';
+import { shiftCmds } from '../src/layouts/helpers';
 import { makeInput } from './fixtures';
 import type { Position, Ratio } from '../src/model/types';
 
@@ -61,4 +62,38 @@ describe('layouts', () => {
   it('spec sheet draws four corner brackets (8 lines)', () => {
     expect(specSheet.render(makeInput()).filter((c) => c.op === 'line')).toHaveLength(8 + 1); // brackets + hairline rule
   });
+});
+
+describe('text nudge', () => {
+  const MARK = '#123456';
+  // Layouts whose waveform sits inside the lifted block (box, card, or the 9:16 vinyl record) move it with the text.
+  const wavesMove = (id: string, ratio: Ratio) => id === 'caption-box' || id === 'waveform-card' || (id === 'vinyl' && ratio === '9:16');
+  const isWave = (c: DrawCmd) => ('fill' in c && c.fill === MARK) || ('stroke' in c && c.stroke === MARK);
+  const firstText = (cmds: DrawCmd[]) => { const c = cmds.find((x) => x.op === 'text'); return c && c.op === 'text' ? c : null; };
+  for (const def of layouts) {
+    for (const ratio of ['9:16', '16:9'] as Ratio[]) {
+      it(`${def.id} ${ratio} lifts the text block by nudge * height`, () => {
+        const inp = (nudge?: number) => makeInput({
+          position: def.defaultPosition, accent: MARK,
+          waveform: { ...makeInput().waveform, style: 'bars', progress: 1 },
+          ...(nudge === undefined ? {} : { nudge }),
+        }, ratio);
+        const plain = def.render(inp());
+        const zero = def.render(inp(0));
+        const lifted = def.render(inp(0.04));
+        expect(zero).toEqual(plain);
+        const h = inp().height;
+        const t0 = firstText(zero)!, t1 = firstText(lifted)!;
+        expect(Math.abs(t0.y - t1.y - 0.04 * h)).toBeLessThanOrEqual(1);
+        const w0 = zero.filter(isWave), w1 = lifted.filter(isWave);
+        if (def.id !== 'plain-caption') expect(w0.length).toBeGreaterThan(0);
+        const want = wavesMove(def.id, ratio) ? shiftCmds(w0, -0.04 * h) : w0;
+        expect(w1).toHaveLength(want.length);
+        w1.forEach((c, k) => { for (const [key, v] of Object.entries(want[k])) {
+          if (typeof v === 'number') expect((c as unknown as Record<string, number>)[key]).toBeCloseTo(v, 6);
+          else expect((c as unknown as Record<string, unknown>)[key]).toEqual(v);
+        } });
+      });
+    }
+  }
 });

@@ -4,13 +4,13 @@ import type { DialId, Reaction, Tempo } from '../model/types';
 import { mappingValue } from './mapping';
 import { signalFn } from './signals';
 
-export const DIAL_SCALE: Record<DialId, number> = { darken: 0.5, flash: 0.6, zoom: 0.08, textScale: 0.5, waveGain: 1 };
-export const DIAL_LIMIT: Record<DialId, number> = { darken: 0.35, flash: 0.6, zoom: 0.08, textScale: 1.5, waveGain: 1 };
+export const DIAL_SCALE: Record<DialId, number> = { darken: 0.5, flash: 0.6, zoom: 0.08, textScale: 0.5, waveGain: 1, textNudge: 0.03 };
+export const DIAL_LIMIT: Record<DialId, number> = { darken: 0.35, flash: 0.6, zoom: 0.08, textScale: 1.5, waveGain: 1, textNudge: 0.05 };
 
 export interface Modulation { deltas: Record<DialId, number>; textSwapIndex: number }
 
 export const ZERO_MODULATION: Modulation = Object.freeze({
-  deltas: Object.freeze({ darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 }),
+  deltas: Object.freeze({ darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0, textNudge: 0 }),
   textSwapIndex: 0,
 });
 
@@ -35,7 +35,7 @@ function swapCount(reaction: Reaction, analysis: AnalysisResult, tempo: Tempo | 
 
 export function reactionAt(reaction: Reaction, analysis: AnalysisResult | null, tempo: Tempo | null, alternateCount: number, t: number, clipStart = 0): Modulation {
   if (!analysis) return ZERO_MODULATION;
-  const sums: Record<DialId, number> = { darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 };
+  const sums: Record<DialId, number> = { darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0, textNudge: 0 };
   for (const m of reaction.mappings) {
     const fn = signalFn(m.source, analysis, tempo);
     if (!fn) continue;
