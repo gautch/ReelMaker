@@ -152,3 +152,27 @@ Use Chrome or Edge with a track that has a clear kick (Get Weird works).
 - [ ] Soak page, visible tab, with a clean 30 fps MP4 background: the Media line reads "source 30 fps". With an NTSC (29.97) or phone (variable rate) clip, or a WebM, it reads "unknown fps" (always seeks, as before).
 - [ ] Export a 60 fps clip over 30 fps footage with a video background and compare the render time with before (previously about 2x slower than image backgrounds for sparse keyframes). Expect a saving only if the footage has a start offset; with zero offset 60 over 30 still seeks every frame. Try 120 fps over 30 fps too (about half the seeks). Check the soak or export log in a visible tab. Before ____ , after ____ .
 - [ ] The video background still moves smoothly, with no repeated or stale frames, in the exports above.
+
+## Phase 3c-1 markers and undo
+
+Use Chrome or Edge with a real track (Get Weird works). Compare preview and an exported 15 s clip at the same frames.
+
+- [ ] Place each point type on the Markers lane and see its effect in preview and in an exported 15 s clip, at the same frames:
+  - Flash: a brief brightening that fades out.
+  - Punch: a quick zoom that eases back.
+  - Blank: the text, waveform and layout boxes and lines vanish, then fade back.
+  - Next line: with alternate lines set in the Text tab, the text moves to the next line from the marker on.
+  - Cut: with Cuts on and two clips, a hard cut to the other clip. Try Cut every Markers, and also Cut every Bar plus a Cut marker (the marker adds a cut and nearby bar cuts move aside).
+- [ ] Draw each range state and judge the ramps (no pops at the start or end): Breakdown (darker, quieter waveform, smaller text), Drop (brighter, a little zoom, bigger text), Blackout (full black, with a Flash marker inside still showing), Freeze (put it over Heavy reactions: the reactions and the Flash and Punch envelopes calm down, then return), Spotlight.
+- [ ] Two overlapping ranges: the later start wins where it is fully in and blends in over its ramp, with no pop.
+- [ ] Snapping: with Snap on, new and moved markers land on beats and bars. With Alt held they land where you click. Check with a tempo and with no tempo set (no tempo: no grid snapping).
+- [ ] Markers outside the clip window are greyed and have no effect. Move the clip over them and the effect appears.
+- [ ] Sections: "Use detected sections" copies the detected sections (a second click asks before replacing). Rename a section (the label stays under 40 characters). Section bands show on the lane.
+- [ ] Keys: M drops a marker at the playhead, [ and ] step between markers, Delete removes the selected one, Escape deselects. None of these act while typing in a text field.
+- [ ] Direct tab: map the Marker source to Zoom punch. The punch fires on every point marker in the clip (a short pulse).
+- [ ] Undo and Redo: the header and the Markers toolbar show the same counts and tooltips ("Undo: Added Flash"). Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y work from every tab (not inside a text field, where the browser's own undo runs instead).
+- [ ] Two quick one-off marker edits (for example two Deletes) are two undo steps. Dragging a marker, the clip grip or the focus pan is one step.
+- [ ] Undo back to the saved state clears the unsaved dot, and redo sets it again.
+- [ ] Add a background image, remove it, then undo past it: a notice appears and the background is empty, not broken.
+- [ ] Open a project, then replace the audio: the Undo and Redo counts are back to 0 (history cleared).
+- [ ] Save, then reopen: all markers are kept. Open an old project: no markers, and nothing else changed.

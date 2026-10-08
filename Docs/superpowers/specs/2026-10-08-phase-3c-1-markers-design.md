@@ -114,3 +114,31 @@ Schema version 1 is unchanged; `markers` is an optional field. The loader (`sani
 - Multi-select and copy and paste of markers; markers as a cut-count or direction trigger.
 - A History dropdown listing all steps with names, to jump to any point.
 - Tuning of the recipe numbers after user testing.
+
+## Deviations and decisions
+
+What was built, and where it differs from the sections above.
+
+- `CutTrigger` (`CutEvery | 'marker'`) is the type of `Cuts.every`. `Direction.every` keeps `CutEvery`, so Playback direction cannot use markers (a saved `marker` there loads as `bar`).
+- Forced Cut markers keep the minimum gap among themselves. Grid or drum cuts closer than the gap to a forced cut are pushed aside. A forced Cut marker closer than the minimum gap to the clip start is dropped silently.
+- The analysis tempo is not an undo step. It is rebased into every stored snapshot, so undo never brings back an old tempo. A tempo the user edits is a step ("Changed tempo"), and the "user edited" flag travels with each step.
+- The automatic fit and title update after Replace audio is not recorded.
+- Drags (markers, the clip grip, the focus pan) are one undo step each through gesture keys, instead of the 500 ms merge rule. Undo or redo during a drag ends the drag first.
+- Separate one-off marker operations (place, delete, change Action or State, time edit, Use detected sections) are separate undo steps: each takes a fresh key, so two quick edits never merge. Only typing (a section label, text fields) merges within 500 ms.
+- Native Ctrl+Z inside a text field is the browser's own text undo, not the app's. The app shortcut is ignored there, and the browser's change is recorded as a new edit (the Undo count can go up). This is accepted.
+- Undo and redo do not restore audio, stems or media files. A snapshot that points at media that is no longer loaded is cleaned and a notice is shown (for example after removing a background image and undoing past it).
+- Blank fades every layout command (text, waveform and the layout's boxes and lines), not only text and waveform.
+- Blackout lerps the final darken to 1 by the range weight; a Flash still shows above it.
+- Freeze also mutes Blank. Freeze multiplies the reaction mappings and the point envelopes (Flash, Punch) by `1 - weight`. It does not mute the next-line (text swap) count: a Next line marker inside a Freeze range still swaps the text.
+- Drop plus a Punch marker clamps at the zoom limit (`DIAL_LIMIT.zoom` applies after the range and the envelope are added).
+- Overlapping ranges blend in start order; the later start wins where it is fully in.
+- `next-line` and the Marker reaction source also work without analysis.
+- `M` drops a marker at the exact playhead time (no snapping).
+- The existing SECTIONS lane is the detected-sections suggestion layer, plus faint ticks in the Markers lane. "Use detected sections" copies them to section markers; a second use asks "Replace your N section markers?" (Replace is disabled when nothing was detected). Without audio the timeline's empty state replaces the lane.
+- Inspector: the time is an editable field (Enter or blur commits, Escape cancels; one step "Moved marker"). The edit goes to the marker that was focused, and focusing and blurring without a change records nothing.
+- At most 2000 markers (`MAX_MARKERS`) are allowed: placing beyond it is refused with the notice "Marker limit reached". Drawing a range that starts within 1 ms of an existing range selects that range instead of merging.
+- Marker shortcuts are ignored while the Relink dialog is open and while exporting.
+- The planner's default `markers` is a shared constant (not a fresh array) so the memo still hits for callers that omit markers.
+- A selected Punch flag (black) gets a red outline so it stays visible; band labels are truncated with an ellipsis.
+
+Follow-ups added: a History dropdown listing steps by name, tuning the recipe numbers after user testing, multi-select and copy and paste of markers, section looks and blending between sections (3c-2).
