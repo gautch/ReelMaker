@@ -1,6 +1,7 @@
 import type { BackgroundLayer } from '../renderer/renderFrame';
 import { loopLayers, type LoopLayer } from './loop';
 import type { MediaItem } from './mediaTypes';
+import { safeFrameIndex, validSourceGrid } from './sourceFps';
 
 const LOOP_FADE = 0.5;
 
@@ -45,16 +46,19 @@ export function mediaTimeFor(item: { inPoint: number; outPoint: number }, layerT
   return Math.min(item.outPoint - 0.001, item.inPoint + layerTime);
 }
 
-/** The source frame index shown at `mediaTime`, or null when the rate is unknown (then every frame seeks). */
+/**
+ * The source frame certainly shown at `mediaTime`, or null when the item has no trusted frame grid or the time is
+ * too close to a predicted frame boundary (then the export must seek). See media/sourceFps.ts for the safety model.
+ */
 function sourceFrameIndex(item: MediaItem, mediaTime: number): number | null {
-  const fps = item.sourceFps;
-  return typeof fps === 'number' && Number.isFinite(fps) && fps > 0 ? Math.floor(mediaTime * fps + 1e-6) : null;
+  const grid = validSourceGrid(item.sourceFps, item.sourcePhase);
+  return grid ? safeFrameIndex(mediaTime, grid) : null;
 }
 
 /** Two elements per video (the loop crossfade needs both). Exported for tests, which pass fake elements. */
 export class VideoSource {
   readonly elements: [HTMLVideoElement, HTMLVideoElement];
-  /** Per slot: the source frame index the export last seeked to, null when unknown or the element moved since. */
+  /** Per slot: the source frame the export's last completed seek certainly shows, null when unknown or the element moved since. */
   private lastIdx: [number | null, number | null] = [null, null];
   constructor(public item: MediaItem, makeElement?: () => HTMLVideoElement) {
     const make = makeElement ?? (() => {
@@ -68,7 +72,7 @@ export class VideoSource {
   forgetFrames() { this.lastIdx = [null, null]; }
   /** Takes the store's latest copy of the item; a different file or frame rate forgets the remembered frames. */
   setItem(item: MediaItem) {
-    if (item.file !== this.item.file || item.sourceFps !== this.item.sourceFps) this.forgetFrames();
+    if (item.file !== this.item.file || item.sourceFps !== this.item.sourceFps || item.sourcePhase !== this.item.sourcePhase) this.forgetFrames();
     this.item = item;
   }
   private mediaTime(l: LoopLayer) {
@@ -92,9 +96,12 @@ export class VideoSource {
     }
   }
   /**
-   * Seeks each layer's element to its media time. When the source frame rate is known and the element still shows
-   * the source frame this time falls in (same index as its last export seek, not seeking, picture ready), the
-   * seek is skipped: a 60 fps export over 30 fps footage seeks once per two frames.
+   * Seeks each layer's element to its media time. The seek is skipped only when the item has a trusted frame grid,
+   * the new time lies safely inside the same source frame as the element's last completed export seek (both at
+   * least GRID_TOL_S from the predicted boundaries, so no boundary lies between them), the element still sits at a
+   * time inside that frame, and it is not seeking and has its picture (readyState >= 2). A frame is recorded only
+   * when the element's currentTime ended within 1 ms of the target and inside that frame, so the loose 'seeked'
+   * acceptance of seekTo cannot leave a wrong frame remembered. Unknown grid: every frame seeks, as before.
    */
   async frameAt(layers: LoopLayer[]): Promise<void> {
     this.elements.forEach((el) => el.pause());
@@ -102,10 +109,10 @@ export class VideoSource {
       const el = this.elements[l.slot];
       const t = this.mediaTime(l);
       const idx = sourceFrameIndex(this.item, t);
-      if (idx !== null && idx === this.lastIdx[l.slot] && !el.seeking && el.readyState >= 2) continue;
+      if (idx !== null && idx === this.lastIdx[l.slot] && !el.seeking && el.readyState >= 2 && sourceFrameIndex(this.item, el.currentTime) === idx) continue;
       this.lastIdx[l.slot] = null; // unknown until the seek lands (a failed seek must not leave a stale index)
       await seekTo(el, t);
-      this.lastIdx[l.slot] = idx;
+      if (idx !== null && Math.abs(el.currentTime - t) < 0.001 && sourceFrameIndex(this.item, el.currentTime) === idx) this.lastIdx[l.slot] = idx;
     }
   }
   dispose() {
