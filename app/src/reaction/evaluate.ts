@@ -16,21 +16,22 @@ export const ZERO_MODULATION: Modulation = Object.freeze({
 
 const KICK_GAP = 0.4;
 
-function swapCount(reaction: Reaction, analysis: AnalysisResult, tempo: Tempo | null, t: number): number | null {
+function swapCount(reaction: Reaction, analysis: AnalysisResult, tempo: Tempo | null, t: number, clipStart: number): number | null {
   if (reaction.textSwap === 'kick') {
     let count = 0, last = -Infinity;
     for (const h of analysis.hits.kick) {
       if (h.t > t) break;
+      if (h.t < clipStart) continue;
       if (h.t - last >= KICK_GAP) { count++; last = h.t; }
     }
     return count;
   }
   if (!tempo) return null;
-  const bars = Math.max(0, Math.floor((t - tempo.offset) / barLength(tempo.bpm)));
+  const bars = Math.max(0, Math.floor((t - clipStart) / barLength(tempo.bpm)));
   return reaction.textSwap === '2bars' ? Math.floor(bars / 2) : bars;
 }
 
-export function reactionAt(reaction: Reaction, analysis: AnalysisResult | null, tempo: Tempo | null, alternateCount: number, t: number): Modulation {
+export function reactionAt(reaction: Reaction, analysis: AnalysisResult | null, tempo: Tempo | null, alternateCount: number, t: number, clipStart = 0): Modulation {
   if (!analysis) return ZERO_MODULATION;
   const sums: Record<DialId, number> = { darken: 0, flash: 0, zoom: 0, textScale: 0, waveGain: 0 };
   for (const m of reaction.mappings) {
@@ -42,7 +43,7 @@ export function reactionAt(reaction: Reaction, analysis: AnalysisResult | null, 
   (Object.keys(deltas) as DialId[]).forEach((d) => { deltas[d] = Math.min(DIAL_LIMIT[d], deltas[d]); });
   let textSwapIndex = 0;
   if (reaction.textSwap !== 'off' && alternateCount > 0) {
-    const count = swapCount(reaction, analysis, tempo, t);
+    const count = swapCount(reaction, analysis, tempo, t, clipStart);
     if (count !== null) textSwapIndex = count % (alternateCount + 1);
   }
   return { deltas, textSwapIndex };

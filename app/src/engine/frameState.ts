@@ -19,7 +19,7 @@ export function frameState(t: number, project: Project, ratio: Ratio, trackDurat
   const clipStart = w.start;
   const clipT = Math.min(clipDur, Math.max(0, t - clipStart));
   const d = resolveDials(project, ratio);
-  const mod = reactionAt(project.reaction, analysis, project.tempo, usableAlternates(project).length, t);
+  const mod = reactionAt(project.reaction, analysis, project.tempo, usableAlternates(project).length, t, w.start);
   return {
     t, clipStart, clipDur, clipT, progress: clipDur > 0 ? clipT / clipDur : 0,
     darken: clamp(d.darken + mod.deltas.darken, 0, 1), textScale: clamp(d.textScale + mod.deltas.textScale, 0.5, 2),

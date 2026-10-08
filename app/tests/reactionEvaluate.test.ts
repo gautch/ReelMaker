@@ -70,6 +70,15 @@ describe('reactionAt', () => {
     expect(at('kick', 2.5)).toBe(2);
     expect(at('bar', 4.5, 0)).toBe(0); // no alternates
   });
+  it('text swap counts from the clip start', () => {
+    const at = (mode: Reaction['textSwap'], t: number, cs: number) => reactionAt({ ...r, textSwap: mode }, analysis, tempo, 2, t, cs).textSwapIndex;
+    expect(at('bar', 3.0, 3)).toBe(0); expect(at('bar', 4.9, 3)).toBe(0);
+    expect(at('bar', 5.0, 3)).toBe(1); expect(at('bar', 7.0, 3)).toBe(2); expect(at('bar', 9.0, 3)).toBe(0);
+    expect(at('2bars', 6.9, 3)).toBe(0); expect(at('2bars', 7.0, 3)).toBe(1); expect(at('2bars', 11.0, 3)).toBe(2);
+    expect(at('kick', 3.5, 2)).toBe(2); // kicks at 2 and 3 count (2.1 inside the gap); the kick at 1 is ignored
+    expect(at('kick', 3.5, 0)).toBe(0); // 3 kicks -> 3 % 3
+    expect(at('bar', 4.5, 0)).toBe(reactionAt({ ...r, textSwap: 'bar' }, analysis, tempo, 2, 4.5).textSwapIndex);
+  });
   it('out-of-order evaluation gives identical results for the same time', () => {
     const p = presetReaction('punchy');
     const a = reactionAt(p, analysis, tempo, 1, 1.05);
