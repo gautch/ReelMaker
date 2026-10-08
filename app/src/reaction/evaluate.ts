@@ -27,7 +27,9 @@ function swapCount(reaction: Reaction, analysis: AnalysisResult, tempo: Tempo | 
     return count;
   }
   if (!tempo) return null;
-  const bars = Math.max(0, Math.floor((t - clipStart) / barLength(tempo.bpm)));
+  const len = barLength(tempo.bpm);
+  const firstBar = tempo.offset + Math.ceil((clipStart - tempo.offset) / len - 1e-9) * len;
+  const bars = Math.max(0, Math.floor((t - firstBar) / len + 1e-9));
   return reaction.textSwap === '2bars' ? Math.floor(bars / 2) : bars;
 }
 

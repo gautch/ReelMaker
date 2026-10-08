@@ -79,6 +79,16 @@ describe('reactionAt', () => {
     expect(at('kick', 3.5, 0)).toBe(0); // 3 kicks -> 3 % 3
     expect(at('bar', 4.5, 0)).toBe(reactionAt({ ...r, textSwap: 'bar' }, analysis, tempo, 2, 4.5).textSwapIndex);
   });
+  it('text swap bars land on the bar grid from the first bar line at or after the clip start', () => {
+    const idx = (tp: { bpm: number; offset: number }, ts: number, cs: number) => reactionAt({ ...r, textSwap: 'bar' }, analysis, tp, 2, ts, cs).textSwapIndex;
+    const off = { bpm: 120, offset: 0.5 };
+    expect(idx(off, 0.4, 0)).toBe(0); expect(idx(off, 2.4, 0)).toBe(0);
+    expect(idx(off, 2.5, 0)).toBe(1); expect(idx(off, 4.4, 0)).toBe(1);
+    expect(idx(off, 4.5, 0)).toBe(2); expect(idx(off, 6.4, 0)).toBe(2);
+    const o1 = { bpm: 120, offset: 1 }; // bar lines at 1, 3, 5
+    expect(idx(o1, 4.9, 2.9999)).toBe(0); expect(idx(o1, 5.0, 2.9999)).toBe(1);
+    expect(idx(o1, 2.99, 2.9999)).toBe(0);
+  });
   it('out-of-order evaluation gives identical results for the same time', () => {
     const p = presetReaction('punchy');
     const a = reactionAt(p, analysis, tempo, 1, 1.05);
