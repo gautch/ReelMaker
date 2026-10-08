@@ -71,7 +71,7 @@ describe('reactionAt', () => {
     expect(at('bar', 4.5, 0)).toBe(0); // no alternates
   });
   it('text swap counts from the clip start', () => {
-    const at = (mode: Reaction['textSwap'], t: number, cs: number) => reactionAt({ ...r, textSwap: mode }, analysis, tempo, 2, t, cs).textSwapIndex;
+    const at = (mode: Reaction['textSwap'], t: number, cs: number) => reactionAt({ ...r, textSwap: mode }, analysis, { bpm: 120, offset: 1 }, 2, t, cs).textSwapIndex;
     expect(at('bar', 3.0, 3)).toBe(0); expect(at('bar', 4.9, 3)).toBe(0);
     expect(at('bar', 5.0, 3)).toBe(1); expect(at('bar', 7.0, 3)).toBe(2); expect(at('bar', 9.0, 3)).toBe(0);
     expect(at('2bars', 6.9, 3)).toBe(0); expect(at('2bars', 7.0, 3)).toBe(1); expect(at('2bars', 11.0, 3)).toBe(2);
