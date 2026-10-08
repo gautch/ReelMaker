@@ -1,7 +1,9 @@
 import type { LayoutId, TypefaceId, WaveformStyle, Position, ClipLength, CutEvery, DialId, SignalSource, Curve, ReactionPreset, TextSwapMode, Ratio } from '../model/types';
 import type { StemId } from '../model/stems';
+import { MARKER_KINDS, POINT_ACTIONS, RANGE_STATES, type MarkerKind, type PointAction, type RangeState } from '../model/markers';
 import type { GridMode, LaneName } from '../state/store';
 
+export { MARKER_KINDS, POINT_ACTIONS, RANGE_STATES };
 export const LAYOUT_IDS = ['poster', 'headline', 'minimal', 'vinyl', 'editorial', 'spec-sheet', 'caption-box', 'plain-caption', 'letterbox', 'waveform-card'] as const satisfies readonly LayoutId[];
 export const TYPEFACE_IDS = ['grotesk', 'condensed', 'serif', 'mono', 'clean', 'tiktok'] as const satisfies readonly TypefaceId[];
 export const WAVEFORM_STYLES = ['none', 'bars', 'mirror', 'oscilloscope', 'dots', 'radial'] as const satisfies readonly WaveformStyle[];
@@ -35,4 +37,5 @@ export const ENUMS_EXHAUSTIVE: [
   Exhaustive<'sequence' | 'shuffle', typeof CUT_ORDERS>, Exhaustive<'running' | 'restart', typeof CUT_PLAYBACKS>,
   Exhaustive<'image' | 'video', typeof MEDIA_KINDS>,
   Exhaustive<StemId, typeof STEM_ID_LIST>, Exhaustive<'mix' | StemId, typeof WAVEFORM_SOURCES>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+  Exhaustive<PointAction, typeof POINT_ACTIONS>, Exhaustive<RangeState, typeof RANGE_STATES>, Exhaustive<MarkerKind, typeof MARKER_KINDS>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

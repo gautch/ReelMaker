@@ -8,7 +8,9 @@ import type { FileRef, ViewState } from './schema';
 import {
   LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, DIAL_IDS, SIGNAL_SOURCES, CURVES,
   REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES, STEM_ID_LIST,
+  MARKER_KINDS, POINT_ACTIONS, RANGE_STATES,
 } from './enums';
+import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export type LoadResult = { ok: true; name: string; project: Project; files: FileRef[]; view: ViewState } | { ok: false; error: string };
@@ -119,6 +121,48 @@ function idList(v: unknown, mediaIds: Set<string>): string[] {
   return out;
 }
 
+const MAX_T = 86400;
+const validId = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && v.length <= 64;
+
+function markers(v: unknown): Marker[] {
+  if (!Array.isArray(v)) return [];
+  const list = v.slice(0, 4 * MAX_MARKERS);
+  // ids that are valid somewhere in the list are never handed out as fresh ids
+  const taken = new Set(list.filter(isObj).map((e) => get(e, 'id')).filter(validId));
+  const seen = new Set<string>();
+  let n = 0;
+  const fresh = () => { let id: string; do { id = `k${++n}`; } while (seen.has(id) || taken.has(id)); return id; };
+  const out: Marker[] = [];
+  for (const e of list) {
+    if (out.length >= MAX_MARKERS) break;
+    if (!isObj(e)) continue;
+    const kind = oneOf(get(e, 'kind'), MARKER_KINDS, undefined);
+    const t = get(e, 't');
+    if (!kind || typeof t !== 'number' || !Number.isFinite(t) || t < 0) continue;
+    const time = Math.min(t, MAX_T);
+    let draft: MarkerDraft;
+    if (kind === 'point') {
+      const action = oneOf(get(e, 'action'), POINT_ACTIONS, undefined);
+      if (!action) continue;
+      draft = { kind, t: time, action };
+    } else if (kind === 'range') {
+      const state = oneOf(get(e, 'state'), RANGE_STATES, undefined);
+      const end = get(e, 'end');
+      if (!state || typeof end !== 'number' || !Number.isFinite(end) || !(end > t)) continue;
+      const e2 = Math.min(end, MAX_T);
+      if (!(e2 > time)) continue;
+      draft = { kind, t: time, end: e2, state };
+    } else {
+      draft = { kind, t: time, label: str(get(e, 'label'), SECTION_LABEL_MAX, '') };
+    }
+    const rawId = get(e, 'id');
+    const id = validId(rawId) && !seen.has(rawId) ? rawId : fresh();
+    seen.add(id);
+    out.push({ ...draft, id } as Marker);
+  }
+  return sortMarkers(out);
+}
+
 export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
   const d = defaultProject;
   const text = get(raw, 'text');
@@ -181,9 +225,10 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
       every: oneOf(get(dir, 'every'), CUT_EVERY, d.direction.every),
       minGap: num(get(dir, 'minGap'), 0.2, 4, d.direction.minGap),
     },
-    markers: [], // sanitised in a later task
+    markers: markers(get(raw, 'markers')),
   };
   reseedMappingIds(project.reaction.mappings);
+  reseedMarkerIds(project.markers);
   return project;
 }
 
