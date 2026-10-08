@@ -74,7 +74,7 @@ describe('text nudge', () => {
     for (const ratio of ['9:16', '16:9'] as Ratio[]) {
       it(`${def.id} ${ratio} lifts the text block by nudge * height`, () => {
         const inp = (nudge?: number) => makeInput({
-          position: def.defaultPosition, accent: MARK,
+          position: def.id === 'spec-sheet' ? 'center' : def.defaultPosition, accent: MARK, // spec sheet clamps the lift at the top of its frame
           waveform: { ...makeInput().waveform, style: 'bars', progress: 1 },
           ...(nudge === undefined ? {} : { nudge }),
         }, ratio);
@@ -95,5 +95,19 @@ describe('text nudge', () => {
         } });
       });
     }
+  }
+});
+
+describe('spec sheet text nudge', () => {
+  for (const ratio of ['9:16', '16:9'] as Ratio[]) {
+    it(`${ratio} top position at the maximum nudge keeps the text inside the bracket frame`, () => {
+      const i = makeInput({ position: 'top', nudge: 0.05 }, ratio);
+      const frameTop = Math.min(...specSheet.render(i).filter((c) => c.op === 'line').slice(0, 8).map((c) => (c.op === 'line' ? Math.min(c.y1, c.y2) : Infinity)));
+      const texts = specSheet.render(i).filter((c) => c.op === 'text');
+      for (const t of texts) if (t.op === 'text') expect(t.y).toBeGreaterThanOrEqual(frameTop);
+      const rest = specSheet.render(makeInput({ position: 'top' }, ratio)).find((c) => c.op === 'text');
+      const first = texts[0];
+      if (rest?.op === 'text' && first.op === 'text') expect(first.y).toBeLessThan(rest.y);
+    });
   }
 });

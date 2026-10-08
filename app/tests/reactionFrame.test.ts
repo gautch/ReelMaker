@@ -113,7 +113,7 @@ describe('frameState textNudge', () => {
     const fs = frameState(0, project, '9:16', 100);
     const cols = new Float32Array(120).fill(0.3);
     const firstY = (n: number) => {
-      const c = buildLayoutCommands(project, '9:16', 540, 960, { ...fs, textNudge: n }, cols).find((x) => x.op === 'text');
+      const c = buildLayoutCommands({ ...project, layoutId: 'plain-caption' }, '9:16', 540, 960, { ...fs, textNudge: n }, cols).find((x) => x.op === 'text');
       return c && c.op === 'text' ? c.y : NaN;
     };
     expect(firstY(0) - firstY(0.04)).toBeCloseTo(0.04 * 960, 6);

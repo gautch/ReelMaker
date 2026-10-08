@@ -39,10 +39,12 @@ export const specSheet: LayoutDef = {
     if (meta) {
       const sz = 22 * U * s;
       const m = T(i, meta, inner.x, y, sz, { meta: true, spacing: 2 * U, alpha: 0.8 });
-      if (fixed.size) fixed.add(m);
+      if (fixed.size) fixed.add(m); // relies on the waveform being added to `fixed` above: the meta line stays only when a waveform is drawn
       c.push(m);
       y += sz * 1.2;
     }
-    return [...brackets(F, 32 * U, Math.max(2, 2 * U), WHITE), ...shiftBlock(c, positionY(i.position, inner, y), nudgePx(i), fixed)];
+    const top = positionY(i.position, inner, y);
+    const lift = Math.min(nudgePx(i), Math.max(0, top - (F.y + 12 * U))); // the lifted text stays inside the bracket frame
+    return [...brackets(F, 32 * U, Math.max(2, 2 * U), WHITE), ...shiftBlock(c, top, lift, fixed)];
   },
 };

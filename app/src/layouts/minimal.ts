@@ -27,7 +27,7 @@ export const minimal: LayoutDef = {
     if (meta) {
       const sz = 22 * U * s;
       const m = T(i, meta, w / 2, y, sz, { meta: true, align: 'center', spacing: 2 * U, alpha: 0.75 });
-      if (fixed.size) fixed.add(m);
+      if (fixed.size) fixed.add(m); // relies on the waveform being added to `fixed` above: the meta line stays only when a waveform is drawn
       c.push(m);
       y += sz * 1.2;
     }
