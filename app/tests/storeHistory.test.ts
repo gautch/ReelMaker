@@ -102,6 +102,9 @@ describe('history in the store', () => {
     expect(st().project.cuts.pool).toEqual([]);
     expect(st().notice).toBe(DANGLING_NOTICE);
     expect(st().noticeKind).toBe('warning');
+    // the history notice is set by the store itself, not through setNotice; Dismiss still clears it
+    st().dismissNotice();
+    expect(st().notice).toBeNull();
   });
   it('undo and redo do nothing while exporting', () => {
     setTitle('A');

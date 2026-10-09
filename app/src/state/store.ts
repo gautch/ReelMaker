@@ -57,6 +57,8 @@ interface AppState {
   ratio: Ratio; setRatio: (r: Ratio) => void;
   tab: TabId; setTab: (t: TabId) => void;
   notice: string | null; noticeKind: NoticeKind; setNotice: (n: string | null, kind?: NoticeKind) => void;
+  /** How many times the user has dismissed a notice; a background job that started before a dismissal keeps its follow-up note to itself. */
+  noticeDismissals: number; dismissNotice: () => void;
   exporting: boolean; setExporting: (v: boolean) => void;
   exportProgress: { overall: number; label: string; remaining: number | null } | null;
   setExportProgress: (p: { overall: number; label: string; remaining: number | null } | null) => void;
@@ -169,6 +171,7 @@ export const useStore = create<AppState>((set, get) => {
   ratio: '9:16', setRatio: (ratio) => set({ ratio }),
   tab: 'audio', setTab: (tab) => set({ tab }),
   notice: null, noticeKind: 'error', setNotice: (notice, kind = 'error') => set({ notice, noticeKind: notice === null ? 'error' : kind }),
+  noticeDismissals: 0, dismissNotice: () => set((s) => ({ notice: null, noticeKind: 'error', noticeDismissals: s.noticeDismissals + 1 })),
   exporting: false, setExporting: (exporting) => set({ exporting }),
   exportProgress: null, setExportProgress: (exportProgress) => set({ exportProgress }),
   exportAbort: null, setExportAbort: (exportAbort) => set({ exportAbort }),

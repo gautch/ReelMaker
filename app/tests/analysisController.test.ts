@@ -176,4 +176,36 @@ describe('runAnalysis', () => {
     await tick();
     expect(useStore.getState().notice).toBe('Dedupe note.');
   });
+
+  it('keeps a stem note to itself when the user dismissed a notice while the job ran (the dismissed warning does not come back as another)', async () => {
+    useStore.getState().setNotice('Drums is 0:15 but the mix is 0:20.', 'warning');
+    runAnalysis(audio);
+    useStore.getState().dismissNotice();
+    jobs[0].resolve({ ...result(140), stemNotes: ['The drums stem is too short compared with the mix; using the mix.'] });
+    await tick();
+    expect(useStore.getState().notice).toBeNull();
+    expect(useStore.getState().analysisStatus).toEqual({ state: 'done' });
+    // the suppressed note counts as shown: a later analysis of the same stems does not raise it either
+    runAnalysis(audio);
+    jobs[1].resolve({ ...result(140), stemNotes: ['The drums stem is too short compared with the mix; using the mix.'] });
+    await tick();
+    expect(useStore.getState().notice).toBeNull();
+  });
+
+  it('still shows the stem note when the dismissal happened before the job started', async () => {
+    useStore.getState().setNotice('Old notice.', 'error');
+    useStore.getState().dismissNotice();
+    runAnalysis(audio);
+    jobs[0].resolve({ ...result(140), stemNotes: ['Fresh note.'] });
+    await tick();
+    expect(useStore.getState().notice).toBe('Fresh note.');
+  });
+
+  it('still reports a failed analysis after a dismissal during the job', async () => {
+    runAnalysis(audio);
+    useStore.getState().dismissNotice();
+    jobs[0].reject(new AnalysisError('failed', 'boom'));
+    await tick();
+    expect(useStore.getState().notice).toBe("Couldn't detect tempo. Type a BPM.");
+  });
 });
