@@ -153,7 +153,7 @@ export function indexFrom(order: number[], keys: number[], fps = 30): Mp4Index {
   return {
     codec: 'avc1.640028', codedWidth: 640, codedHeight: 360, displayWidth: 640, displayHeight: 360,
     rotated: false, fragmented: false, editListOk: true, description: new Uint8Array([1, 100, 0, 40, 255, 225, 0]),
-    samples, decodeOrder,
+    timescale: fps, samples, decodeOrder,
   };
 }
 

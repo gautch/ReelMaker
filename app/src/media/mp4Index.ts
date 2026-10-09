@@ -44,7 +44,7 @@ export function indexFromParsed(p: ParsedTrack): Mp4Index {
   return {
     codec: p.codec, codedWidth: p.codedWidth, codedHeight: p.codedHeight, displayWidth: p.displayWidth, displayHeight: p.displayHeight,
     rotated: !isIdentityMatrix(p.matrix), fragmented: p.fragmented, editListOk: ok, description: p.description,
-    samples, decodeOrder,
+    timescale: ts, samples, decodeOrder,
   };
 }
 

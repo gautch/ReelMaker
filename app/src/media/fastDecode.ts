@@ -22,6 +22,8 @@ export interface Mp4Index {
   editListOk: boolean;
   /** The avcC payload (VideoDecoderConfig.description). */
   description: Uint8Array | null;
+  /** The track's media timescale (ticks per second); the seek path rounds seek times to it (seekFrameIndex). */
+  timescale: number;
   /** Sorted by presentation time. */
   samples: IndexedSample[];
   /** decodeOrder[d] = the index in `samples` of the sample at decode position d. */
@@ -50,6 +52,21 @@ export function frameIndexAt(samples: readonly { pts: number }[], t: number): nu
     if (samples[mid].pts <= t + PTS_EPS) lo = mid + 1; else hi = mid;
   }
   return Math.max(0, lo - 1);
+}
+
+/**
+ * The frame the seek path (a video element seeked to t) shows. Chrome's demuxer rounds the seek time to the track's
+ * timescale and starts decoding at the last keyframe at or before that tick, so when the rounded time reaches a
+ * keyframe after the frame at t (t within half a tick before it), the element shows that keyframe. Measured in
+ * Chrome with an mp4-muxer clip (timescale = frame rate): at 10 fps, keyframe at 2.0 s, t = 1.95 shows the keyframe
+ * and t = 1.949 the frame at 1.9. With a fine timescale this only matters within half a tick of a keyframe.
+ */
+export function seekFrameIndex(ix: Pick<Mp4Index, 'samples' | 'timescale'>, t: number): number {
+  const i = frameIndexAt(ix.samples, t);
+  if (i < 0 || !(ix.timescale > 0)) return i;
+  const k = frameIndexAt(ix.samples, Math.round(t * ix.timescale) / ix.timescale);
+  for (let j = k; j > i; j--) if (ix.samples[j].key) return j;
+  return i;
 }
 
 /** Samples in decode (file) order -> sorted by presentation time, each remembering its decode position. */

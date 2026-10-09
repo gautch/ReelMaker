@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  codecName, formatDecodeReport, frameIndexAt, isMp4Container, orderSamples, ptsUs, qualifyClip, SEEK_SELECTED,
+  codecName, formatDecodeReport, frameIndexAt, isMp4Container, orderSamples, ptsUs, qualifyClip, SEEK_SELECTED, seekFrameIndex,
   type Mp4Index, type QualifyInput,
 } from '../src/media/fastDecode';
 
@@ -13,7 +13,7 @@ function goodIndex(over: Partial<Mp4Index> = {}): Mp4Index {
   return {
     codec: 'avc1.640028', codedWidth: 640, codedHeight: 368, displayWidth: 640, displayHeight: 360,
     rotated: false, fragmented: false, editListOk: true, description: new Uint8Array([1, 100, 0, 40, 255, 225, 0]),
-    samples, decodeOrder, ...over,
+    timescale: 30, samples, decodeOrder, ...over,
   };
 }
 const q = (index: Mp4Index | null, over: Partial<QualifyInput> = {}) =>
@@ -44,6 +44,32 @@ describe('frameIndexAt', () => {
     const s = [{ pts: 0 }, { pts: 0.03 }, { pts: 0.1 }, { pts: 0.11 }];
     expect(frameIndexAt(s, 0.09)).toBe(1);
     expect(frameIndexAt(s, 0.105)).toBe(2);
+  });
+});
+
+describe('seekFrameIndex', () => {
+  // goodIndex: 10 frames at 30 fps, timescale 30, keyframes 0 and 5.
+  it('is the frame at t away from keyframes', () => {
+    const ix = goodIndex();
+    for (let i = 0; i < 10; i++) expect(seekFrameIndex(ix, (i + 0.4) / 30)).toBe(i);
+    expect(seekFrameIndex(ix, 3.6 / 30)).toBe(3);
+  });
+  it('shows the next keyframe when t rounded to the timescale reaches it (the seek starts decoding there)', () => {
+    const ix = goodIndex();
+    expect(seekFrameIndex(ix, 4.5 / 30)).toBe(5);
+    expect(seekFrameIndex(ix, 4.9 / 30)).toBe(5);
+    expect(seekFrameIndex(ix, 4.49 / 30)).toBe(4);
+  });
+  it('a fine timescale only moves t by under half a tick', () => {
+    const ix = goodIndex({ timescale: 15360 });
+    expect(seekFrameIndex(ix, 4.5 / 30)).toBe(4);
+    expect(seekFrameIndex(ix, 5 / 30 - 1 / 40000)).toBe(5);
+    expect(seekFrameIndex(ix, 5 / 30 - 1 / 20000)).toBe(4);
+  });
+  it('clamps like frameIndexAt', () => {
+    const ix = goodIndex();
+    expect(seekFrameIndex(ix, -1)).toBe(0);
+    expect(seekFrameIndex(ix, 99)).toBe(9);
   });
 });
 

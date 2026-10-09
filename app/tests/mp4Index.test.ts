@@ -28,6 +28,7 @@ describe('indexFromParsed', () => {
     expect(ix.samples[0].duration).toBeCloseTo(1 / 30, 9);
     expect(ix).toMatchObject({ codec: 'avc1.640028', codedWidth: 640, codedHeight: 368, displayWidth: 640, displayHeight: 360, rotated: false, fragmented: false, editListOk: true });
     expect(ix.description?.[0]).toBe(1);
+    expect(ix.timescale).toBe(15360);
   });
   it('without an edit list the times stay as stored', () => {
     expect(indexFromParsed(track({ edits: [] })).samples[0].pts).toBeCloseTo(1024 / 15360, 9);
