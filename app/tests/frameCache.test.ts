@@ -1,0 +1,171 @@
+import { describe, it, expect } from 'vitest';
+import { ptsUs, type Mp4Index } from '../src/media/fastDecode';
+import { SlotDecoder, type SlotOptions } from '../src/media/frameCache';
+import { fakeEnv, indexFrom, linearIndex, type FakeOptions } from './helpers/fakeDecoder';
+
+const CONFIG = { codec: 'avc1.640028' } as VideoDecoderConfig;
+const FAST: SlotOptions = { pollMs: 1, stallMs: 200 };
+/** A poll so long that a test relying on it would time out: whatever finishes quickly did not wait for a poll. */
+const SLOW_POLL: SlotOptions = { pollMs: 3000, stallMs: 6000 };
+function slot(index: Mp4Index, maxFrames = 48, o: FakeOptions = {}, opts: SlotOptions = FAST) {
+  const env = fakeEnv(o);
+  return { s: new SlotDecoder(index, CONFIG, { maxFrames }, env.deps, opts), ...env };
+}
+const ts = (ix: Mp4Index, i: number) => ptsUs(ix.samples[i]);
+// Decode order with B-frames; keyframes at presentation frames 0 and 7 (decode positions 0 and 7).
+const BF_ORDER = [0, 3, 1, 2, 6, 4, 5, 7, 10, 8, 9, 11];
+
+describe('SlotDecoder', () => {
+  it('plays forward decoding every frame once and keeping a bounded window', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, log, decoders } = slot(ix, 12);
+    for (let i = 0; i < 90; i++) {
+      const f = await s.frame(i);
+      expect(f.timestamp).toBe(ts(ix, i));
+      expect(s.held).toBeLessThanOrEqual(12);
+    }
+    expect(decoders).toHaveLength(1);
+    expect(decoders[0].resets).toBe(0);
+    expect(s.stats.fed).toBe(90);
+    expect(decoders[0].fed).toEqual(ix.samples.map((x) => ptsUs(x)));
+    s.close();
+    expect(log.open).toBe(0);
+  });
+  it('a 60 fps export over 30 fps footage gets the same frame twice without extra decoding', async () => {
+    const ix = linearIndex(90, 30);
+    const { s } = slot(ix);
+    for (let i = 0; i < 60; i += 2) {
+      const a = await s.frame(i / 2);
+      const b = await s.frame(i / 2);
+      expect(b).toBe(a);
+    }
+    expect(s.stats.fed).toBeLessThanOrEqual(39);
+  });
+  it('a jump resets the decoder at the keyframe before the target', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, decoders } = slot(ix);
+    for (let i = 0; i <= 5; i++) await s.frame(i);
+    const before = decoders[0].fed.length;
+    expect((await s.frame(75)).timestamp).toBe(ts(ix, 75));
+    expect(decoders[0].resets).toBe(1);
+    expect(decoders[0].fed[before]).toBe(ts(ix, 60));
+  });
+  it('plays backwards from blocks, never one seek per frame', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, log } = slot(ix, 48);
+    for (let i = 89; i >= 0; i--) {
+      expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect(s.held).toBeLessThanOrEqual(48);
+    }
+    expect(s.stats.fed).toBeLessThanOrEqual(140);
+    s.close();
+    expect(log.open).toBe(0);
+  });
+  it('a small window still serves every frame backwards and never holds more than it allows', async () => {
+    const ix = linearIndex(60, 30);
+    const { s } = slot(ix, 6);
+    for (let i = 59; i >= 0; i--) {
+      expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect(s.held).toBeLessThanOrEqual(6);
+    }
+  });
+  it('frames stored out of order (B-frames) come out right forwards and backwards', async () => {
+    const ix = indexFrom(BF_ORDER, [0, 7]);
+    const fwd = slot(ix, 48, { reorder: 2 });
+    for (let i = 0; i < 12; i++) expect((await fwd.s.frame(i)).timestamp).toBe(ts(ix, i));
+    const back = slot(ix, 48, { reorder: 2 });
+    for (let i = 11; i >= 0; i--) expect((await back.s.frame(i)).timestamp).toBe(ts(ix, i));
+    fwd.s.close(); back.s.close();
+    expect(fwd.log.open + back.log.open).toBe(0);
+  });
+  it('waits for the decoder queue instead of piling chunks into it', async () => {
+    const ix = linearIndex(60, 30);
+    const { s, decoders } = slot(ix, 48, { queued: true }, { ...FAST, maxQueue: 2 });
+    for (let i = 0; i < 40; i++) expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+    expect(decoders[0].maxQueueSeen).toBeLessThanOrEqual(3);
+  });
+  it('a decoder error rejects this and every later request, and everything is released', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, log } = slot(ix, 48, { failOnTs: ts(ix, 10) });
+    await expect(s.frame(20)).rejects.toThrow(/fake decode error|decode in state/);
+    expect(log.open).toBe(0);
+    await expect(s.frame(0)).rejects.toThrow();
+    s.close();
+    expect(log.open).toBe(0);
+  });
+  it('a decoder that stops producing frames is reported as stalled', async () => {
+    const { s, log } = slot(linearIndex(90, 30), 8, { silent: true });
+    await expect(s.frame(3)).rejects.toThrow('decoder stalled');
+    await expect(s.frame(4)).rejects.toThrow('decoder stalled');
+    expect(log.open).toBe(0);
+  });
+  it('close during a request rejects it and releases every frame', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, log } = slot(ix);
+    await s.frame(0);
+    const p = s.frame(40);
+    s.close();
+    await expect(p).rejects.toThrow('decoder closed');
+    expect(log.open).toBe(0);
+    await expect(s.frame(1)).rejects.toThrow('decoder closed');
+  });
+
+  it('a repeated frame while playing backwards keeps the reverse block instead of re-decoding it', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, decoders } = slot(ix, 48);
+    for (let i = 89; i >= 50; i--) {
+      const a = await s.frame(i);
+      expect(a.timestamp).toBe(ts(ix, i));
+      expect(await s.frame(i)).toBe(a);
+    }
+    // 89 starts at the keyframe 60 (30 chunks); 88 decodes one reverse block 41..88 from the keyframe 30 (59 chunks).
+    expect(decoders[0].resets).toBe(1);
+    expect(s.stats.fed).toBe(30 + 59);
+  });
+  it('a loop restart (a large step back) jumps and decodes ahead instead of building a reverse block', async () => {
+    const ix = linearIndex(90, 30);
+    const { s, decoders } = slot(ix, 12);
+    for (let i = 0; i < 60; i++) await s.frame(i);
+    const fedBefore = s.stats.fed;
+    expect((await s.frame(0)).timestamp).toBe(ts(ix, 0));
+    expect(decoders[0].resets).toBe(1);
+    expect(s.stats.flushes).toBe(0);
+    // Topped up to LOOKAHEAD past the target, like any forward request.
+    expect(s.stats.fed - fedBefore).toBe(9);
+    expect((await s.frame(1)).timestamp).toBe(ts(ix, 1));
+    expect(s.stats.fed - fedBefore).toBe(10);
+  });
+  it('B-frames still inside the decoder are waited for, not jumped to, and the last ones come out without a poll', async () => {
+    const ix = indexFrom(BF_ORDER, [0, 7]);
+    const { s, decoders } = slot(ix, 48, { reorder: 2 }, SLOW_POLL);
+    const t0 = Date.now();
+    for (let i = 0; i < 12; i++) expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(decoders[0].resets).toBe(0);
+    expect(s.stats.fed).toBe(12);
+    expect(s.stats.flushes).toBe(1);
+  });
+  it('every reverse block is flushed, so frames held for reordering come out without a poll', async () => {
+    const ix = indexFrom(BF_ORDER, [0, 7]);
+    const { s } = slot(ix, 48, { reorder: 2 }, SLOW_POLL);
+    const t0 = Date.now();
+    await s.frame(11);
+    const flushes = s.stats.flushes;
+    expect((await s.frame(10)).timestamp).toBe(ts(ix, 10));
+    expect(s.stats.flushes).toBe(flushes + 1);
+    const fed = s.stats.fed;
+    for (let i = 9; i >= 0; i--) expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+    expect(s.stats.fed).toBe(fed);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+  it('a keyframe whose first picture is not the keyframe (open GOP) fails the slot so the clip can fall back', async () => {
+    // Keyframe 5 is followed in decode order by the leading B-frames 3 and 4, which come out first.
+    const ix = indexFrom([0, 1, 2, 5, 3, 4, 8, 6, 7, 9], [0, 5]);
+    const { s, log } = slot(ix, 48, { reorder: 2 });
+    await expect(s.frame(7)).rejects.toThrow(/open GOP/);
+    expect(log.open).toBe(0);
+    await expect(s.frame(0)).rejects.toThrow(/open GOP/);
+    s.close();
+    expect(log.open).toBe(0);
+  });
+});
