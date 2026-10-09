@@ -64,6 +64,7 @@ interface AppState {
   setExportProgress: (p: { overall: number; label: string; remaining: number | null } | null) => void;
   exportAbort: AbortController | null; setExportAbort: (a: AbortController | null) => void;
   exportNames: Partial<Record<Ratio, string>>; setExportNames: (n: Partial<Record<Ratio, string>>) => void;
+  exportDecodeLine: string | null; setExportDecodeLine: (line: string | null) => void;
   analysis: AnalysisResult | null; setAnalysis: (a: AnalysisResult | null) => void;
   analysisStatus: AnalysisStatus; setAnalysisStatus: (s: AnalysisStatus) => void;
   tempoUserEdited: boolean; setTempoUserEdited: (v: boolean) => void;
@@ -176,6 +177,7 @@ export const useStore = create<AppState>((set, get) => {
   exportProgress: null, setExportProgress: (exportProgress) => set({ exportProgress }),
   exportAbort: null, setExportAbort: (exportAbort) => set({ exportAbort }),
   exportNames: {}, setExportNames: (exportNames) => set({ exportNames }),
+  exportDecodeLine: null, setExportDecodeLine: (exportDecodeLine) => set({ exportDecodeLine }),
   analysis: null, setAnalysis: (analysis) => set({ analysis }),
   analysisStatus: { state: 'idle' }, setAnalysisStatus: (analysisStatus) => set({ analysisStatus }),
   tempoUserEdited: false, setTempoUserEdited: (tempoUserEdited) => set({ tempoUserEdited }),

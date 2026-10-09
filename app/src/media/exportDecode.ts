@@ -90,3 +90,8 @@ export class ExportDecodeSession {
     while (live.length > MAX_LIVE_VIDEOS - 1) live.shift()![1].video!.release();
   }
 }
+
+/** The page URL switch: '?decode=seek' makes the app export with the seek path (for timing both paths). */
+export function videoDecodeFromSearch(search: string): VideoDecodeMode {
+  return new URLSearchParams(search).get('decode') === 'seek' ? 'seek' : 'auto';
+}

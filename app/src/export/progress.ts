@@ -34,3 +34,8 @@ export function formatExportDone(p: { names: string[]; clipSec: number; elapsedS
   const each = p.shapes > 1 ? ' each' : '';
   return `Exported ${p.names.join(', ')} to the folder you chose. Video length ${clock(p.clipSec)}${each}, rendered in ${clock(p.elapsedSec)}.`;
 }
+
+/** The finished notice with the fast video decode line, when the export had video clips. */
+export function withDecodeReport(text: string, line: string | null): string {
+  return line ? `${text} ${line}` : text;
+}

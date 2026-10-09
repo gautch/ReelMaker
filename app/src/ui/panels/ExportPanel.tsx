@@ -3,9 +3,11 @@ import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
-import { formatExportDone, formatExportProgress } from '../../export/progress';
+import { formatExportDone, formatExportProgress, withDecodeReport } from '../../export/progress';
 import { acquireWakeLock, shouldWarnKeepAwake, WARN_WHEN_HIDDEN, type WakeLockHandle } from '../../export/wakeLock';
 import { barLength } from '../../analysis/tempoMath';
+import { videoDecodeFromSearch } from '../../media/exportDecode';
+import { formatDecodeReport } from '../../media/fastDecode';
 import { clipWindow } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import type { Ratio } from '../../model/types';
@@ -28,6 +30,8 @@ export function ExportPanel() {
   const setAbort = useStore((s) => s.setExportAbort);
   const names = useStore((s) => s.exportNames);
   const setNames = useStore((s) => s.setExportNames);
+  const decodeLine = useStore((s) => s.exportDecodeLine);
+  const setDecodeLine = useStore((s) => s.setExportDecodeLine);
   const [ratios, setRatios] = useState<Ratio[]>(['9:16']);
   const [fps, setFps] = useState<30 | 60>(30);
   const [fade, setFade] = useState(true);
@@ -75,7 +79,7 @@ export function ExportPanel() {
     const defaults = defaultFileNames(project, ['9:16', '16:9']);
     const controller = new AbortController();
     setAbort(controller);
-    transport.pause(); setExporting(true); setNotice(null);
+    transport.pause(); setExporting(true); setNotice(null); setDecodeLine(null);
     setAcquiring(true); // hides the keep-awake warning until the lock result is known
     const lock = await acquireWakeLock().catch(() => null);
     activeLock = lock;
@@ -86,6 +90,8 @@ export function ExportPanel() {
       const written = await exportProject({
         project, audio, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
         fileNames: sanitizeFileNames(names, ratios, defaults), signal: controller.signal,
+        videoDecode: videoDecodeFromSearch(window.location.search),
+        onDecodeReport: (clips) => setDecodeLine(formatDecodeReport(clips)),
         onProgress: ({ ratioIndex, ratio, fraction, frame, total, bytes }) => {
           const overall = overallFraction(ratioIndex, ratios.length, fraction);
           const elapsedMs = performance.now() - t0;
@@ -94,14 +100,14 @@ export function ExportPanel() {
         },
       });
       const clipSec = clipWindow(project, audio.duration).duration;
-      setNotice(formatExportDone({ names: written, clipSec, elapsedSec: (performance.now() - t0) / 1000, shapes: ratios.length }), 'success');
+      setNotice(withDecodeReport(formatExportDone({ names: written, clipSec, elapsedSec: (performance.now() - t0) / 1000, shapes: ratios.length }), useStore.getState().exportDecodeLine), 'success');
     } catch (err) {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
       else setNotice('Export cancelled. No file was kept.', 'warning');
     } finally {
       activeLock = null;
       setAcquiring(false);
-      setExporting(false); setProgress(null); setAbort(null);
+      setExporting(false); setProgress(null); setAbort(null); setDecodeLine(null);
       void lock?.release().catch(() => {});
     }
   }
@@ -136,6 +142,7 @@ export function ExportPanel() {
           <div style={{ marginBottom: 'var(--space-3)' }}>
             <SegBar value={progress.overall} label="Export progress" />
             <p className="kv">{progress.label}</p>
+            {decodeLine && <p className="kv">{decodeLine}</p>}
           </div>
         )}
         {busy

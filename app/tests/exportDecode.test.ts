@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { DecodedVideo } from '../src/media/decodedVideo';
-import { ExportDecodeSession, type DecodeEnv } from '../src/media/exportDecode';
+import { ExportDecodeSession, type DecodeEnv, videoDecodeFromSearch } from '../src/media/exportDecode';
 import { ptsUs, SEEK_SELECTED, type ClipDecode } from '../src/media/fastDecode';
 import type { MediaItem } from '../src/media/mediaTypes';
 import { exportLayers, releaseMedia } from '../src/media/sources';
@@ -188,5 +188,14 @@ describe('exportLayers with a session', () => {
       releaseMedia('fall');
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('videoDecodeFromSearch', () => {
+  it('selects the seek path only with decode=seek in the page URL', () => {
+    expect(videoDecodeFromSearch('?decode=seek')).toBe('seek');
+    expect(videoDecodeFromSearch('?x=1&decode=seek')).toBe('seek');
+    expect(videoDecodeFromSearch('')).toBe('auto');
+    expect(videoDecodeFromSearch('?decode=fast')).toBe('auto');
   });
 });
