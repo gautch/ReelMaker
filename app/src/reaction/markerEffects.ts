@@ -5,8 +5,11 @@ import { DIAL_LIMIT, NO_MARKER_SIGNALS, type MarkerSignals } from './evaluate';
 /** black lerps the final darken to 1; white is the white overlay amount (0..1, drawn where Flash is, under the text and waveform). */
 export interface RangeLook { darkenAdd: number; zoomAdd: number; waveMul: number; textMul: number; black: number; white: number; freeze: number }
 export const NEUTRAL_LOOK: RangeLook = Object.freeze({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 0, freeze: 0 });
-/** A recipe; with fade it applies by progress across the whole range ('in': 0 -> 1, 'out': 1 -> 0) instead of the edge-ramp weight. */
-export type RangeRecipe = RangeLook & { fade?: 'in' | 'out' };
+/**
+ * A recipe; with fade it applies by progress across the whole range ('in': 0 -> 1, 'out': 1 -> 0) or at full strength
+ * ('hold') instead of the edge-ramp weight, and it only moves its own black or white field.
+ */
+export type RangeRecipe = RangeLook & { fade?: 'in' | 'out' | 'hold' };
 
 // ---- Recipe numbers (spec 3c-1, first guesses to tune after user testing). Keep every marker number in this block. ----
 /** Point markers: envelope peak and span (seconds). flash adds to Flash (linear), punch to Zoom (ease-out), blank fades the layout. */
@@ -19,8 +22,8 @@ export const POINT_RECIPES: Record<PointAction, { peak: number; span: number }> 
 };
 /**
  * Range states at full weight: added to darken and zoom, multiplying waveform gain and text size; black lerps darken to 1;
- * white sets the white overlay; freeze mutes mappings and envelopes. The four fades (added after user testing) run across the
- * whole range by progress with no edge ramp.
+ * white sets the white overlay; freeze mutes mappings and envelopes. The four fades and the two holds (added after user
+ * testing) have no edge ramp: fades run across the whole range by progress, holds are at full strength inside it.
  */
 export const RANGE_RECIPES: Record<RangeState, RangeRecipe> = {
   breakdown: { darkenAdd: 0.25, zoomAdd: 0, waveMul: 0.5, textMul: 0.9, black: 0, white: 0, freeze: 0 },
@@ -32,6 +35,8 @@ export const RANGE_RECIPES: Record<RangeState, RangeRecipe> = {
   'fade-from-black': { darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0, fade: 'out' },
   'fade-to-white': { darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'in' },
   'fade-from-white': { darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'out' },
+  'hold-black': { darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0, fade: 'hold' },
+  'hold-white': { darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'hold' },
 };
 // ---- end of recipe numbers ----
 
@@ -61,6 +66,7 @@ export function fadeProgress(r: RangeMarker, t: number): number {
 function recipeWeight(r: RangeMarker, g: RangeRecipe, t: number, tempo: Tempo | null): number {
   if (!g.fade) return rangeWeight(r, t, tempo);
   if (!(t >= r.t && t < r.end)) return 0;
+  if (g.fade === 'hold') return 1;
   const p = fadeProgress(r, t);
   return g.fade === 'in' ? p : 1 - p;
 }

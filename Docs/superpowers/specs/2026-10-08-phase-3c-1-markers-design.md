@@ -25,7 +25,8 @@ Free-form dial overrides in ranges, section looks and blending between them (3c-
 ```ts
 type PointAction = 'flash' | 'cut' | 'punch' | 'next-line' | 'blank';
 type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight'
-  | 'fade-to-black' | 'fade-from-black' | 'fade-to-white' | 'fade-from-white'; // fades added after user testing
+  | 'fade-to-black' | 'fade-from-black' | 'fade-to-white' | 'fade-from-white' // fades added after user testing
+  | 'hold-black' | 'hold-white'; // holds added after user testing
 type Marker =
   | { id: string; kind: 'point'; t: number; action: PointAction }
   | { id: string; kind: 'range'; t: number; end: number; state: RangeState }
@@ -60,8 +61,10 @@ Range states: weight `w(t)` ramps 0 to 1 over a quarter beat after the start and
 | Fade from black (added after user testing) | Final darken lerps from 1 to the final darken by `p` (exactly 1 at the start) |
 | Fade to white (added after user testing) | White overlay amount `p`, reaching pure white (1) at the end |
 | Fade from white (added after user testing) | White overlay amount `1 - p` (exactly 1 at the start) |
+| Hold black (added after user testing) | Final darken forced to 1 for the whole range, no edge ramp |
+| Hold white (added after user testing) | White overlay 1 for the whole range, no edge ramp |
 
-The four fades were added after user testing. They use progress `p = clamp((t - start) / (end - start), 0, 1)` across the whole range instead of the quarter-beat edge ramp, so they are at full strength for the whole range and do nothing outside it (ranges are half-open, so the range is off again from its end time). The white overlay is the same layer as Flash: it is drawn over the darken overlay and under the text and waveform, it may exceed the Flash dial limit up to 1, and it combines with the flash by max (not sum). Text and waveform keep drawing on top, as with Blackout; white text on a full white fade is not legible, by design. Fades are look states like Blackout: Freeze does not mute them, and with overlapping ranges the later start still wins (a later Freeze range blends the fade out as it ramps in). A fade only moves the darkness (black) or the white overlay; the look of a range it sits inside (Drop, Freeze, Blackout and so on) is untouched. Fades use absolute song time: a fade that starts before the clip window enters mid-fade, and one that ends after the clip is cut off mid-fade.
+The four fades were added after user testing. They use progress `p = clamp((t - start) / (end - start), 0, 1)` across the whole range instead of the quarter-beat edge ramp, so they are at full strength for the whole range and do nothing outside it (ranges are half-open, so the range is off again from its end time). The white overlay is the same layer as Flash: it is drawn over the darken overlay and under the text and waveform, it may exceed the Flash dial limit up to 1, and it combines with the flash by max (not sum). Text and waveform keep drawing on top, as with Blackout; white text on a full white fade is not legible, by design. Fades are look states like Blackout: Freeze does not mute them, and with overlapping ranges the later start still wins (a later Freeze range blends the fade out as it ramps in). Hold black and Hold white (also added after user testing) snap on at the start and off at the end with no ramp (inside means start <= t < end), so Fade to black, Hold black, Fade from black (or the white versions) back to back are continuous at both joins; Blackout keeps its quarter-beat ramp. Holds follow the same rules as fades. A fade only moves the darkness (black) or the white overlay; the look of a range it sits inside (Drop, Freeze, Blackout and so on) is untouched. Fades use absolute song time: a fade that starts before the clip window enters mid-fade, and one that ends after the clip is cut off mid-fade.
 
 The numbers are first guesses to be tuned during user testing; they live in one table in `markerEffects.ts`. Overlapping ranges: the later start wins while they overlap.
 

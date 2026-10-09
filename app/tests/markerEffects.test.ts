@@ -34,6 +34,8 @@ describe('recipe table', () => {
     expect(RANGE_RECIPES['fade-from-black']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0, fade: 'out' });
     expect(RANGE_RECIPES['fade-to-white']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'in' });
     expect(RANGE_RECIPES['fade-from-white']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'out' });
+    expect(RANGE_RECIPES['hold-black']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0, fade: 'hold' });
+    expect(RANGE_RECIPES['hold-white']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'hold' });
   });
 });
 
@@ -148,6 +150,39 @@ describe('fade ranges (added after user testing)', () => {
       expect(at(s, 14)).toEqual(fs(base, 14));
       expect(at(s, 12)).toMatchObject({ textScale: 1, waveGain: 1, zoom: 0, blank: 0 });
     }
+  });
+});
+
+describe('hold ranges (added after user testing)', () => {
+  const at = (state: RangeState, t: number) => fs(withMarkers([rg(10, 14, state)]), t);
+  it('snap to full black or white inside the range with no ramp and do nothing outside', () => {
+    expect(at('hold-black', 10).darken).toBe(1);
+    expect(at('hold-black', 14 - 1e-9).darken).toBe(1);
+    expect(at('hold-black', 10 - 1e-9)).toEqual(fs(base, 10 - 1e-9));
+    expect(at('hold-black', 14)).toEqual(fs(base, 14));
+    expect(at('hold-white', 10).flash).toBe(1);
+    expect(at('hold-white', 14 - 1e-9).flash).toBe(1);
+    expect(at('hold-white', 10 - 1e-9)).toEqual(fs(base, 10 - 1e-9));
+    expect(at('hold-white', 14)).toEqual(fs(base, 14));
+    expect(at('hold-white', 12)).toMatchObject({ textScale: 1, waveGain: 1, zoom: 0, blank: 0 });
+  });
+  it('fade to black, hold black, fade from black is continuous at both joins', () => {
+    const p = withMarkers([rg(10, 14, 'fade-to-black'), rg(14, 18, 'hold-black'), rg(18, 22, 'fade-from-black')]);
+    expect(fs(p, 14 - 1e-9).darken).toBeCloseTo(1, 6);
+    expect(fs(p, 14).darken).toBe(1);
+    expect(fs(p, 18 - 1e-9).darken).toBe(1);
+    expect(fs(p, 18).darken).toBe(1);
+    const w = withMarkers([rg(10, 14, 'fade-to-white'), rg(14, 18, 'hold-white'), rg(18, 22, 'fade-from-white')]);
+    expect(fs(w, 14 - 1e-9).flash).toBeCloseTo(1, 6);
+    expect(fs(w, 14).flash).toBe(1);
+    expect(fs(w, 18 - 1e-9).flash).toBe(1);
+    expect(fs(w, 18).flash).toBe(1);
+  });
+  it('hold white inside a Drop leaves the Drop text size and zoom alone', () => {
+    const f = fs(withMarkers([rg(8, 20, 'drop'), rg(10, 14, 'hold-white')]), 12);
+    expect(f.textScale).toBeCloseTo(1.1, 9);
+    expect(f.zoom).toBeCloseTo(0.04, 9);
+    expect(f.flash).toBe(1);
   });
 });
 

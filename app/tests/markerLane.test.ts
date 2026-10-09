@@ -28,6 +28,10 @@ describe('fade lane labels', () => {
     expect(s.map((x) => x.label)).toEqual(['To blk', 'From blk', 'To wht', 'From wht']);
     expect(s.map((x) => x.color)).toEqual(['--viz-marker-range', '--viz-marker-range', '--color-grey-400', '--color-grey-400']);
     expect(RANGE_LABEL['fade-to-white']).toBe('Fade to white');
+    const holds: Marker[] = (['hold-black', 'hold-white'] as const).map((state, i) => ({ id: `h${i}`, kind: 'range', t: i * 2, end: i * 2 + 1, state }));
+    const h = laneShapes(holds, vp, 100, 10, 0, 10);
+    expect(h.map((x) => [x.label, x.color])).toEqual([['Hold blk', '--viz-marker-range'], ['Hold wht', '--color-grey-400']]);
+    expect([RANGE_LABEL['hold-black'], RANGE_LABEL['hold-white']]).toEqual(['Hold black', 'Hold white']);
   });
 });
 
