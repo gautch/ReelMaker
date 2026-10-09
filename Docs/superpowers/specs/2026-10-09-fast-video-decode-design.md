@@ -73,3 +73,79 @@ The export panel and the finished notice add one line: "Fast video decode: N of 
 ## Follow-ups
 
 WebM and HEVC; decoding with a worker; using the fast path to speed up the preview scrubbing; skipping decode work for frames that are fully covered by a cut.
+
+## Deviations and measurements
+
+Written after Tasks 1 to 8 (branch `fast-decode`). This records what was built, where it differs from the design above, and what was and was not measured.
+
+### What was built
+
+- Modules (instead of only `mp4Index.ts` and `frameCache.ts`): `media/fastDecode.ts` (frame lookup, sample ordering, qualify rules, report line), `media/mp4Index.ts` (parsed track to index, edit list, rotation, block file reader), `media/mp4Read.ts` (mp4box.js, browser only), `media/decodePlan.ts` (window limits, forward, jump and reverse-block planning, eviction), `media/frameCache.ts` (`SlotDecoder`, one decoder per loop slot, driven through an injected decoder interface so node tests use a fake), `media/decodedVideo.ts` (loop layers to frames for one clip), `media/exportDecode.ts` (`ExportDecodeSession`: fast or seek per clip, mid-export fallback, live decoder limit, report), `media/decodeEnv.ts` (browser-only `VideoDecoder` wiring). `exportLayers` takes an optional session; `exportProject` creates one per export and closes it first thing in its `finally`.
+- `mp4box` 2.4.1 is pinned (no caret) and loaded lazily with a dynamic `import()`, so it is its own 184 kB chunk (45 kB gzip) that nothing loads until the first export with a video. The main chunk is unchanged; the export chunk grew by about 18 kB.
+- Window: at most 48 frames and 128 MB per loop slot (1080p 43 frames, 4K 10 frames), not 256 MB; reverse blocks of 2 s or the window, whichever is smaller; at most 2 clips keep live decoders (least recently used released first).
+- Backpressure: at most 8 queued chunks. The pump waits for the decoder's `dequeue` event or a short poll, written inline instead of using `waitForQueue`, so the 5 s stall timeout also covers a full queue that never drains.
+- Seek-path switch: `?decode=seek` on the app URL (and `videoDecode: 'seek'` internally). The report then reads "Fast video decode: off (seek path selected)." The report wording is "Fast video decode: N of M clips." plus "Seek path: name (reason), ..." for clips that fell back.
+- Tools: `decodecheck.html` (seek vs fast comparison per scenario, a "Check my file" button for your own MP4, and a timed full export) and the soak page with an MP4 video option, a video length and a decode mode switch. The check page's overall verdict is PASS only when every scenario was checked on the fast path with nothing wrong or unidentified; scenarios that fell back make it INCONCLUSIVE, a wrong frame makes it FAIL.
+
+### Frame rule: the true frame by presentation time
+
+The frame for media time `t` is the sample with the greatest presentation time `<= t + 1e-6` (before the first frame, the first frame), with `t` clamped into the clip's in/out range by `mediaTimeFor`. A first version (`seekFrameIndex`, Task 5) copied the video element's behaviour next to keyframes: Chrome rounds a seek time to the track timescale and starts decoding at the last keyframe at or before that tick, so within half a tick before a keyframe the element shows the keyframe, one source frame early. That version was dropped in review (reverted, commit 92848a2): the seek path is not a stable reference there (its grid-based seek skip can keep the earlier frame where a fresh seek shows the keyframe), it needed a timescale field in the index, and it was unverified for B-frames and edit lists. The fast path shows the true frame, and the check page tests against the true frame (computed independently of `frameIndexAt`), not against the seek path.
+
+### New exports legitimately differ from older ones
+
+Besides the keyframe case, the fast path differs from the old seek path by one source frame on frames whose media time falls exactly on a frame start: the seek path shows the previous frame there. The check page measured this in every configuration (a pure frame-start difference, nothing unexplained). How often depends on how the export and clip frame rates line up: 13% of frames for a 24 fps clip in a 30 fps export (64 of 480 steps), about 46% for a 30 fps clip in a 30 fps export (554 of 1200 steps), and 13% at 60 fps (128 of 960). So an export made with this version is not frame-identical to one from an older version, and where they differ, the new one shows the true frame. Picture difference between the two paths (mean absolute difference at 160x90) was 0.4 to 1.2 on the 24 fps clips and 2 to 2.6 in the 30 in 30 case; the largest single frame difference was 5 to 10 levels, with one 52.9 outlier on a 4 s keyframe clip in a cuts scenario that was not investigated further (the fast frame was the true frame in every scenario).
+
+### Seek path: first draw fix and a remaining quirk
+
+- Fixed during this work (e2aa781): on a freshly loaded video element `seeked` can fire before the frame is presented, so the first export draw after the seek drew nothing (a dark background at a cut onto a clip not yet used). `VideoSource.frameAt` now waits once per element for `requestVideoFrameCallback`, raced with a 100 ms timeout (the callback does not fire in a hidden tab).
+- Still there, not fixed (fallback path only, backlog): after a long backward seek over sparse keyframes the seek path can show the previous frame. It only matters for clips that fall back or when `?decode=seek` is used.
+
+### Display size
+
+Decoded frames are measured in their own `displayWidth` x `displayHeight` (the cover/crop rectangle of `drawImage` for a `VideoFrame` is in those units), falling back to the item size. The decoder is configured with the track's display aspect so a non-square pixel aspect looks like the video element. `qualifyClip` requires the track's display size to equal the imported item's size ("size AxB differs from CxD" otherwise) and an identity `tkhd` matrix ("rotated video" otherwise): decoded frames are not rotated.
+
+### Software decode by default
+
+`DECODE_HW = 'prefer-software'`. Measured on the decode check page against `'no-preference'` (hardware allowed; Chrome 152, Windows 10): hardware was 4.6x slower in the forward scenario (1.16 vs 0.25 ms per step) and 21x slower on cuts that restart (16.3 vs 0.77 ms). In the reverse, cuts-while-reversing and keyframe-jump scenarios the hardware decoder stalled ("decoder failed (decoder stalled)") and the clips fell back to the seek path, with 2 s and with 4 s keyframe spacing. A soak run with hardware decode fell back entirely (0 of 1 clip). The likely cause is the small picture pool of hardware decoders while the app holds a block of reverse frames; this was not investigated further. Hardware decode remains a follow-up if pool limits allow it.
+
+### Forward allowance and memory
+
+A decoder that holds back frames (deep reorder) would otherwise starve a forward request. Forward requests widen the keep range by a per-slot allowance: it starts at 4 frames and grows when a forward pump still starves, capped at 16. So a slot can hold up to 16 frames past the 48 frame window in forward play (reverse blocks stay within the window); for 4K that is about 200 MB more per slot at the cap and about 50 MB at the default allowance. Measured: the JS heap stayed flat (below). Not measured: GPU and decoded frame memory, which `usedJSHeapSize` does not include.
+
+### Fallback rules and reasons
+
+A clip falls back to the seek path, with the reason in the report, when: it is not MP4 or MOV ("not MP4 or MOV"); WebCodecs is missing ("WebCodecs not available"); the file cannot be read or indexed ("cannot read file (...)", "cannot prepare (...)", "no video track"); it is a fragmented MP4 ("fragmented MP4"); the codec is not `avc1` (for example "codec hevc", "codec vp9", and "codec avc3" for H.264 with parameter sets in the stream); the avcC setup is missing; `VideoDecoder.isConfigSupported` says no; it has too few frames, an incomplete index or duplicate frame times; the first sample is not a keyframe; the track is rotated; the edit list is not handled; or the track's display size differs from the item's. At run time a decoder error, a stall (no output for 5 s), a failed read or a failed decoder creation switches that clip to the seek path from the next frame ("decoder failed (...)"); the render never fails because of this. If the second loop slot fails after the first succeeded, both layers of that frame are drawn by the seek path.
+
+Edit lists: leading empty edits and at most one plain edit (rate 1) are applied to put sample times on the video element's timeline (a plain edit with a media time is what files with B-frames use). Anything else (several non-empty edits, a rate other than 1) falls back as "edit list". Rotation, fragmented MP4 and avc3 fall back.
+
+### Verification limits
+
+Chrome's `VideoEncoder` produced no B-frames with any configuration tried, so the generated check clips have no B-frames and no edit list. B-frames were verified only with files made locally with ffmpeg and x264 (`-bf 3`: 97 B, 41 P and 6 I frames; a second clip with an x264 edit list), fed through "Check my file" (the files were not kept or committed): the fast path showed the true frame in every scenario. One caveat from that run: on the B-frame counter clip a few jump-probe steps (2 flagged) differed from the seek path in a way the checker does not classify (a second-slot layer one frame early at 0.8 of a half tick after a non-key frame start; the seek path rounds to the tick). These are seek path differences, not fast path errors. Real camera or phone footage with B-frames has not been checked by this work. Edit list handling for a shift that is not a whole number of ticks is covered by unit tests only.
+
+### Measured results (Chrome 152 in the Claude desktop Browser pane, Windows 10, software decode)
+
+Decode check page (true frame check): "fast path shows the true frame: PASS (wrong 0, unidentified 0)" in every scenario of every configuration: defaults (16 s, 30 fps export, 24 fps clips, 2 s keyframes), 60 fps export, 0.5 s keyframes, 4 s keyframes, header at the end, 30 fps clips in a 40 s song, and the two x264 files. Layer time per step, seek vs fast, defaults: forward 17.9 vs 0.26 ms, reversed 7.4 vs 0.48, cuts reversing 8.2 vs 0.54, cuts restart 2.1 vs 0.79. Keyframe jump probes are slower on the fast path (6.8 vs 12.2 ms) because every probe step is a jump that decodes from the keyframe (not an export pattern).
+
+Soak page, 120 s at 30 fps, 16:9, cuts, direction flips, Heavy, a 60 s MP4 clip with keyframes every 1 s among 7 cut pool items (the other 6 are images):
+
+| Run | Seek path | Fast path |
+| --- | --- | --- |
+| Total time (3600 frames) | 40.1 s (0.33x clip length; a repeat was identical) | 34.1 s (0.28x); repeats 38.1 s and 34.1 s |
+| ms per frame, first 5% / last 5% | 12.6 / 11.9 | 12.2 / 9.1 |
+| JS heap start / peak / final | 119.6 / 162.2 / 162.2 MB | 161.0 / 170.1 / 170.1 MB |
+
+The speedup on this project is only 1.18x (40.1 s vs 34.1 s): rendering and encoding dominate, and only one of the seven pool items is a video. When the video dominates (decode check page, "Time full export", generated clips, cuts every bar with reversing, 16 s at 30 fps): seek 18.1 s (1.13x clip length) vs fast 5.4 s (0.34x), 3.35x faster.
+
+Long clip, fast path, 240 s song with a 120 s video (7200 frames): 68.2 s (0.28x clip length), 11.0 ms per frame in the first 5% and 8.95 in the last, JS heap start 281.9, peak 382.0, final 275.5 MB (final minus start -6.4 MB), no upward trend: memory flat.
+
+Background tab (same 240 s run with another Browser pane tab in front during it): 98.2 s, 1.44x slower than visible (68.2 s), correct output, flat memory (start 322.4, peak 418.4, final 275.5 MB). This is not a true hidden-tab measurement: the pane never sets `document.hidden` for a background tab. A truly hidden tab or minimised window and real user footage were not measured.
+
+The pane also alternated with a throttled state when the desktop window was not in front (soak seek 197.1 s vs fast 73.3 s, 2.7x; the seek path's slowdown there is throttling of video element seeks, not a leak). The comparisons above are paired runs in the same state. Memory numbers are `usedJSHeapSize` only.
+
+### Not measured: the case this is meant to fix
+
+The user's real full-song project (about 2:17, four short 24 fps clips and one 137 s 30 fps clip with sparse keyframes, cuts on kick, direction flips; about 25 minutes to export before this work) has NOT been timed with the fast path. Every measurement above uses generated clips or the soak project with 1 s keyframes, where the seek path is not slow. The sparse-keyframe case is where the seek path re-decodes the most, so the real gain is expected to be larger than the 1.18x measured on the soak project, but that is not shown yet. The manual checklist ("Fast video decode (export)") asks for that test, and for the check page run on the user's own clips.
+
+### Follow-ups
+
+WebM and HEVC; decoding in a worker; faster preview scrubbing with the same decoder; skipping decode work for frames covered by a cut; hardware decoding if the picture pool limits allow it; a B-frame check on real camera footage; fixing the seek path's previous-frame quirk after a long backward seek over sparse keyframes.

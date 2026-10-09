@@ -178,3 +178,19 @@ Use Chrome or Edge with a real track (Get Weird works). Compare preview and an e
 - [ ] Add a background image, remove it, then undo past it: a notice appears and the background is empty, not broken.
 - [ ] Open a project, then replace the audio: the Undo and Redo counts are back to 0 (history cleared).
 - [ ] Save, then reopen: all markers are kept. Open an old project: no markers, and nothing else changed.
+
+## Fast video decode (export)
+
+Use Chrome or Edge. Exports now decode MP4 (H.264) video backgrounds directly instead of seeking a video element for every frame. It should be much faster on clips with sparse keyframes and shows the true source frame. The line under the export progress and in the finished notice says how many clips used it ("Fast video decode: N of M clips.").
+
+- [ ] Real FullTrack project (about 2:17, about 25 minutes before): open it and export 16:9 full length with the app at its normal address. Write down the "rendered in" time from the finished notice and the "Fast video decode: N of M clips" line.
+- [ ] Export the same project again with `?decode=seek` added to the app address (the line then says "Fast video decode: off (seek path selected)."). Write down its "rendered in" time and compare the two. Also compare the pictures: motion goes forwards, reversed stretches go backwards, no freezes or jumps. Frames can differ by one source frame between the two exports (the fast path shows the true frame, the seek path sometimes the previous one); that is expected.
+- [ ] Run `decodecheck.html` on the dev server (next to the app). Choose each Kling clip with "Check my file" and run it, then the long Editor file the same way. Expect "OVERALL: PASS". "OVERALL: INCONCLUSIVE (... not checked ...)" means the clip fell back to the seek path and nothing was verified; "OVERALL: FAIL" means the fast path showed a wrong frame.
+- [ ] If a clip falls back, the "Seek path:" list names it with the reason (for example "codec hevc", "rotated video", "edit list", "fragmented MP4", "decoder failed (...)"). The export still completes. Send back: the reason text, where the clip came from (phone, camera, Kling, editor export) and, if you can, the "Check my file" output.
+- [ ] If "Check my file" shows "FAST WRONG" lines or "OVERALL: FAIL", send back the whole page output and say which clip it was.
+- [ ] Export a 15 s clip with an MP4 phone or camera clip as the background: the line and the finished notice say "Fast video decode: 1 of 1 clip." and the video looks right (motion forwards, no jumps or freezes).
+- [ ] Put a WebM, an HEVC (for example an iPhone "High Efficiency" clip) and a rotated portrait phone clip in the cut pool: each is named on the "Seek path:" list with its reason, and the export still completes and looks right.
+- [ ] Direction flips on and Cuts on with two MP4 clips: reversed stretches play smoothly backwards in the export and the loop crossfade looks right.
+- [ ] Cancel a long export halfway: "Export cancelled", no file kept, and a new export right after works.
+- [ ] Keep the tab in the background (or minimise the window) during part of a long export: it keeps going and finishes correctly. Note roughly how much slower it was (about 1.4x slower was measured with another tab in front; a truly hidden tab has not been measured).
+- [ ] During a full-length export, watch the Chrome tab memory in Task Manager: it should stay roughly flat, not climb for the whole export. Report it if it does.
