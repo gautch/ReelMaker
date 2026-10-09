@@ -34,6 +34,21 @@ export interface SlotState {
   /** The next decode position to feed; null when the decoder needs a keyframe (new, reset or flushed). */
   next: number | null;
   lastTarget: number | null;
+  /** Whether the slot is playing backwards: the last request was a reverse step (see movesBackwards). */
+  reversing: boolean;
+}
+
+/**
+ * Whether a request for `target` is a reverse step: it moves back from the last target by 1 to maxFrames frames
+ * (export fps > source fps can repeat a frame: a repeat keeps the current direction). A backwards move of more than
+ * maxFrames frames (a loop restart or a wrap) is not a reverse step: it is planned like a forward request (a jump).
+ * The caller stores the result as `reversing` together with `lastTarget = target` after each request.
+ */
+export function movesBackwards(st: Pick<SlotState, 'lastTarget' | 'reversing'>, target: number, maxFrames: number): boolean {
+  if (st.lastTarget === null) return false;
+  const step = st.lastTarget - target;
+  if (step === 0) return st.reversing;
+  return step > 0 && step <= maxFrames;
 }
 
 export type Plan =
@@ -45,7 +60,7 @@ export type Plan =
 /** What one slot must do to show presentation frame `target`. See the rules in the plan (Task 3). */
 export function planRequest(ix: IndexOrder, st: SlotState, target: number, limits: WindowLimits): Plan {
   const last = ix.samples.length - 1;
-  const backwards = st.lastTarget !== null && target < st.lastTarget;
+  const backwards = movesBackwards(st, target, limits.maxFrames);
   const keepFrom = target;
   const keepTo = Math.min(last, target + limits.maxFrames - 1);
   if (st.cached.has(target)) {

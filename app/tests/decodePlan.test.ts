@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { orderSamples } from '../src/media/fastDecode';
 import {
-  evictions, FORWARD_REACH, keepOutput, keyframeAtOrBefore, LOOKAHEAD, planRequest, windowLimits, type SlotState,
+  evictions, FORWARD_REACH, keepOutput, keyframeAtOrBefore, LOOKAHEAD, movesBackwards, planRequest, windowLimits, type SlotState,
 } from '../src/media/decodePlan';
 
 function makeIx(order: number[], keys: number[], fps = 30) {
@@ -12,7 +12,7 @@ const linear = (n: number, keyEvery: number) => makeIx(range(n), range(n).filter
 const LIN = linear(90, 30);
 // Decode order with B-frames; keyframes at presentation frames 0 and 7 (decode positions 0 and 7).
 const BF = makeIx([0, 3, 1, 2, 6, 4, 5, 7, 10, 8, 9, 11], [0, 7]);
-const st = (o: Partial<SlotState> = {}): SlotState => ({ cached: new Set(), inFlight: new Set(), next: null, lastTarget: null, ...o });
+const st = (o: Partial<SlotState> = {}): SlotState => ({ cached: new Set(), inFlight: new Set(), next: null, lastTarget: null, reversing: false, ...o });
 const L10 = { maxFrames: 10 };
 
 describe('windowLimits', () => {
@@ -79,5 +79,51 @@ describe('evictions and keepOutput', () => {
     expect(keepOutput(10, 0, 9, 3, false, 10)).toBe(false);
     expect(keepOutput(5, 0, 9, 3, true, 10)).toBe(false);
     expect(keepOutput(5, 0, 9, 10, false, 10)).toBe(false);
+  });
+});
+describe('reverse direction and loop restarts', () => {
+  it('a repeated request during reverse playback keeps the reverse block', () => {
+    const first = planRequest(LIN, st({ lastTarget: 60, next: 61 }), 59, L10);
+    expect(first).toEqual({ kind: 'reverse', from: 30, keepFrom: 50, keepTo: 59, feedTo: 59 });
+    const cached = new Set(range(10).map((i) => 50 + i));
+    const rev = movesBackwards(st({ lastTarget: 60 }), 59, L10.maxFrames);
+    expect(rev).toBe(true);
+    const again = planRequest(LIN, st({ cached, lastTarget: 59, reversing: rev }), 59, L10);
+    expect(again).toEqual({ kind: 'hit', keepFrom: 50, keepTo: 59 });
+    expect(evictions(cached, again.keepFrom, again.keepTo, 59, L10.maxFrames)).toEqual([]);
+    expect(movesBackwards(st({ lastTarget: 59, reversing: rev }), 59, L10.maxFrames)).toBe(true);
+    const next = planRequest(LIN, st({ cached, lastTarget: 59, reversing: true }), 58, L10);
+    expect(next).toEqual({ kind: 'hit', keepFrom: 49, keepTo: 58 });
+    expect(evictions(cached, next.keepFrom, next.keepTo, 58, L10.maxFrames)).toEqual([59]);
+  });
+  it('a repeated request while playing forward stays forward', () => {
+    expect(movesBackwards(st({ lastTarget: 59, reversing: false }), 59, 10)).toBe(false);
+    expect(planRequest(LIN, st({ cached: new Set([59]), lastTarget: 59 }), 59, L10)).toEqual({ kind: 'hit', keepFrom: 59, keepTo: 68 });
+  });
+  it('reverse steps of up to the window stay reverse', () => {
+    let cached = new Set<number>();
+    let lastTarget = 60;
+    let reversing = false;
+    for (const t of [59, 58, 57, 56]) {
+      const p = planRequest(LIN, st({ cached, lastTarget, reversing }), t, L10);
+      expect(p.kind === 'reverse' || p.kind === 'hit').toBe(true);
+      if (p.kind === 'reverse') cached = new Set(range(p.keepTo - p.keepFrom + 1).map((i) => p.keepFrom + i));
+      reversing = movesBackwards(st({ lastTarget, reversing }), t, L10.maxFrames);
+      expect(reversing).toBe(true);
+      lastTarget = t;
+    }
+    expect(planRequest(LIN, st({ lastTarget: 60 }), 50, L10)).toMatchObject({ kind: 'reverse', keepFrom: 41, keepTo: 50 });
+  });
+  it('a backwards move of more than the window (a loop restart) is a jump', () => {
+    expect(movesBackwards(st({ lastTarget: 89 }), 45, 10)).toBe(false);
+    expect(planRequest(LIN, st({ lastTarget: 89, next: 90 }), 45, L10)).toEqual({ kind: 'jump', from: 30, keepFrom: 45, keepTo: 54, feedTo: 53 });
+    expect(planRequest(LIN, st({ lastTarget: 60, reversing: true }), 49, L10)).toMatchObject({ kind: 'jump', from: 30, keepFrom: 49, keepTo: 58 });
+    expect(planRequest(LIN, st({ lastTarget: 89 }), 0, L10)).toMatchObject({ kind: 'jump', from: 0, keepFrom: 0, keepTo: 9 });
+  });
+  it('reverse playback resumes after a jump', () => {
+    const cached = new Set(range(9).map((i) => 45 + i));
+    expect(planRequest(LIN, st({ cached, lastTarget: 45, next: 54 }), 44, L10)).toEqual({ kind: 'reverse', from: 30, keepFrom: 35, keepTo: 44, feedTo: 44 });
+    expect(planRequest(LIN, st({ lastTarget: 0, next: 9 }), 89, L10)).toMatchObject({ kind: 'jump', from: 60 });
+    expect(planRequest(LIN, st({ cached: new Set([89]), lastTarget: 89, next: 69 }), 88, L10)).toEqual({ kind: 'reverse', from: 60, keepFrom: 79, keepTo: 88, feedTo: 88 });
   });
 });
