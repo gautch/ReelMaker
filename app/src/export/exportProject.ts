@@ -33,7 +33,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const { analysis, stems } = useStore.getState(); // captured once so the whole export uses one analysis
   const columns = waveformLevels(peaksForWaveform(project.waveformSource, audio.peaks, stems), clipStart, dur, WAVE_COLUMNS, project.waveRange);
   // The cut plan is built once from the same analysis so every ratio cuts on the same frames as the preview.
-  const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur);
+  const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur, project.markers);
   // The direction clock uses the same inputs as the preview, so reversed stretches land on the same frames.
   const clock = createClockPlanner()(project.direction, analysis, project.tempo, clipStart, clipStart + dur);
   const written: string[] = [];

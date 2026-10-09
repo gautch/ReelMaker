@@ -13,7 +13,7 @@ import { pickMedia } from '../../project/pickers';
 import type { Cuts, Direction } from '../../model/types';
 import { useStore } from '../../state/store';
 import { RailSlider } from '../controls/RailSlider';
-import { CUT_EVERY, ORDERS, PLAYBACKS } from './cutsLabels';
+import { CUT_EVERY, CUT_TRIGGERS, ORDERS, PLAYBACKS } from './cutsLabels';
 import { filterByTag, isOverridden, parseTags } from './helpers';
 
 const DRUM_TRIGGERS: Cuts['every'][] = ['kick', 'snare'];
@@ -73,10 +73,12 @@ export function BackgroundPanel() {
   let summary: string | null = null;
   if (cuts.enabled && audio) {
     const w = clipWindow(project, audio.duration);
-    summary = summarizePlan(planner(cuts, media, analysis, project.tempo, w.start, w.start + w.duration), pool.length, w.duration);
+    summary = summarizePlan(planner(cuts, media, analysis, project.tempo, w.start, w.start + w.duration, project.markers), pool.length, w.duration);
   }
 
-  const noteShown = pool.length < 2 || (drum && !analysis) || (!drum && !project.tempo);
+  const markerTrigger = cuts.every === 'marker';
+  const cutMarkers = project.markers.filter((m) => m.kind === 'point' && m.action === 'cut').length;
+  const noteShown = pool.length < 2 || (drum && !analysis) || (!drum && !markerTrigger && !project.tempo) || (markerTrigger && cutMarkers === 0);
 
   const setDirection = (patch: Partial<Direction>) => update((p) => ({ ...p, direction: { ...p.direction, ...patch } }));
   const hasVideo = media.some((m) => m.kind === 'video');
@@ -177,7 +179,7 @@ export function BackgroundPanel() {
               <label className="cuts-row">
                 <span>Cut every</span>
                 <select value={cuts.every} onChange={(e) => setCuts((c) => patchCuts(c, { every: e.target.value as Cuts['every'] }))}>
-                  {CUT_EVERY.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  {CUT_TRIGGERS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
               </label>
               <RailSlider label="Minimum gap" value={cuts.minGap} min={0.2} max={4} step={0.1} format={(v) => `${v.toFixed(1)} s`} onChange={(v) => setCuts((c) => patchCuts(c, { minGap: v }))} />
@@ -199,7 +201,8 @@ export function BackgroundPanel() {
               <p className="kv">Keep running: clips follow the song clock. Restart: each clip starts from its beginning at every cut.</p>
               {pool.length < 2 && <p className="kv"><span className="ovr">NOTE</span> Add at least two clips to the pool.</p>}
               {drum && !analysis && <p className="kv"><span className="ovr">NOTE</span> Run analysis (load a track) to cut on drum hits.</p>}
-              {!drum && !project.tempo && <p className="kv"><span className="ovr">NOTE</span> Set a tempo to cut on the beat grid.</p>}
+              {!drum && !markerTrigger && !project.tempo && <p className="kv"><span className="ovr">NOTE</span> Set a tempo to cut on the beat grid.</p>}
+              {markerTrigger && cutMarkers === 0 && <p className="kv"><span className="ovr">NOTE</span> Add Cut markers on the Markers lane to cut on them.</p>}
               {summary && !noteShown && <p className="readout cuts-summary">{summary}</p>}
             </>
           )}

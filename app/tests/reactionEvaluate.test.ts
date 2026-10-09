@@ -141,3 +141,20 @@ describe('kick text swap at the clip start', () => {
     expect(idx([2.9, 3.2], 3.2, 3)).toBe(1);
   });
 });
+
+describe('marker source', () => {
+  const r: Reaction = { preset: 'custom', textSwap: 'off', mappings: [{ ...base, dial: 'flash', source: 'marker' }] };
+  it('pulses through the attack/release machinery, with or without analysis', () => {
+    const marks = { pulses: [5], nextLines: 0 };
+    expect(reactionAt(r, analysis, tempo, 0, 5.01, 0, marks).deltas.flash).toBeCloseTo(DIAL_SCALE.flash, 10);
+    expect(reactionAt(r, null, tempo, 0, 5.01, 0, marks).deltas.flash).toBeCloseTo(DIAL_SCALE.flash, 10);
+    expect(reactionAt(r, analysis, tempo, 0, 5.2, 0, marks).deltas.flash).toBe(0);
+    const slow: Reaction = { ...r, mappings: [{ ...r.mappings[0], release: 0.15 }] };
+    const v = reactionAt(slow, analysis, tempo, 0, 5.2, 0, marks).deltas.flash;
+    expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(DIAL_SCALE.flash);
+    expect(reactionAt(r, analysis, tempo, 0, 5.01).deltas.flash).toBe(0);
+  });
+  it('no preset uses the marker source', () => {
+    for (const p of ['subtle', 'punchy', 'heavy'] as const) expect(presetReaction(p).mappings.some((m) => m.source === 'marker')).toBe(false);
+  });
+});

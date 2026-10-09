@@ -5,6 +5,7 @@ import { clipWindow } from '../../model/clip';
 import type { DialId, ReactionPreset } from '../../model/types';
 import { addMapping, editMapping, removeMapping, setPreset, setTextSwap, usableAlternates } from '../../reaction/edit';
 import { DIAL_SCALE, reactionAt } from '../../reaction/evaluate';
+import { markerSignals } from '../../reaction/markerEffects';
 import { useStore } from '../../state/store';
 import { DialCard } from './direct/DialCard';
 import { DIALS, PRESETS, TEXT_SWAP_MODES } from './direct/labels';
@@ -34,8 +35,9 @@ export function DirectPanel() {
     let raf = 0;
     const tick = () => {
       const s = useStore.getState();
-      const clipStart = s.audio ? clipWindow(s.project, s.audio.duration).start : 0; // same clip start as frameState
-      const mod = reactionAt(s.project.reaction, s.analysis, s.project.tempo, usableAlternates(s.project).length, transport.time(), clipStart);
+      const w = s.audio ? clipWindow(s.project, s.audio.duration) : { start: 0, duration: 0 }; // same clip window as frameState
+      const t = transport.time();
+      const mod = reactionAt(s.project.reaction, s.analysis, s.project.tempo, usableAlternates(s.project).length, t, w.start, markerSignals(s.project.markers, t, w.start, w.start + w.duration));
       for (const d of DIALS) {
         const el = meters.current[d.id];
         if (el) el.style.width = `${Math.min(1, Math.max(0, mod.deltas[d.id] / DIAL_SCALE[d.id])) * 100}%`;
@@ -46,7 +48,7 @@ export function DirectPanel() {
     return () => cancelAnimationFrame(raf);
   }, [analysis]);
 
-  const apply = (id: PresetId) => { setPending(null); update((p) => ({ ...p, reaction: setPreset(p.reaction, id) })); };
+  const apply = (id: PresetId) => { setPending(null); update((p) => ({ ...p, reaction: setPreset(p.reaction, id) }), { label: 'Changed reaction preset' }); };
   const pick = (id: PresetId) => { if (custom) setPending(id); else apply(id); };
   const disabled = !analysis;
 
@@ -73,9 +75,9 @@ export function DirectPanel() {
             base={d.id === 'darken' ? `base ${project.dials.darken.toFixed(2)}` : undefined}
             rows={reaction.mappings.filter((m) => m.dial === d.id)}
             stems={stems}
-            onAdd={(source) => update((p) => ({ ...p, reaction: addMapping(p.reaction, d.id, source) }))}
-            onEdit={(id, patch) => update((p) => ({ ...p, reaction: editMapping(p.reaction, id, patch) }))}
-            onRemove={(id) => update((p) => ({ ...p, reaction: removeMapping(p.reaction, id) }))}
+            onAdd={(source) => update((p) => ({ ...p, reaction: addMapping(p.reaction, d.id, source) }), { label: `Changed ${d.label}` })}
+            onEdit={(id, patch) => update((p) => ({ ...p, reaction: editMapping(p.reaction, id, patch) }), { label: `Changed ${d.label}` })}
+            onRemove={(id) => update((p) => ({ ...p, reaction: removeMapping(p.reaction, id) }), { label: `Changed ${d.label}` })}
             meterRef={(el) => { meters.current[d.id] = el; }}
           />
         ))}

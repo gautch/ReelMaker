@@ -6,8 +6,9 @@ describe('direct labels', () => {
   it('cover every dial, source, preset, curve and swap mode', () => {
     expect(DIALS.map((d) => d.id)).toEqual(['darken', 'flash', 'zoom', 'textScale', 'waveGain', 'textNudge']);
     expect(DIALS[DIALS.length - 1]).toEqual({ id: 'textNudge', label: 'Text nudge' });
-    expect(SOURCES.map((s) => s.id)).toEqual(['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase', 'drumsLevel', 'bassLevel', 'vocalsLevel', 'otherLevel']);
-    expect(SOURCES.slice(8).map((s) => s.label)).toEqual(['Drums level', 'Bass level', 'Vocals level', 'Other level']);
+    expect(SOURCES.map((s) => s.id)).toEqual(['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase', 'marker', 'drumsLevel', 'bassLevel', 'vocalsLevel', 'otherLevel']);
+    expect(SOURCES[8]).toEqual({ id: 'marker', label: 'Marker' });
+    expect(SOURCES.slice(9).map((s) => s.label)).toEqual(['Drums level', 'Bass level', 'Vocals level', 'Other level']);
     expect(PRESETS.map((p) => p.id)).toEqual(['off', 'subtle', 'punchy', 'heavy']);
     expect(CURVES.map((c) => c.id)).toEqual(['linear', 'ease', 'exp']);
     expect(TEXT_SWAP_MODES.map((m) => m.id)).toEqual(['off', 'bar', '2bars', 'kick']);
@@ -21,7 +22,7 @@ describe('direct labels', () => {
 });
 
 describe('sourceOptions', () => {
-  const base = ['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase'];
+  const base = ['kick', 'snare', 'hat', 'low', 'mid', 'high', 'beatPhase', 'barPhase', 'marker'];
   it('hides every level source with no stems loaded', () => {
     expect(sourceOptions({}).map((s) => s.id)).toEqual(base);
   });

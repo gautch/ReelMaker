@@ -4,7 +4,8 @@ import { presetReaction, newMappingId, reseedMappingIds } from '../src/model/rea
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
 import { layouts } from '../src/layouts/registry';
 import { typefaces } from '../src/layouts/typefaces';
-import { DIAL_IDS, LAYOUT_IDS, TYPEFACE_IDS } from '../src/project/enums';
+import { DIAL_IDS, LAYOUT_IDS, MARKER_KINDS, POINT_ACTIONS, RANGE_STATES, SIGNAL_SOURCES, TYPEFACE_IDS } from '../src/project/enums';
+import { newMarkerId, sortMarkers, type Marker } from '../src/model/markers';
 import { loadProject, migrate, sanitizeProject, MAX_FILE_BYTES } from '../src/project/load';
 
 const view = { ratio: '9:16' as const, grid: 'bars' as const, mutedLanes: { kick: false, snare: false, hat: false } };
@@ -101,6 +102,11 @@ describe('sanitizeProject', () => {
   });
   it('a missing reaction becomes the subtle preset', () => {
     expect(sanitizeProject({}, none).reaction.preset).toBe('subtle');
+  });
+  it('accepts the Markers cut trigger for cuts but not for direction', () => {
+    const p = sanitizeProject({ cuts: { every: 'marker' }, direction: { every: 'marker' } }, new Set());
+    expect(p.cuts.every).toBe('marker');
+    expect(p.direction.every).toBe('bar');
   });
   it('is safe against prototype pollution', () => {
     const text = '{"app":"mvt","version":1,"project":{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":2}},"dials":{"__proto__":{"polluted":3}}}}';
@@ -239,5 +245,81 @@ describe('text nudge dial in projects', () => {
     const p = sanitizeProject({ reaction: { preset: 'custom', textSwap: 'off', mappings: [m] } }, new Set());
     expect(p.reaction.mappings.map((x) => x.dial)).toEqual(['textNudge']);
     expect(DIAL_IDS).toContain('textNudge');
+  });
+});
+
+describe('markers in projects', () => {
+  const ms: Marker[] = [
+    { id: 'k1', kind: 'point', t: 5, action: 'flash' },
+    { id: 'k2', kind: 'range', t: 2, end: 4, state: 'freeze' },
+    { id: 'k3', kind: 'section', t: 0, label: 'Intro' },
+  ];
+  it('round trips markers; old files and junk load as an empty list', () => {
+    const p = { ...defaultProject, markers: sortMarkers(ms) };
+    const r = roundTrip(p);
+    if (!r.ok) throw new Error('should load');
+    expect(r.project.markers).toEqual(p.markers);
+    expect(sanitizeProject({}, new Set()).markers).toEqual([]);
+    expect(sanitizeProject({ markers: 'nope' }, new Set()).markers).toEqual([]);
+  });
+  it('drops bad markers, clamps and sorts the rest', () => {
+    const raw = [
+      { id: 'a', kind: 'point', t: 9, action: 'explode' },
+      { id: 'b', kind: 'wedge', t: 1 },
+      { id: 'c', kind: 'point', t: -1, action: 'cut' },
+      { id: 'd', kind: 'point', t: Infinity, action: 'cut' },
+      { id: 'e', kind: 'range', t: 5, end: 5, state: 'drop' },
+      { id: 'f', kind: 'range', t: 5, end: 4, state: 'drop' },
+      { id: 'g', kind: 'range', t: 1, end: 3, state: 'sparkle' },
+      { id: 'h', kind: 'section', t: 7, label: 42 },
+      { id: 'i', kind: 'section', t: 3, label: 'x'.repeat(100) },
+      { id: 'j', kind: 'point', t: 1e9, action: 'blank' },
+      null, 'str', { id: 'k', kind: 'point', t: '3', action: 'cut' },
+      { id: 'l', kind: 'range', t: 1, end: 2.5, state: 'blackout' },
+    ];
+    const out = sanitizeProject({ markers: raw }, new Set()).markers;
+    expect(out.map((m) => m.id)).toEqual(['l', 'i', 'h', 'j']);
+    expect(out[0]).toEqual({ id: 'l', kind: 'range', t: 1, end: 2.5, state: 'blackout' });
+    expect(out[1].kind === 'section' ? out[1].label.length : -1).toBe(40);
+    expect(out[2]).toEqual({ id: 'h', kind: 'section', t: 7, label: '' });
+    expect(out[3]).toEqual({ id: 'j', kind: 'point', t: 86400, action: 'blank' });
+  });
+  it('regenerates missing, overlong and duplicate ids without stealing a valid one', () => {
+    const out = sanitizeProject({ markers: [
+      { kind: 'point', t: 1, action: 'cut' },
+      { id: 'k1', kind: 'point', t: 2, action: 'cut' },
+      { id: 'k1', kind: 'point', t: 3, action: 'cut' },
+      { id: 'x'.repeat(65), kind: 'point', t: 4, action: 'cut' },
+    ] }, new Set()).markers;
+    const ids = out.map((m) => m.id);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids[1]).toBe('k1');
+    for (const id of ids) expect(id.length).toBeLessThanOrEqual(64);
+  });
+  it('caps the list and reseeds the marker id counter', () => {
+    const many = Array.from({ length: 2100 }, (_, i) => ({ id: `k${i + 1}`, kind: 'point', t: i, action: 'cut' }));
+    expect(sanitizeProject({ markers: many }, new Set()).markers).toHaveLength(2000);
+    sanitizeProject({ markers: [{ id: 'k9000', kind: 'point', t: 1, action: 'cut' }] }, new Set());
+    expect(Number(newMarkerId().slice(1))).toBeGreaterThan(9000);
+  });
+  it('the enum lists cover every marker kind, action and state', () => {
+    expect([...MARKER_KINDS]).toEqual(['point', 'range', 'section']);
+    expect([...POINT_ACTIONS]).toEqual(['flash', 'cut', 'punch', 'next-line', 'blank']);
+    expect([...RANGE_STATES]).toEqual(['breakdown', 'drop', 'blackout', 'freeze', 'spotlight', 'fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white', 'hold-black', 'hold-white']);
+  });
+  it('accepts the fade range states and drops unknown states', () => {
+    const states = ['fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white', 'hold-black', 'hold-white', 'hold-grey'];
+    const out = sanitizeProject({ markers: states.map((state, i) => ({ id: `k${i + 1}`, kind: 'range', t: i * 10, end: i * 10 + 4, state })) }, new Set()).markers;
+    expect(out.map((m) => (m.kind === 'range' ? m.state : m.kind))).toEqual(states.slice(0, 6));
+  });
+});
+
+describe('marker signal source', () => {
+  it('survives sanitizeProject and is a known source', () => {
+    const m = { id: 'm1', dial: 'flash', source: 'marker', amount: 1, curve: 'linear', attack: 0, release: 0.2, threshold: 0, invert: false };
+    const p = sanitizeProject({ reaction: { preset: 'custom', textSwap: 'off', mappings: [m] } }, new Set());
+    expect(p.reaction.mappings).toHaveLength(1);
+    expect(p.reaction.mappings[0].source).toBe('marker');
+    expect([...SIGNAL_SOURCES]).toContain('marker');
   });
 });

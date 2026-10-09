@@ -33,7 +33,20 @@ export function phase(tempo: Tempo, t: number, unit: 'beat' | 'bar'): number {
   return x - Math.floor(x);
 }
 
-export function signalFn(source: SignalSource, a: AnalysisResult, tempo: Tempo | null): ((t: number) => number) | null {
+/** The Marker source: value 1 for this long after every point marker in the clip. */
+export const MARKER_PULSE = 0.05;
+
+/** Precondition: times are sorted ascending. */
+export function markerPulse(times: readonly number[], t: number): number {
+  let lo = 0, hi = times.length - 1, idx = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return idx >= 0 && t - times[idx] < MARKER_PULSE ? 1 : 0;
+}
+
+export function signalFn(source: SignalSource, a: AnalysisResult, tempo: Tempo | null, pulses: readonly number[] = []): ((t: number) => number) | null {
   switch (source) {
     case 'kick': case 'snare': case 'hat': return (t) => hitEnvelope(a.hits[source], t, HIT_DECAY[source]);
     case 'low': case 'mid': case 'high': return (t) => curveAt(a.energy[source], a.energy.rate, a.energy.t0, t);
@@ -43,5 +56,6 @@ export function signalFn(source: SignalSource, a: AnalysisResult, tempo: Tempo |
     }
     case 'beatPhase': return tempo ? (t) => phase(tempo, t, 'beat') : null;
     case 'barPhase': return tempo ? (t) => phase(tempo, t, 'bar') : null;
+    case 'marker': return (t) => markerPulse(pulses, t);
   }
 }

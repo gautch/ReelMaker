@@ -24,7 +24,9 @@ Free-form dial overrides in ranges, section looks and blending between them (3c-
 
 ```ts
 type PointAction = 'flash' | 'cut' | 'punch' | 'next-line' | 'blank';
-type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight';
+type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight'
+  | 'fade-to-black' | 'fade-from-black' | 'fade-to-white' | 'fade-from-white' // fades added after user testing
+  | 'hold-black' | 'hold-white'; // holds added after user testing
 type Marker =
   | { id: string; kind: 'point'; t: number; action: PointAction }
   | { id: string; kind: 'range'; t: number; end: number; state: RangeState }
@@ -55,6 +57,14 @@ Range states: weight `w(t)` ramps 0 to 1 over a quarter beat after the start and
 | Blackout | Darken forced to 1 |
 | Freeze | All reaction mappings and point envelopes off (only static dials remain) |
 | Spotlight | Darken +0.2, text size x1.2, waveform gain x1.3 |
+| Fade to black (added after user testing) | Final darken lerps to 1 by progress `p` |
+| Fade from black (added after user testing) | Final darken lerps from 1 to the final darken by `p` (exactly 1 at the start) |
+| Fade to white (added after user testing) | White overlay amount `p`, reaching pure white (1) at the end |
+| Fade from white (added after user testing) | White overlay amount `1 - p` (exactly 1 at the start) |
+| Hold black (added after user testing) | Final darken forced to 1 for the whole range, no edge ramp |
+| Hold white (added after user testing) | White overlay 1 for the whole range, no edge ramp |
+
+The four fades were added after user testing. They use progress `p = clamp((t - start) / (end - start), 0, 1)` across the whole range instead of the quarter-beat edge ramp, so they are at full strength for the whole range and do nothing outside it (ranges are half-open, so the range is off again from its end time). The white overlay is the same layer as Flash: it is drawn over the darken overlay and under the text and waveform, it may exceed the Flash dial limit up to 1, and it combines with the flash by max (not sum). Text and waveform keep drawing on top, as with Blackout; white text on a full white fade is not legible, by design. Fades are look states like Blackout: Freeze does not mute them, and with overlapping ranges the later start still wins (a later Freeze range blends the fade out as it ramps in). Hold black and Hold white (also added after user testing) snap on at the start and off at the end with no ramp (inside means start <= t < end), so Fade to black, Hold black, Fade from black (or the white versions) back to back are continuous at both joins; Blackout keeps its quarter-beat ramp. Holds follow the same rules as fades. A fade only moves the darkness (black) or the white overlay; the look of a range it sits inside (Drop, Freeze, Blackout and so on) is untouched. Fades use absolute song time: a fade that starts before the clip window enters mid-fade, and one that ends after the clip is cut off mid-fade.
 
 The numbers are first guesses to be tuned during user testing; they live in one table in `markerEffects.ts`. Overlapping ranges: the later start wins while they overlap.
 
@@ -114,3 +124,31 @@ Schema version 1 is unchanged; `markers` is an optional field. The loader (`sani
 - Multi-select and copy and paste of markers; markers as a cut-count or direction trigger.
 - A History dropdown listing all steps with names, to jump to any point.
 - Tuning of the recipe numbers after user testing.
+
+## Deviations and decisions
+
+What was built, and where it differs from the sections above.
+
+- `CutTrigger` (`CutEvery | 'marker'`) is the type of `Cuts.every`. `Direction.every` keeps `CutEvery`, so Playback direction cannot use markers (a saved `marker` there loads as `bar`).
+- Forced Cut markers keep the minimum gap among themselves. Grid or drum cuts closer than the gap to a forced cut are pushed aside. A forced Cut marker closer than the minimum gap to the clip start is dropped silently.
+- The analysis tempo is not an undo step. It is rebased into every stored snapshot, so undo never brings back an old tempo. A tempo the user edits is a step ("Changed tempo"), and the "user edited" flag travels with each step.
+- The automatic fit and title update after Replace audio is not recorded.
+- Drags (markers, the clip grip, the focus pan) are one undo step each through gesture keys, instead of the 500 ms merge rule. Undo or redo during a drag ends the drag first.
+- Separate one-off marker operations (place, delete, change Action or State, time edit, Use detected sections) are separate undo steps: each takes a fresh key, so two quick edits never merge. Only typing (a section label, text fields) merges within 500 ms.
+- Native Ctrl+Z inside a text field is the browser's own text undo, not the app's. The app shortcut is ignored there, and the browser's change is recorded as a new edit (the Undo count can go up). This is accepted.
+- Undo and redo do not restore audio, stems or media files. A snapshot that points at media that is no longer loaded is cleaned and a notice is shown (for example after removing a background image and undoing past it).
+- Blank fades every layout command (text, waveform and the layout's boxes and lines), not only text and waveform.
+- Blackout lerps the final darken to 1 by the range weight; a Flash still shows above it.
+- Freeze also mutes Blank. Freeze multiplies the reaction mappings and the point envelopes (Flash, Punch) by `1 - weight`. It does not mute the next-line (text swap) count: a Next line marker inside a Freeze range still swaps the text.
+- Drop plus a Punch marker clamps at the zoom limit (`DIAL_LIMIT.zoom` applies after the range and the envelope are added).
+- Overlapping ranges blend in start order; the later start wins where it is fully in.
+- `next-line` and the Marker reaction source also work without analysis.
+- `M` drops a marker at the exact playhead time (no snapping).
+- The existing SECTIONS lane is the detected-sections suggestion layer, plus faint ticks in the Markers lane. "Use detected sections" copies them to section markers; a second use asks "Replace your N section markers?" (Replace is disabled when nothing was detected). Without audio the timeline's empty state replaces the lane.
+- Inspector: the time is an editable field (Enter or blur commits, Escape cancels; one step "Moved marker"). The edit goes to the marker that was focused, and focusing and blurring without a change records nothing.
+- At most 2000 markers (`MAX_MARKERS`) are allowed: placing beyond it is refused with the notice "Marker limit reached". Drawing a range that starts within 1 ms of an existing range selects that range instead of merging.
+- Marker shortcuts are ignored while the Relink dialog is open and while exporting.
+- The planner's default `markers` is a shared constant (not a fresh array) so the memo still hits for callers that omit markers.
+- A selected Punch flag (black) gets a red outline so it stays visible; band labels are truncated with an ellipsis.
+
+Follow-ups added: a History dropdown listing steps by name, tuning the recipe numbers after user testing, multi-select and copy and paste of markers, section looks and blending between sections (3c-2).

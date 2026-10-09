@@ -1,5 +1,6 @@
 import { presetReaction } from './reactionPresets';
 import type { StemId } from './stems';
+import type { Marker } from './markers';
 
 export type Ratio = '9:16' | '16:9';
 export type Position = 'top' | 'center' | 'bottom';
@@ -18,7 +19,7 @@ export interface Tempo { bpm: number; offset: number } // offset: seconds of bea
 export type RatioOverride = Partial<Dials> & { focus?: Focus };
 
 export type SignalSource = 'kick' | 'snare' | 'hat' | 'low' | 'mid' | 'high' | 'beatPhase' | 'barPhase'
-  | 'drumsLevel' | 'bassLevel' | 'vocalsLevel' | 'otherLevel';
+  | 'drumsLevel' | 'bassLevel' | 'vocalsLevel' | 'otherLevel' | 'marker';
 export type DialId = 'darken' | 'flash' | 'zoom' | 'textScale' | 'waveGain' | 'textNudge';
 export type Curve = 'linear' | 'ease' | 'exp';
 export type ReactionPreset = 'off' | 'subtle' | 'punchy' | 'heavy' | 'custom';
@@ -28,8 +29,10 @@ export interface WaveRange { rest: number; peak: number } // fractions of the wa
 export interface Reaction { preset: ReactionPreset; mappings: Mapping[]; textSwap: TextSwapMode }
 
 export type CutEvery = 'beat' | '2beats' | 'bar' | '2bars' | '4bars' | 'kick' | 'snare';
+// Direction keeps CutEvery: markers do not drive playback direction.
+export type CutTrigger = CutEvery | 'marker';
 export interface Cuts {
-  enabled: boolean; pool: string[]; every: CutEvery; minGap: number;
+  enabled: boolean; pool: string[]; every: CutTrigger; minGap: number;
   order: 'sequence' | 'shuffle'; seed: number; playback: 'running' | 'restart';
 }
 
@@ -52,6 +55,7 @@ export interface Project {
   waveRange: WaveRange;
   cuts: Cuts;
   direction: Direction;
+  markers: Marker[];
 }
 
 export const defaultProject: Project = {
@@ -71,4 +75,5 @@ export const defaultProject: Project = {
   waveRange: { rest: 0.25, peak: 1 },
   cuts: { enabled: false, pool: [], every: 'bar', minGap: 1, order: 'sequence', seed: 1, playback: 'running' },
   direction: { enabled: false, every: 'bar', minGap: 1 },
+  markers: [],
 };

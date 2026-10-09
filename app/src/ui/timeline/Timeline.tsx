@@ -7,9 +7,11 @@ import type { DrumLane } from '../../analysis/types';
 import { clipWindow, snapClipStart, snapStartToBars } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import { useStore, type GridMode } from '../../state/store';
+import { newGestureKey } from '../../state/history';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
+import { MarkersLane } from './MarkersLane';
 import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
@@ -35,6 +37,7 @@ export function Timeline() {
   const toggleLane = useStore((s) => s.toggleLane);
   const updateProject = useStore((s) => s.updateProject);
   const cuts = useStore((s) => s.project.cuts);
+  const markers = useStore((s) => s.project.markers);
   const direction = useStore((s) => s.project.direction);
   const hasVideo = useStore((s) => s.media.some((m) => m.kind === 'video'));
   const showFlips = direction.enabled && hasVideo;
@@ -183,10 +186,11 @@ export function Timeline() {
   // buttons zoom around the playhead when it is in view, else around the view centre
   const zoomAnchor = (v: Viewport) => { const t = transport.time(); return t >= v.start && t <= v.start + v.span ? t : v.start + v.span / 2; };
   const gripDrag = useRef<{ x: number; start: number } | null>(null);
+  const gripKey = useRef('');
   const win = audio ? clipWindow({ clip, tempo }, audio.duration) : { start: 0, duration: 0 };
 
   // shown whenever cuts are on, even before two clips are in the pool, so the trigger and gap can be judged first
-  const cutMoments = cuts.enabled ? cutTimes(cuts, analysis, tempo, win.start, win.start + win.duration) : null;
+  const cutMoments = cuts.enabled ? cutTimes(cuts, analysis, tempo, win.start, win.start + win.duration, markers) : null;
 
   // plain call like cutMoments: needs no video or pool
   const flips = showFlips ? flipTimes(direction, analysis, tempo, win.start, win.start + win.duration) : null;
@@ -299,7 +303,7 @@ export function Timeline() {
           {cuts.enabled && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-lab">CUTS</div>
-              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[cuts, analysis, tempo, win.start, win.duration, vp]} /></div>
+              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[cuts, markers, analysis, tempo, win.start, win.duration, vp]} /></div>
             </div>
           )}
 
@@ -320,6 +324,10 @@ export function Timeline() {
             </div>
           ))}
 
+          <div className="tl-lane-row" style={{ display: 'contents' }}>
+            <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />
+          </div>
+
           {showStemLanes && stemRows.length > 0 && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-group">STEMS</div>
@@ -337,12 +345,12 @@ export function Timeline() {
               {clip.length !== 'full' && (
                 <div
                   className="grip"
-                  onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); gripDrag.current = { x: e.clientX, start: win.start }; }}
+                  onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); gripDrag.current = { x: e.clientX, start: win.start }; gripKey.current = newGestureKey(); }}
                   onPointerMove={(e) => {
                     const g = gripDrag.current; if (!g) return;
                     const raw = g.start + ((e.clientX - g.x) / width) * vp.span;
                     const start = tempo ? snapStartToBars(raw, tempo, win.duration, total) : snapClipStart(raw, win.duration, total);
-                    updateProject((p) => ({ ...p, clip: { ...p.clip, start } }));
+                    updateProject((p) => ({ ...p, clip: { ...p.clip, start } }), { key: gripKey.current, label: 'Moved clip' });
                   }}
                   onPointerUp={() => { gripDrag.current = null; }}
                   onPointerCancel={() => { gripDrag.current = null; }}

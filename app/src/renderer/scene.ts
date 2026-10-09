@@ -12,11 +12,17 @@ export function buildLayoutCommands(project: Project, ratio: Ratio, width: numbe
   const alts = usableAlternates(project);
   const text = fs.textSwapIndex > 0 && alts[fs.textSwapIndex - 1] ? { ...project.text, title: alts[fs.textSwapIndex - 1] } : project.text;
   const cols = fs.waveGain === 1 ? columns : columns.map((c) => Math.min(1, c * fs.waveGain));
-  return getLayout(project.layoutId).render({
+  const cmds = getLayout(project.layoutId).render({
     width, height, ratio,
     text, typeface: getTypeface(project.typefaceId), accent: project.accent,
     textScale: fs.textScale, position: fs.position, nudge: fs.textNudge,
     waveform: { style: project.waveformStyle, columns: cols, progress: fs.progress, thickness: 1 + (fs.waveGain - 1) * 0.5 },
     timeCurrent: formatTime(fs.clipT), timeTotal: formatTime(fs.clipDur),
   });
+  return fs.blank > 0 ? fadeCommands(cmds, 1 - fs.blank) : cmds;
+}
+
+/** Multiplies every command's alpha by k (blank point markers fade the whole layout). */
+export function fadeCommands(cmds: DrawCmd[], k: number): DrawCmd[] {
+  return cmds.map((c) => ({ ...c, alpha: (c.alpha ?? 1) * k }));
 }
