@@ -2,6 +2,7 @@ import type { BackgroundLayer } from '../renderer/renderFrame';
 import { loopLayers, type LoopLayer } from './loop';
 import type { MediaItem } from './mediaTypes';
 import { safeFrameIndex, validSourceGrid } from './sourceFps';
+import type { ExportDecodeSession } from './exportDecode';
 
 const LOOP_FADE = 0.5;
 
@@ -202,7 +203,7 @@ export function previewLayers(item: MediaItem | null, layerTime: number, playing
   return shown(item.id, out);
 }
 
-export async function exportLayers(item: MediaItem | null, layerTime: number): Promise<BackgroundLayer[]> {
+export async function exportLayers(item: MediaItem | null, layerTime: number, session: ExportDecodeSession | null = null): Promise<BackgroundLayer[]> {
   if (!item) return [];
   if (item.kind === 'image') {
     let bm = exportBitmaps.get(item.id);
@@ -215,8 +216,13 @@ export async function exportLayers(item: MediaItem | null, layerTime: number): P
     }
     return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
   }
-  const src = videoSource(item);
   const layers = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE);
+  if (session) {
+    // The fast path answers the same question (the picture for these loop layers); null means this clip seeks.
+    const fast = await session.layers(item, layers);
+    if (fast) return fast;
+  }
+  const src = videoSource(item);
   await src.frameAt(layers);
   return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
 }
