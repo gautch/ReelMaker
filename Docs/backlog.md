@@ -36,3 +36,7 @@ Decided on 2026-10-09: bugs 1-4 of the list were done as "polish batch 1"; the e
 - **Custom clip length** (15/30/60 s and full already exist; a 90 s option was judged not needed).
 - **Security checks.**
 - **Outside the app:** GitHub readme, a home page explaining the product, help docs, FAQ.
+
+## Known issue: Opera ignores the first click on some button text (2026-10-09)
+
+In Opera (Chromium 152) the Layout tab, the Restore prompt's Discard and Restore buttons do not react to a first click on their text; clicking the padding works. It works in Chrome, including a private window. The app shows no cause: real clicks in the same Chromium, with an event logger, reach the button, and no handler or overlay interferes. Treat it as an Opera feature or extension interfering. The fix list stays closed unless it shows up in other browsers; a diagnostic logger snippet is in the polish-1 investigation notes (not committed).
