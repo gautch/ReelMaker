@@ -18,6 +18,8 @@ export interface FakeOptions {
   failOnTs?: number;
   /** Chunks wait in a queue (decodeQueueSize, 'dequeue' events) and are processed one per timer tick. */
   queued?: boolean;
+  /** Outputs are delivered this many ms after the decoder releases them (a real decoder is not synchronous). */
+  latency?: number;
 }
 
 /** A VideoDecoder stand-in: outputs in presentation order on a microtask, honours reset/flush/close like WebCodecs. */
@@ -35,6 +37,7 @@ export class FakeDecoder implements DecoderLike {
   private gen = 0;
   private needKey = true;
   private readonly listeners = new Set<() => void>();
+  private readonly flushes = new Set<(e: unknown) => void>();
   constructor(private readonly output: (f: FrameLike) => void, private readonly error: (e: unknown) => void, private readonly log: FrameLog, private readonly o: FakeOptions) {
     if (o.queued) this.ondequeue = null;
   }
@@ -52,6 +55,8 @@ export class FakeDecoder implements DecoderLike {
       return;
     }
     this.accept(c.timestamp);
+    const g = this.gen;
+    queueMicrotask(() => { if (g === this.gen) for (const fn of [...this.listeners]) fn(); });
   }
   private tick(): void {
     if (this.ticking) return;
@@ -81,18 +86,38 @@ export class FakeDecoder implements DecoderLike {
   }
   private emit(ts: number): void {
     const g = this.gen;
-    queueMicrotask(() => { if (g === this.gen && this.state === 'configured') this.output(new FakeFrame(ts, this.log)); });
+    const deliver = () => { if (g === this.gen && this.state === 'configured') this.output(new FakeFrame(ts, this.log)); };
+    if (this.o.latency) setTimeout(deliver, this.o.latency);
+    else queueMicrotask(deliver);
   }
-  async flush(): Promise<void> {
+  /** Like WebCodecs: reset() and close() reject a pending flush with an AbortError. */
+  flush(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.flushes.add(reject);
+      const g = this.gen;
+      void this.drain().then(() => {
+        if (!this.flushes.delete(reject)) return;
+        if (g === this.gen) resolve();
+        else reject(new DOMException('flush aborted', 'AbortError'));
+      });
+    });
+  }
+  private async drain(): Promise<void> {
     if (this.o.silent) return new Promise<void>(() => undefined);
     while (this.pending.length) await new Promise((r) => setTimeout(r, 1));
     while (this.held.length) this.emit(this.held.shift()!);
     this.needKey = true;
+    if (this.o.latency) await new Promise((r) => setTimeout(r, this.o.latency! + 1));
     await Promise.resolve();
     await Promise.resolve();
   }
-  reset(): void { this.gen++; this.held = []; this.pending = []; this.decodeQueueSize = 0; this.resets++; this.state = 'unconfigured'; }
-  close(): void { this.gen++; this.held = []; this.pending = []; this.decodeQueueSize = 0; this.state = 'closed'; }
+  private abortFlushes(): void {
+    const pending = [...this.flushes];
+    this.flushes.clear();
+    for (const reject of pending) reject(new DOMException('flush aborted', 'AbortError'));
+  }
+  reset(): void { this.gen++; this.held = []; this.pending = []; this.decodeQueueSize = 0; this.resets++; this.state = 'unconfigured'; this.abortFlushes(); }
+  close(): void { this.gen++; this.held = []; this.pending = []; this.decodeQueueSize = 0; this.state = 'closed'; this.abortFlushes(); }
   addEventListener(_type: 'dequeue', fn: () => void): void { this.listeners.add(fn); }
   removeEventListener(_type: 'dequeue', fn: () => void): void { this.listeners.delete(fn); }
 }

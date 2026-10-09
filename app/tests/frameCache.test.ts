@@ -7,6 +7,8 @@ const CONFIG = { codec: 'avc1.640028' } as VideoDecoderConfig;
 const FAST: SlotOptions = { pollMs: 1, stallMs: 200 };
 /** A poll so long that a test relying on it would time out: whatever finishes quickly did not wait for a poll. */
 const SLOW_POLL: SlotOptions = { pollMs: 3000, stallMs: 6000 };
+/** Outputs arrive 2 ms after decode (like a real decoder); the poll is longer than that, as in the browser. */
+const LAT: SlotOptions = { pollMs: 20, stallMs: 2000 };
 function slot(index: Mp4Index, maxFrames = 48, o: FakeOptions = {}, opts: SlotOptions = FAST) {
   const env = fakeEnv(o);
   return { s: new SlotDecoder(index, CONFIG, { maxFrames }, env.deps, opts), ...env };
@@ -167,5 +169,57 @@ describe('SlotDecoder', () => {
     await expect(s.frame(0)).rejects.toThrow(/open GOP/);
     s.close();
     expect(log.open).toBe(0);
+  });
+  it('with output latency, forward play in small windows decodes every frame once and never resets', async () => {
+    const all = Array.from({ length: 120 }, (_, i) => i);
+    for (const maxFrames of [4, 10, 48]) {
+      const ix = indexFrom(all, [0, 60]);
+      const { s, log, decoders } = slot(ix, maxFrames, { latency: 2 }, LAT);
+      for (let i = 0; i < 120; i++) {
+        expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+        expect(s.held).toBeLessThanOrEqual(maxFrames);
+      }
+      expect([maxFrames, s.stats.resets, decoders[0].resets, s.stats.fed]).toEqual([maxFrames, 0, 0, 120]);
+      s.close();
+      expect(log.open).toBe(0);
+    }
+  });
+  it('with output latency, a B-frame clip plays forward without resets and backwards correctly', async () => {
+    const n = 61;
+    const order = [0];
+    for (let g = 1; g + 2 < n; g += 3) order.push(g + 2, g, g + 1);
+    const ix = indexFrom(order, [0]);
+    const fwd = slot(ix, 10, { reorder: 2, latency: 2 }, LAT);
+    for (let i = 0; i < n; i++) expect((await fwd.s.frame(i)).timestamp).toBe(ts(ix, i));
+    expect([fwd.s.stats.resets, fwd.s.stats.fed]).toEqual([0, n]);
+    const back = slot(ix, 10, { reorder: 2, latency: 2 }, LAT);
+    for (let i = n - 1; i >= 0; i--) {
+      expect((await back.s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect(back.s.held).toBeLessThanOrEqual(10);
+    }
+    fwd.s.close(); back.s.close();
+    expect(fwd.log.open + back.log.open).toBe(0);
+  });
+  it('close during a flush (the decoder aborts it) rejects with decoder closed', async () => {
+    const { s, log } = slot(linearIndex(90, 30), 8, { silent: true }, { pollMs: 1, stallMs: 5000 });
+    const p = s.frame(3);
+    while (s.stats.flushes === 0) await new Promise((r) => setTimeout(r, 1));
+    s.close();
+    await expect(p).rejects.toThrow('decoder closed');
+    expect(log.open).toBe(0);
+  });
+  it('an overlapping request on one slot is rejected and does not disturb the running one', async () => {
+    const ix = linearIndex(90, 30);
+    const { s } = slot(ix);
+    const a = s.frame(40);
+    await expect(s.frame(41)).rejects.toThrow(/busy/);
+    expect((await a).timestamp).toBe(ts(ix, 40));
+    expect((await s.frame(41)).timestamp).toBe(ts(ix, 41));
+  });
+  it('a file read that never finishes fails the slot instead of hanging', async () => {
+    const env = fakeEnv();
+    const s = new SlotDecoder(linearIndex(30, 30), CONFIG, { maxFrames: 8 }, { ...env.deps, readBytes: () => new Promise<Uint8Array>(() => undefined) }, { pollMs: 1, stallMs: 50 });
+    await expect(s.frame(0)).rejects.toThrow(/read timed out/);
+    await expect(s.frame(1)).rejects.toThrow(/read timed out/);
   });
 });

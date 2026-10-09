@@ -61,6 +61,7 @@ export class SlotDecoder {
   private expectFirstUs: number | null = null;
   private failure: Error | null = null;
   private closed = false;
+  private busy = false;
   private lastProgress = 0;
   private progressMark = 0;
   private wake: (() => void) | null = null;
@@ -84,11 +85,18 @@ export class SlotDecoder {
   /** Frames currently held. */
   get held(): number { return this.cache.size; }
 
-  /** The decoded frame for presentation index `target`. Valid until the next frame() on this slot or close(). */
+  /**
+   * The decoded frame for presentation index `target`.
+   * Ownership: the result is the cached frame itself, not a copy. It stays valid only until the next frame() on this
+   * slot or close() (either may close it), so the caller draws it before requesting this slot's next frame, or
+   * clones it. The caller never closes it. One request at a time per slot: an overlapping call rejects ('slot busy').
+   */
   async frame(target: number): Promise<FrameLike> {
     if (this.closed) throw new Error('decoder closed');
     if (this.failure) throw this.failure;
+    if (this.busy) throw new Error('slot busy: frame() called before the previous request on this slot finished');
     if (!(Number.isInteger(target) && target >= 0 && target < this.index.samples.length)) throw new Error(`no frame ${target}`);
+    this.busy = true;
     try {
       return await this.request(target);
     } catch (e) {
@@ -96,6 +104,8 @@ export class SlotDecoder {
       if (!this.failure) this.failure = asError(e);
       this.release();
       throw this.failure;
+    } finally {
+      this.busy = false;
     }
   }
 
@@ -121,7 +131,7 @@ export class SlotDecoder {
     if (this.closed) throw new Error('decoder closed');
     const f = this.cache.get(target);
     if (!f) throw new Error('frame not produced');
-    if (!backwards) await this.topUp(Math.min(this.index.samples.length - 1, this.index.samples[target].decode + LOOKAHEAD));
+    if (!backwards) await this.topUp(Math.min(this.keepCap(), this.index.samples[target].decode + LOOKAHEAD));
     if (this.closed) throw new Error('decoder closed');
     if (this.failure) throw this.failure;
     return f;
@@ -161,6 +171,23 @@ export class SlotDecoder {
     this.inFlight.clear();
     this.next = from;
     this.expectFirstUs = ptsUs(this.index.samples[this.index.decodeOrder[from]]);
+  }
+
+  /**
+   * The last decode position worth feeding for the keep range: the greatest decode position of a frame in it.
+   * Anything fed later would come out after the range and be closed on arrival.
+   */
+  private keepCap(): number {
+    let cap = -1;
+    for (let i = this.keepFrom; i <= this.keepTo; i++) cap = Math.max(cap, this.index.samples[i].decode);
+    return cap;
+  }
+
+  /** Whether one more frame fits: held frames plus fed frames still to come out inside the keep range. */
+  private room(): boolean {
+    let pending = 0;
+    for (const i of this.inFlight) if (i >= this.keepFrom && i <= this.keepTo && !this.cache.has(i)) pending++;
+    return this.cache.size + pending < this.limits.maxFrames;
   }
 
   private drop(i: number): void {
@@ -222,11 +249,17 @@ export class SlotDecoder {
     const s = this.index.samples[idx];
     const dec = this.dec;
     let data: Uint8Array;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      data = await this.deps.readBytes(s.offset, s.size);
+      data = await Promise.race([
+        this.deps.readBytes(s.offset, s.size),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`file read timed out after ${this.stallMs} ms`)), this.stallMs); }),
+      ]);
     } catch (e) {
       if (!this.failure && !this.closed) this.failure = asError(e);
       return;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
     if (this.closed || this.failure || this.next !== pos || !this.dec || this.dec !== dec) return; // reset, failed or closed while reading
     this.inFlight.add(idx);
@@ -263,27 +296,40 @@ export class SlotDecoder {
   /**
    * Feeds and waits until the target is held. A reverse block feeds the whole block and always flushes, so the
    * frames a decoder holds back for reordering come out; a forward pump flushes at once when it has fed the last
-   * sample of the clip, else once after a poll without output when it cannot feed.
+   * sample of the clip and the keep range reaches it, else once after a poll without output when it cannot feed.
+   * Forward feeding stops at the keep range's last decode position (keepCap): outputs arrive some time after
+   * decode(), and frames fed past the range would be closed on arrival and decoded again later. Past that point
+   * one chunk per poll without output is fed (the decoder is starved: it holds frames back for reordering and
+   * needs more input), up to REORDER_SLACK past feedTo, while the held window has room.
    */
   private async produce(target: number, block: boolean, feedTo: number): Promise<void> {
     const last = this.index.samples.length - 1;
     const limit = block ? feedTo : Math.min(last, feedTo + REORDER_SLACK);
+    const cap = block ? limit : this.keepCap();
     let flushed = false;
+    let starved = false;
     this.lastProgress = this.deps.now();
     while (block ? !flushed : !this.cache.has(target)) {
       if (this.closed) throw new Error('decoder closed');
       if (this.failure) throw this.failure;
       if (this.deps.now() - this.lastProgress > this.stallMs) throw new DecodeStallError();
       const dec = this.decoder();
-      // Only held frames count; the keep range (<= maxFrames wide) contains the target, so a full window holds it.
-      const room = this.cache.size < this.limits.maxFrames;
-      if (this.next !== null && this.next <= limit && room) {
+      // Held frames plus in-range frames still to come out fill the window (outputs arrive after decode()); the
+      // keep range (<= maxFrames wide) contains the target. Outputs outside the range are closed on arrival.
+      const feedable = this.next !== null && this.next <= limit;
+      const held = this.cache.size < this.limits.maxFrames;
+      const normal = feedable && this.next! <= cap && this.room();
+      if (normal || (feedable && starved && held)) {
         if (dec.decodeQueueSize > this.maxQueue) { await this.waitDequeue(dec); continue; }
-        await this.feed(this.next);
+        if (!normal) starved = false;
+        await this.feed(this.next!);
         continue;
       }
       const allFed = this.next === null || this.next > limit;
-      const atEnd = this.next !== null && this.next > last;
+      // Fed through the clip's last sample: the frames held for reordering only come out with a flush. Flush at once
+      // when the keep range reaches the end (nothing a flush releases is lost); otherwise outputs may still be on
+      // their way, so the poll below runs first and flushes if none arrives.
+      const atEnd = this.next !== null && this.next > last && this.keepTo >= last;
       if (!flushed && (block || atEnd)) {
         flushed = true;
         await this.flush(dec);
@@ -293,7 +339,8 @@ export class SlotDecoder {
       const mark = this.progressMark;
       await this.waitProgress();
       if (this.progressMark !== mark) continue;
-      if (!flushed && (allFed || !room)) {
+      if (feedable && held && !block) { starved = true; continue; }
+      if (!flushed && (allFed || !held)) {
         flushed = true;
         await this.flush(dec);
       }
@@ -306,7 +353,7 @@ export class SlotDecoder {
     const dec = this.dec;
     if (!dec) return;
     while (!this.closed && !this.failure && this.dec === dec && this.next !== null && this.next <= feedTo
-      && dec.decodeQueueSize <= this.maxQueue && this.cache.size < this.limits.maxFrames) {
+      && dec.decodeQueueSize <= this.maxQueue && this.room()) {
       await this.feed(this.next);
     }
   }
