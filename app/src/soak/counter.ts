@@ -165,3 +165,20 @@ export function summarizeRows(rows: readonly CompareRow[], madLimit = 6): Compar
     unreadable, pictureDiffers, meanMad: rows.length ? sum / rows.length : 0, maxMad: max, firstDiffs, firstFastWrong,
   };
 }
+
+export interface ScenarioResult { name: string; checked: boolean; wrong: number; unidentified: number }
+export interface Verdict { kind: 'PASS' | 'FAIL' | 'INCONCLUSIVE'; text: string }
+
+/**
+ * PASS only when every scenario was checked on the fast path with nothing wrong and nothing unidentified. A wrong or
+ * unidentified fast frame is a FAIL. Scenarios that fell back to the seek path were not checked: INCONCLUSIVE.
+ */
+export function overallVerdict(results: readonly ScenarioResult[]): Verdict {
+  const bad = results.filter((r) => r.checked && (r.wrong > 0 || r.unidentified > 0));
+  if (bad.length) return { kind: 'FAIL', text: `OVERALL: FAIL (${bad.length} scenario${bad.length === 1 ? '' : 's'}: ${bad.map((r) => r.name).join(', ')})` };
+  const skipped = results.filter((r) => !r.checked);
+  if (skipped.length || !results.length) {
+    return { kind: 'INCONCLUSIVE', text: `OVERALL: INCONCLUSIVE (${skipped.length} scenario${skipped.length === 1 ? '' : 's'} not checked: ${skipped.map((r) => r.name).join(', ') || 'none ran'})` };
+  }
+  return { kind: 'PASS', text: 'OVERALL: PASS (the fast path showed the true frame in every scenario)' };
+}

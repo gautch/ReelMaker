@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { counterBits, counterCells, heapTrend, matchFrame, meanAbsDiff, nearKeyframe, onFrameStart, readCounter, summarizeRows, trueFrame, type CompareRow } from '../src/soak/counter';
+import { counterBits, counterCells, heapTrend, matchFrame, meanAbsDiff, nearKeyframe, onFrameStart, readCounter, summarizeRows, trueFrame, overallVerdict, type CompareRow } from '../src/soak/counter';
 
 function paint(n: number | null, w = 320, h = 180, noise = 0): Uint8ClampedArray {
   const px = new Uint8ClampedArray(w * h * 4).fill(128);
@@ -117,5 +117,28 @@ describe('true frame, keyframe neighbourhood, matching and heap trend', () => {
     const h = heapTrend([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 100]);
     expect(h).toMatchObject({ start: 10, peak: 190, end: 100, firstMean: 15, lastMean: 145 });
     expect(heapTrend([])).toBeNull();
+  });
+});
+
+describe('overall verdict', () => {
+  const ok = (name: string) => ({ name, checked: true, wrong: 0, unidentified: 0 });
+  it('passes only when every scenario was checked on the fast path with nothing wrong or unidentified', () => {
+    expect(overallVerdict([ok('a'), ok('b')])).toMatchObject({ kind: 'PASS' });
+    expect(overallVerdict([ok('a'), ok('b')]).text).toMatch(/^OVERALL: PASS/);
+  });
+  it('is inconclusive when some scenarios fell back to the seek path', () => {
+    const v = overallVerdict([ok('a'), { name: 'b', checked: false, wrong: 0, unidentified: 0 }, { name: 'c', checked: false, wrong: 0, unidentified: 0 }]);
+    expect(v.kind).toBe('INCONCLUSIVE');
+    expect(v.text).toBe('OVERALL: INCONCLUSIVE (2 scenarios not checked: b, c)');
+  });
+  it('fails when the fast path showed a wrong or unidentified frame, even if others were not checked', () => {
+    expect(overallVerdict([{ name: 'a', checked: true, wrong: 2, unidentified: 0 }, { name: 'b', checked: false, wrong: 0, unidentified: 0 }]).kind).toBe('FAIL');
+    const v = overallVerdict([{ name: 'a', checked: true, wrong: 0, unidentified: 1 }]);
+    expect(v.kind).toBe('FAIL');
+    expect(v.text).toContain('a');
+  });
+  it('a single not-checked scenario uses the singular and an empty list is inconclusive', () => {
+    expect(overallVerdict([{ name: 'x', checked: false, wrong: 0, unidentified: 0 }]).text).toBe('OVERALL: INCONCLUSIVE (1 scenario not checked: x)');
+    expect(overallVerdict([]).kind).toBe('INCONCLUSIVE');
   });
 });

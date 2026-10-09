@@ -25,7 +25,7 @@ import { canvasSize } from '../model/ratio';
 import { defaultProject, type Project, type Ratio } from '../model/types';
 import { renderFrame, type BackgroundLayer } from '../renderer/renderFrame';
 import { useStore, type AudioState } from '../state/store';
-import { counterCells, heapTrend, matchFrame, meanAbsDiff, nearKeyframe, onFrameStart, readCounter, summarizeRows, trueFrame, type CompareRow, type HeapTrend } from './counter';
+import { counterCells, heapTrend, matchFrame, meanAbsDiff, nearKeyframe, onFrameStart, readCounter, summarizeRows, trueFrame, overallVerdict, type CompareRow, type ScenarioResult, type HeapTrend } from './counter';
 import { makeCounterClip } from './counterClip';
 import { createCountingDir, type DirLike } from './sink';
 import { trendSummary, type FrameSample } from './trend';
@@ -241,7 +241,7 @@ async function runPass(steps: Step[], clips: Clip[], session: ExportDecodeSessio
 const heapText = (h: HeapTrend | null) => (h ? `start ${mb(h.start)} peak ${mb(h.peak)} end ${mb(h.end)} MB (first tenth ${mb(h.firstMean)}, last tenth ${mb(h.lastMean)})` : 'n/a');
 
 /** Runs both passes and prints the result; returns whether the fast path showed the true frame everywhere. */
-async function compareScenario(name: string, steps: Step[], clips: Clip[]): Promise<boolean> {
+async function compareScenario(name: string, steps: Step[], clips: Clip[]): Promise<ScenarioResult> {
   const seek = await runPass(steps, clips, null, `${name} (seek)`);
   const session = new ExportDecodeSession('auto', browserDecodeEnv());
   let fast: PassResult;
@@ -272,7 +272,7 @@ async function compareScenario(name: string, steps: Step[], clips: Clip[]): Prom
   }
   for (const d of s.firstFastWrong) log(`  FAST WRONG step ${d.frame} t ${d.t.toFixed(4)}: true ${JSON.stringify(d.trueIdx)} fast ${JSON.stringify(d.fastIdx)} seek ${JSON.stringify(d.seekIdx)}`);
   for (const d of s.firstDiffs) log(`  seek differs step ${d.frame} t ${d.t.toFixed(4)}: true ${JSON.stringify(d.trueIdx)} seek ${JSON.stringify(d.seekIdx)} fast ${JSON.stringify(d.fastIdx)} near keyframe ${JSON.stringify(d.nearKey)} on frame start ${JSON.stringify(d.onBoundary)}`);
-  return !usedFast || s.pass;
+  return { name, checked: usedFast, wrong: s.fastWrong, unidentified: s.fastUnreadable };
 }
 
 // ---- buttons -----------------------------------------------------------------------------------------------------
@@ -305,14 +305,14 @@ async function generated(o: ReturnType<typeof inputs>, withB: boolean): Promise<
   return { files, bNote };
 }
 
-let failures = 0;
+let results: ScenarioResult[] = [];
 async function scenario(name: string, steps: Step[], clips: Clip[]): Promise<void> {
-  if (!(await compareScenario(name, steps, clips))) failures++;
+  results.push(await compareScenario(name, steps, clips));
 }
 
 async function runCompare(): Promise<void> {
   out.textContent = '';
-  failures = 0;
+  results = [];
   const o = inputs();
   log(`Song ${o.songSec} s at ${o.fps} fps; clips ${o.clipFps} fps, keyframe every ${o.keySec} s${o.moovAtEnd ? ', header at the end' : ''}`);
   const { files, bNote } = await generated(o, o.bFrames);
@@ -335,7 +335,7 @@ async function runCompare(): Promise<void> {
       await scenario('B-frames: jumps onto and just before keyframes', probeSteps(c), clips);
     }
     log('');
-    log(failures === 0 ? 'OVERALL: PASS (the fast path showed the true frame in every scenario)' : `OVERALL: FAIL (${failures} scenarios)`);
+    log(overallVerdict(results).text);
   } finally {
     freeClips(clips);
     status.textContent = 'Done.';
@@ -344,7 +344,7 @@ async function runCompare(): Promise<void> {
 
 async function runOwn(): Promise<void> {
   out.textContent = '';
-  failures = 0;
+  results = [];
   const o = inputs();
   if (!o.own) { log('Choose an MP4 first.'); return; }
   log(`Your clip: ${o.own.name}; song ${o.songSec} s at ${o.fps} fps. Read locally; nothing is uploaded.`);
@@ -360,7 +360,8 @@ async function runOwn(): Promise<void> {
     await scenario('reversed every 2 bars', projectSteps(PROJECTS[1].project(a.item.id, a.item.id), [a.item], o.songSec, o.fps), clips);
     if (a.info) await scenario('jumps onto and just before keyframes, then random jumps', probeSteps(a), clips);
     log('');
-    log(failures === 0 ? 'OVERALL: PASS (the fast path showed the true frame on your clip)' : `OVERALL: FAIL (${failures} scenarios) - please share this output`);
+    const v = overallVerdict(results);
+    log(v.kind === 'PASS' ? 'OVERALL: PASS (the fast path showed the true frame on your clip)' : `${v.text} - please share this output`);
   } finally {
     freeClips(clips);
     status.textContent = 'Done.';
