@@ -1,8 +1,8 @@
 import { evictions, keepOutput, LOOKAHEAD, movesBackwards, planRequest, type WindowLimits } from './decodePlan';
 import { ptsUs, type IndexedSample, type Mp4Index } from './fastDecode';
 
-/** The part of a VideoFrame the cache needs (fakes in tests). */
-export interface FrameLike { readonly timestamp: number; close(): void }
+/** The part of a VideoFrame the cache and the export need (fakes in tests). */
+export interface FrameLike { readonly timestamp: number; readonly displayWidth?: number; readonly displayHeight?: number; close(): void }
 
 /** The part of a VideoDecoder the cache needs (fakes in tests). */
 export interface DecoderLike {

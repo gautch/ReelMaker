@@ -29,6 +29,9 @@ export function browserDecodeEnv(): DecodeEnv {
       const ix = index!;
       const config: VideoDecoderConfig = {
         codec: ix.codec, codedWidth: ix.codedWidth, codedHeight: ix.codedHeight, description: ix.description!,
+        // The track's display size (equal to the item size, see qualifyClip) sets the frames' display aspect, so a
+        // non-square pixel aspect shows like the video element does.
+        displayAspectWidth: ix.displayWidth, displayAspectHeight: ix.displayHeight,
         hardwareAcceleration: DECODE_HW, optimizeForLatency: false,
       };
       const support = await VideoDecoder.isConfigSupported(config).catch(() => null);

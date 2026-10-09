@@ -8,7 +8,7 @@ Decisions made with the user: decode with WebCodecs; read the file with `mp4box.
 
 ## Goals
 
-- A full-song export with video backgrounds runs well under real time instead of about 11x, with the same frames chosen as the seek path.
+- A full-song export with video backgrounds runs well under real time instead of about 11x, with the true source frame for every export frame (the seek path's frame, except at most one source frame next to a keyframe; see Choosing the frame).
 - Memory stays flat however long the song is.
 - Nothing that renders today stops rendering: any clip the fast path cannot handle uses the seek path.
 - The user sees which path ran for each clip.
@@ -29,7 +29,9 @@ WebM, HEVC or other codecs (they fall back), a faster preview, exporting audio f
 
 ### Choosing the frame
 
-The frame for source time `t` is the sample with the greatest presentation time `<= t` (the frame a video element shows at that time), with `t` clamped into the clip's in/out range. This pure function (`frameIndexAt(samples, t)`) is unit tested, including out-of-order storage, the first and last frame, and times exactly on a frame boundary.
+The frame for source time `t` is the true frame by presentation time: the sample with the greatest presentation time `<= t` (within a microsecond), with `t` clamped into the clip's in/out range. This pure function (`frameIndexAt(samples, t)`) is unit tested, including out-of-order storage, the first and last frame, and times exactly on a frame boundary.
+
+This is the frame a video element shows at `t` almost everywhere. The exception (measured in Chrome during Task 5): Chrome rounds a seek time to the track's timescale and starts decoding at the last keyframe at or before that tick, so for `t` within half a timescale tick before a keyframe the element shows the keyframe, one source frame early. With mp4-muxer files the timescale is the frame rate, so that is the last half frame before each keyframe; with common camera timescales (600, 15360, 90000) it is under a millisecond. The seek path is not a stable reference there either (its grid-based seek skip can keep the earlier frame where a fresh seek shows the keyframe). Decision: the fast path does not copy this quirk; it shows the true frame.
 
 ### Decoding and the cache
 
@@ -44,7 +46,7 @@ The frame for source time `t` is the sample with the greatest presentation time 
 
 ### Same picture as the seek path
 
-Frame choice is defined above; colour conversion is the browser's own `drawImage(VideoFrame)`. Small rounding differences from the video-element path are possible and acceptable; a different frame is not. Verified by a side-by-side export on the user's footage and a pixel diff (see Testing).
+Frame choice is defined above; colour conversion is the browser's own `drawImage(VideoFrame)`, measured in the frame's own display size (the decoder is configured with the track's display aspect). Small colour rounding differences from the video-element path are possible and acceptable. Equivalence checks: the fast path's frame must equal the true frame by presentation time exactly, and must be within one source frame of what the seek path shows, with any such difference only within half a timescale tick before a keyframe (the count of differing frames is reported). Verified by a side-by-side export on the user's footage and a pixel diff (see Testing).
 
 ### Reporting
 

@@ -59,7 +59,12 @@ export class ExportDecodeSession {
     this.trimLive(item.id);
     try {
       const frames = await video.frames(layers);
-      return layers.map((l, k) => ({ source: frames[k] as unknown as VideoFrame, width: item.width, height: item.height, alpha: l.alpha }));
+      // drawImage measures a VideoFrame in its display size, so the cover/crop maths use the frame's own size (it can
+      // differ from the item size, e.g. by rounding of a non-square pixel aspect); the item size is the fallback.
+      return layers.map((l, k) => {
+        const f = frames[k];
+        return { source: f as unknown as VideoFrame, width: f.displayWidth || item.width, height: f.displayHeight || item.height, alpha: l.alpha };
+      });
     } catch (err) {
       video.release();
       e.video = null;

@@ -1,5 +1,5 @@
 import { windowLimits } from './decodePlan';
-import { seekFrameIndex, type Mp4Index } from './fastDecode';
+import { frameIndexAt, type Mp4Index } from './fastDecode';
 import { SlotDecoder, type DecodeDeps, type FrameLike, type SlotOptions } from './frameCache';
 import type { LoopLayer } from './loop';
 import type { MediaItem } from './mediaTypes';
@@ -16,9 +16,13 @@ export class DecodedVideo {
     private readonly opts: SlotOptions = {},
   ) {}
 
-  /** The source frame each layer shows: the same media time as the seek path (mediaTimeFor), then seekFrameIndex. */
+  /**
+   * The source frame each layer shows: the same media time as the seek path (mediaTimeFor), then the true frame by
+   * presentation time (frameIndexAt). Next to a keyframe the seek path may show the keyframe one frame early (Chrome
+   * rounds seek times to the track timescale); the true frame is the intended picture.
+   */
   targets(layers: readonly LoopLayer[]): number[] {
-    return layers.map((l) => seekFrameIndex(this.index, mediaTimeFor(this.item, l.time)));
+    return layers.map((l) => frameIndexAt(this.index.samples, mediaTimeFor(this.item, l.time)));
   }
 
   async frames(layers: readonly LoopLayer[]): Promise<FrameLike[]> {

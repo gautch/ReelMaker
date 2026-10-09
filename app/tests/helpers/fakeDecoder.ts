@@ -5,7 +5,12 @@ export interface FrameLog { open: number; created: number }
 
 export class FakeFrame implements FrameLike {
   closed = false;
-  constructor(readonly timestamp: number, private readonly log: FrameLog) { log.open++; log.created++; }
+  readonly displayWidth?: number;
+  readonly displayHeight?: number;
+  constructor(readonly timestamp: number, private readonly log: FrameLog, display?: readonly [number, number]) {
+    log.open++; log.created++;
+    if (display) [this.displayWidth, this.displayHeight] = display;
+  }
   close(): void { if (!this.closed) { this.closed = true; this.log.open--; } }
 }
 
@@ -22,6 +27,8 @@ export interface FakeOptions {
   latency?: number;
   /** Every output released until the timer fires is delivered in one timer callback (latency ms, default 1). */
   burst?: boolean;
+  /** Frames report this display size (displayWidth, displayHeight); default none. */
+  display?: readonly [number, number];
 }
 
 /** A VideoDecoder stand-in: outputs in presentation order on a microtask, honours reset/flush/close like WebCodecs. */
@@ -95,11 +102,11 @@ export class FakeDecoder implements DecoderLike {
       setTimeout(() => {
         const all = this.burstTs;
         this.burstTs = [];
-        for (const b of all) if (b.g === this.gen && this.state === 'configured') this.output(new FakeFrame(b.ts, this.log));
+        for (const b of all) if (b.g === this.gen && this.state === 'configured') this.output(new FakeFrame(b.ts, this.log, this.o.display));
       }, this.o.latency ?? 1);
       return;
     }
-    const deliver = () => { if (g === this.gen && this.state === 'configured') this.output(new FakeFrame(ts, this.log)); };
+    const deliver = () => { if (g === this.gen && this.state === 'configured') this.output(new FakeFrame(ts, this.log, this.o.display)); };
     if (this.o.latency) setTimeout(deliver, this.o.latency);
     else queueMicrotask(deliver);
   }
@@ -153,7 +160,7 @@ export function indexFrom(order: number[], keys: number[], fps = 30): Mp4Index {
   return {
     codec: 'avc1.640028', codedWidth: 640, codedHeight: 360, displayWidth: 640, displayHeight: 360,
     rotated: false, fragmented: false, editListOk: true, description: new Uint8Array([1, 100, 0, 40, 255, 225, 0]),
-    timescale: fps, samples, decodeOrder,
+    samples, decodeOrder,
   };
 }
 

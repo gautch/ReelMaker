@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { DecodedVideo } from '../src/media/decodedVideo';
 import { ExportDecodeSession, type DecodeEnv } from '../src/media/exportDecode';
 import { ptsUs, SEEK_SELECTED, type ClipDecode } from '../src/media/fastDecode';
 import type { MediaItem } from '../src/media/mediaTypes';
-import { exportLayers } from '../src/media/sources';
+import { exportLayers, releaseMedia } from '../src/media/sources';
 import { fakeEnv, linearIndex, type FakeOptions } from './helpers/fakeDecoder';
 
 const CONFIG = { codec: 'avc1.640028' } as VideoDecoderConfig;
@@ -36,11 +36,11 @@ describe('DecodedVideo', () => {
     expect(new DecodedVideo(item('a', { inPoint: 0.5 }), IX, CONFIG, () => fakeEnv().deps).targets(at(1))).toEqual([45]);
     expect(v.targets(at(5))).toEqual([89]);
   });
-  it('picks the frame the seek path shows just before a keyframe (seek time rounded to the timescale)', () => {
+  it('picks the true frame by presentation time, also just before a keyframe', () => {
     const v = new DecodedVideo(item('a'), IX, CONFIG, () => fakeEnv().deps);
-    expect(v.targets(at(29.5 / 30))).toEqual([30]);
-    expect(v.targets(at(28.5 / 30))).toEqual([28]);
-    expect(v.targets(at(29.4 / 30))).toEqual([29]);
+    expect(v.targets(at(29.5 / 30))).toEqual([29]);
+    expect(v.targets(at(29.99 / 30))).toEqual([29]);
+    expect(v.targets(at(30 / 30))).toEqual([30]);
   });
 });
 
@@ -114,6 +114,45 @@ describe('ExportDecodeSession', () => {
     expect(s.report().every((c) => c.fast)).toBe(true);
     s.close();
   });
+  it('layers carry the decoded frame own display size (drawImage measures a VideoFrame in it)', async () => {
+    const { e } = env({ display: [642, 360] });
+    const s = new ExportDecodeSession('auto', e);
+    const r = await s.layers(item('a'), at(1));
+    expect(r![0]).toMatchObject({ width: 642, height: 360, alpha: 1 });
+    s.close();
+  });
+  it('a failure on the crossfade second slot after the first succeeded seeks both layers and closes every frame', async () => {
+    const { e, fake } = env({ failOnTs: ptsUs(IX.samples[3]) });
+    const s = new ExportDecodeSession('auto', e);
+    // Slot 0 decodes from keyframe 60 to frame 87; slot 1 decodes 0..3 and fails on frame 3.
+    expect(await s.layers(item('a'), [{ time: 2.9, alpha: 1, slot: 0 }, { time: 0.1, alpha: 0.2, slot: 1 }])).toBeNull();
+    expect(fake.decoders).toHaveLength(2);
+    expect(fake.log.open).toBe(0);
+    expect(s.report()[0]).toMatchObject({ fast: false });
+    expect(s.report()[0].reason).toMatch(/^decoder failed \(/);
+    expect(await s.layers(item('a'), [{ time: 2.95, alpha: 1, slot: 0 }, { time: 0.15, alpha: 0.3, slot: 1 }])).toBeNull();
+    expect(fake.log.open).toBe(0);
+  });
+  it('the least recently used clip released by the limit closes all its frames and its decoder', async () => {
+    const fakes: Record<string, ReturnType<typeof fakeEnv>> = {};
+    const e: DecodeEnv = {
+      async prepare(it) {
+        const f = (fakes[it.id] = fakeEnv());
+        return new DecodedVideo(it, IX, CONFIG, () => f.deps, { pollMs: 1, stallMs: 200 });
+      },
+    };
+    const s = new ExportDecodeSession('auto', e);
+    await s.layers(item('a'), at(0));
+    await s.layers(item('b'), at(0));
+    expect(fakes.a.log.open).toBeGreaterThan(0);
+    await s.layers(item('c'), at(0));
+    expect(fakes.a.log.open).toBe(0);
+    expect(fakes.a.decoders.every((d) => d.state === 'closed')).toBe(true);
+    expect(fakes.b.log.open).toBeGreaterThan(0);
+    expect(fakes.c.log.open).toBeGreaterThan(0);
+    s.close();
+    expect(Object.values(fakes).map((f) => f.log.open)).toEqual([0, 0, 0]);
+  });
   it('close releases every frame and later requests use the seek path', async () => {
     const { e, fake } = env();
     const s = new ExportDecodeSession('auto', e);
@@ -131,5 +170,23 @@ describe('exportLayers with a session', () => {
     const r = await exportLayers(item('a'), 1, s);
     expect(tsOf(r)).toEqual([ptsUs(IX.samples[30])]);
     s.close();
+  });
+  it('falls through to the seek path element when the session answers null', async () => {
+    const el = {
+      paused: true, currentTime: 0, readyState: 2, seeking: false, src: '',
+      pause() {}, play: async () => undefined, removeAttribute() {}, load() {}, addEventListener() {}, removeEventListener() {},
+    };
+    vi.stubGlobal('document', { createElement: () => el });
+    try {
+      const { e, prepared } = env({}, { fall: 'codec hevc' });
+      const s = new ExportDecodeSession('auto', e);
+      const r = await exportLayers(item('fall'), 0, s);
+      expect(r).toEqual([{ source: el, width: 640, height: 360, alpha: 1 }]);
+      expect(prepared).toHaveLength(0);
+      expect(s.report()[0]).toMatchObject({ fast: false, reason: 'codec hevc' });
+    } finally {
+      releaseMedia('fall');
+      vi.unstubAllGlobals();
+    }
   });
 });
