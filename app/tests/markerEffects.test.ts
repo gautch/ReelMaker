@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { frameState } from '../src/engine/frameState';
 import { defaultProject, type Mapping, type Project } from '../src/model/types';
 import type { Marker, PointAction, RangeState } from '../src/model/markers';
-import { nextLineCount, POINT_RECIPES, pulseTimes, RANGE_RECIPES, rangeWeight } from '../src/reaction/markerEffects';
+import { fadeProgress, nextLineCount, POINT_RECIPES, pulseTimes, RANGE_RECIPES, rangeWeight } from '../src/reaction/markerEffects';
 import { DIAL_LIMIT, reactionAt } from '../src/reaction/evaluate';
 import { buildLayoutCommands, fadeCommands } from '../src/renderer/scene';
 import type { AnalysisResult } from '../src/analysis/types';
@@ -25,11 +25,15 @@ describe('recipe table', () => {
       flash: { peak: 0.6, span: 0.25 }, punch: { peak: DIAL_LIMIT.zoom, span: 0.3 }, blank: { peak: 1, span: 0.3 },
       'next-line': { peak: 0, span: 0 }, cut: { peak: 0, span: 0 },
     });
-    expect(RANGE_RECIPES.breakdown).toEqual({ darkenAdd: 0.25, zoomAdd: 0, waveMul: 0.5, textMul: 0.9, black: 0, freeze: 0 });
-    expect(RANGE_RECIPES.drop).toEqual({ darkenAdd: -0.15, zoomAdd: 0.04, waveMul: 1, textMul: 1.1, black: 0, freeze: 0 });
-    expect(RANGE_RECIPES.blackout).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, freeze: 0 });
-    expect(RANGE_RECIPES.freeze).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, freeze: 1 });
-    expect(RANGE_RECIPES.spotlight).toEqual({ darkenAdd: 0.2, zoomAdd: 0, waveMul: 1.3, textMul: 1.2, black: 0, freeze: 0 });
+    expect(RANGE_RECIPES.breakdown).toEqual({ darkenAdd: 0.25, zoomAdd: 0, waveMul: 0.5, textMul: 0.9, black: 0, white: 0, freeze: 0 });
+    expect(RANGE_RECIPES.drop).toEqual({ darkenAdd: -0.15, zoomAdd: 0.04, waveMul: 1, textMul: 1.1, black: 0, white: 0, freeze: 0 });
+    expect(RANGE_RECIPES.blackout).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0 });
+    expect(RANGE_RECIPES.freeze).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 0, freeze: 1 });
+    expect(RANGE_RECIPES.spotlight).toEqual({ darkenAdd: 0.2, zoomAdd: 0, waveMul: 1.3, textMul: 1.2, black: 0, white: 0, freeze: 0 });
+    expect(RANGE_RECIPES['fade-to-black']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0, fade: 'in' });
+    expect(RANGE_RECIPES['fade-from-black']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 1, white: 0, freeze: 0, fade: 'out' });
+    expect(RANGE_RECIPES['fade-to-white']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'in' });
+    expect(RANGE_RECIPES['fade-from-white']).toEqual({ darkenAdd: 0, zoomAdd: 0, waveMul: 1, textMul: 1, black: 0, white: 1, freeze: 0, fade: 'out' });
   });
 });
 
@@ -91,6 +95,48 @@ describe('ranges', () => {
     expect(fs(p, 13).darken).toBeCloseTo(0.2, 9);
     expect(fs(p, 12.0625).darken).toBeCloseTo(0.6375, 9);
     expect(fs(p, 15).darken).toBeCloseTo(1, 9);
+  });
+});
+
+describe('fade ranges (added after user testing)', () => {
+  const at = (state: RangeState, t: number) => fs(withMarkers([rg(10, 14, state)]), t);
+  it('progress runs 0 to 1 across the range with no edge ramp', () => {
+    const r = rg(10, 14, 'fade-to-black');
+    if (r.kind !== 'range') throw new Error('range');
+    expect(fadeProgress(r, 10)).toBe(0);
+    expect(fadeProgress(r, 12)).toBe(0.5);
+    expect(fadeProgress(r, 14)).toBe(1);
+    expect(fadeProgress(r, 9)).toBe(0);
+    expect(fadeProgress(r, 20)).toBe(1);
+  });
+  it('fade to black lerps the final darken to 1 by progress', () => {
+    expect(at('fade-to-black', 10).darken).toBeCloseTo(0.35, 9);
+    expect(at('fade-to-black', 12).darken).toBeCloseTo(0.675, 9);
+    expect(at('fade-to-black', 14 - 1e-9).darken).toBeCloseTo(1, 6);
+  });
+  it('fade from black starts at exactly 1 and lands on the final darken', () => {
+    expect(at('fade-from-black', 10).darken).toBe(1);
+    expect(at('fade-from-black', 12).darken).toBeCloseTo(0.675, 9);
+    expect(at('fade-from-black', 14 - 1e-9).darken).toBeCloseTo(0.35, 6);
+  });
+  it('fade to white drives the white overlay past the flash limit to 1; fade from white starts at exactly 1', () => {
+    expect(at('fade-to-white', 10).flash).toBe(0);
+    expect(at('fade-to-white', 12).flash).toBeCloseTo(0.5, 9);
+    expect(at('fade-to-white', 14 - 1e-9).flash).toBeCloseTo(1, 6);
+    expect(at('fade-to-white', 13.9).flash).toBeGreaterThan(DIAL_LIMIT.flash);
+    expect(at('fade-from-white', 10).flash).toBe(1);
+    expect(at('fade-from-white', 12).flash).toBeCloseTo(0.5, 9);
+  });
+  it('combines with a flash by max, not sum', () => {
+    expect(fs(withMarkers([rg(10, 14, 'fade-to-white'), pt(12, 'flash')]), 12).flash).toBeCloseTo(0.6, 9);
+    expect(fs(withMarkers([rg(10, 14, 'fade-to-white'), pt(13.2, 'flash')]), 13.2).flash).toBeCloseTo(0.8, 9);
+  });
+  it('does nothing outside the range and leaves text and waveform alone', () => {
+    for (const s of ['fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white'] as RangeState[]) {
+      expect(at(s, 9.99)).toEqual(fs(base, 9.99));
+      expect(at(s, 14)).toEqual(fs(base, 14));
+      expect(at(s, 12)).toMatchObject({ textScale: 1, waveGain: 1, zoom: 0, blank: 0 });
+    }
   });
 });
 

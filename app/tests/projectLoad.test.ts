@@ -305,7 +305,12 @@ describe('markers in projects', () => {
   it('the enum lists cover every marker kind, action and state', () => {
     expect([...MARKER_KINDS]).toEqual(['point', 'range', 'section']);
     expect([...POINT_ACTIONS]).toEqual(['flash', 'cut', 'punch', 'next-line', 'blank']);
-    expect([...RANGE_STATES]).toEqual(['breakdown', 'drop', 'blackout', 'freeze', 'spotlight']);
+    expect([...RANGE_STATES]).toEqual(['breakdown', 'drop', 'blackout', 'freeze', 'spotlight', 'fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white']);
+  });
+  it('accepts the fade range states and drops unknown states', () => {
+    const states = ['fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white', 'fade-to-grey'];
+    const out = sanitizeProject({ markers: states.map((state, i) => ({ id: `k${i + 1}`, kind: 'range', t: i * 10, end: i * 10 + 4, state })) }, new Set()).markers;
+    expect(out.map((m) => (m.kind === 'range' ? m.state : m.kind))).toEqual(states.slice(0, 4));
   });
 });
 

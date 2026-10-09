@@ -7,7 +7,10 @@ export const MARKER_TYPES: { id: MarkerTypeId; label: string }[] = [
   { id: 'blank', label: 'Blank' }, { id: 'section', label: 'Section' }, { id: 'range', label: 'Range' },
 ];
 export const POINT_LABEL: Record<PointAction, string> = { flash: 'Flash', cut: 'Cut', punch: 'Punch', 'next-line': 'Next line', blank: 'Blank' };
-export const RANGE_LABEL: Record<RangeState, string> = { breakdown: 'Breakdown', drop: 'Drop', blackout: 'Blackout', freeze: 'Freeze', spotlight: 'Spotlight' };
+export const RANGE_LABEL: Record<RangeState, string> = {
+  breakdown: 'Breakdown', drop: 'Drop', blackout: 'Blackout', freeze: 'Freeze', spotlight: 'Spotlight',
+  'fade-to-black': 'Fade to black', 'fade-from-black': 'Fade from black', 'fade-to-white': 'Fade to white', 'fade-from-white': 'Fade from white',
+};
 /** Existing tokens only: one colour per point action. */
 export const POINT_COLOR: Record<PointAction, string> = {
   flash: '--color-gold', cut: '--viz-marker-point', punch: '--color-black', 'next-line': '--color-info', blank: '--color-grey-400',

@@ -31,7 +31,8 @@ export function frameState(t: number, project: Project, ratio: Ratio, trackDurat
     t, clipStart, clipDur, clipT, progress: clipDur > 0 ? clipT / clipDur : 0,
     darken: darken0 + (1 - darken0) * L.black, textScale: clamp(d.textScale * L.textMul + live * mod.deltas.textScale, 0.5, 2),
     position: d.position, focus: d.focus,
-    flash: clamp(live * (mod.deltas.flash + e.flash), 0, DIAL_LIMIT.flash), zoom: clamp(L.zoomAdd + live * (mod.deltas.zoom + e.zoom), 0, DIAL_LIMIT.zoom),
+    // a white fade range may reach pure white (past the Flash limit) and combines with the flash by max
+    flash: Math.max(clamp(live * (mod.deltas.flash + e.flash), 0, DIAL_LIMIT.flash), clamp(L.white, 0, 1)), zoom: clamp(L.zoomAdd + live * (mod.deltas.zoom + e.zoom), 0, DIAL_LIMIT.zoom),
     waveGain: clamp(L.waveMul + live * mod.deltas.waveGain, 0.5, 2), textSwapIndex: mod.textSwapIndex,
     textNudge: clamp(live * mod.deltas.textNudge, 0, DIAL_LIMIT.textNudge),
     blank: clamp(live * e.blank, 0, 1),

@@ -2,7 +2,7 @@ import { barLength, beatLength, nearestBar } from '../analysis/tempoMath';
 import type { Tempo } from './types';
 
 export type PointAction = 'flash' | 'cut' | 'punch' | 'next-line' | 'blank';
-export type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight';
+export type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight' | 'fade-to-black' | 'fade-from-black' | 'fade-to-white' | 'fade-from-white';
 export interface PointMarker { id: string; kind: 'point'; t: number; action: PointAction }
 export interface RangeMarker { id: string; kind: 'range'; t: number; end: number; state: RangeState }
 export interface SectionMarker { id: string; kind: 'section'; t: number; label: string }
@@ -11,7 +11,7 @@ export type MarkerKind = Marker['kind'];
 export type MarkerDraft = Omit<PointMarker, 'id'> | Omit<RangeMarker, 'id'> | Omit<SectionMarker, 'id'>;
 
 export const POINT_ACTIONS = ['flash', 'cut', 'punch', 'next-line', 'blank'] as const satisfies readonly PointAction[];
-export const RANGE_STATES = ['breakdown', 'drop', 'blackout', 'freeze', 'spotlight'] as const satisfies readonly RangeState[];
+export const RANGE_STATES = ['breakdown', 'drop', 'blackout', 'freeze', 'spotlight', 'fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white'] as const satisfies readonly RangeState[];
 export const MARKER_KINDS = ['point', 'range', 'section'] as const satisfies readonly MarkerKind[];
 
 /** Markers of the same kind closer than this (seconds) are merged on placement. */

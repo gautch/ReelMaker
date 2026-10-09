@@ -24,7 +24,8 @@ Free-form dial overrides in ranges, section looks and blending between them (3c-
 
 ```ts
 type PointAction = 'flash' | 'cut' | 'punch' | 'next-line' | 'blank';
-type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight';
+type RangeState = 'breakdown' | 'drop' | 'blackout' | 'freeze' | 'spotlight'
+  | 'fade-to-black' | 'fade-from-black' | 'fade-to-white' | 'fade-from-white'; // fades added after user testing
 type Marker =
   | { id: string; kind: 'point'; t: number; action: PointAction }
   | { id: string; kind: 'range'; t: number; end: number; state: RangeState }
@@ -55,6 +56,12 @@ Range states: weight `w(t)` ramps 0 to 1 over a quarter beat after the start and
 | Blackout | Darken forced to 1 |
 | Freeze | All reaction mappings and point envelopes off (only static dials remain) |
 | Spotlight | Darken +0.2, text size x1.2, waveform gain x1.3 |
+| Fade to black (added after user testing) | Final darken lerps to 1 by progress `p` |
+| Fade from black (added after user testing) | Final darken lerps from 1 to the final darken by `p` (exactly 1 at the start) |
+| Fade to white (added after user testing) | White overlay amount `p`, reaching pure white (1) at the end |
+| Fade from white (added after user testing) | White overlay amount `1 - p` (exactly 1 at the start) |
+
+The four fades were added after user testing. They use progress `p = clamp((t - start) / (end - start), 0, 1)` across the whole range instead of the quarter-beat edge ramp, so they are at full strength for the whole range and do nothing outside it (ranges are half-open, so the range is off again from its end time). The white overlay is the same layer as Flash: it is drawn over the darken overlay and under the text and waveform, it may exceed the Flash dial limit up to 1, and it combines with the flash by max (not sum). Text and waveform keep drawing on top, as with Blackout; white text on a full white fade is not legible, by design. Fades are look states like Blackout: Freeze does not mute them, and with overlapping ranges the later start still wins (a later Freeze range blends the fade out as it ramps in).
 
 The numbers are first guesses to be tuned during user testing; they live in one table in `markerEffects.ts`. Overlapping ranges: the later start wins while they overlap.
 
