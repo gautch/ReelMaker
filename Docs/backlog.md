@@ -24,3 +24,19 @@ The user decided these are not needed for now; revisit only if real use shows th
 - **Letterbox layout ignores the Position dial** (it nudges only its top-bar title).
 - **Open/relink polish.** Stale image preload after reopen, busy state on the input fallback, object URL handling.
 - **WebCodecs decode for video backgrounds.** A full-song export with four video clips, cuts on kick and direction flips takes about 25 minutes (measured by the user, 2026-10-09) because each frame seeks a video element. The seek skip only helps when source frames are provably regular. Decoding with WebCodecs instead of seeking is the real fix.
+
+## From the user's ideas list (2026-10-09), not scheduled
+
+Decided on 2026-10-09: bugs 1-4 of the list were done as "polish batch 1"; the export speed (WebCodecs decode, above) comes next; these wait.
+
+- **Sections only use videos with certain tags.** A form of section looks (3c-2); tags already exist on media.
+- **Video clip transitions with displacement.** The user will pick about 5 black-and-white videos to use as displacement maps. A new render pass.
+- **Player controls:** play, back to start of section, previous/next marker (the keys `[` and `]` already jump between markers).
+- **Accent and main colour.** Text is always white; allow a text/main colour besides the accent.
+- **Custom clip length** (15/30/60 s and full already exist; a 90 s option was judged not needed).
+- **Security checks.**
+- **Outside the app:** GitHub readme, a home page explaining the product, help docs, FAQ.
+
+## Known issue: Opera ignores the first click on some button text (2026-10-09)
+
+In Opera (Chromium 152) the Layout tab, the Restore prompt's Discard and Restore buttons do not react to a first click on their text; clicking the padding works. It works in Chrome, including a private window. The app shows no cause: real clicks in the same Chromium, with an event logger, reach the button, and no handler or overlay interferes. Treat it as an Opera feature or extension interfering. The fix list stays closed unless it shows up in other browsers; a diagnostic logger snippet is in the polish-1 investigation notes (not committed).

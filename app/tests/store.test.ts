@@ -52,6 +52,16 @@ describe('store', () => {
     expect(useStore.getState().exportAbort).toBe(ac);
     expect(useStore.getState().exportNames).toEqual({ '9:16': 'a.mp4' });
   });
+  it('Dismiss clears a notice of every kind and counts the dismissal', () => {
+    const before = useStore.getState().noticeDismissals;
+    for (const kind of ['success', 'warning', 'error'] as const) {
+      useStore.getState().setNotice(`a ${kind} notice`, kind);
+      useStore.getState().dismissNotice();
+      expect(useStore.getState().notice).toBeNull();
+      expect(useStore.getState().noticeKind).toBe('error');
+    }
+    expect(useStore.getState().noticeDismissals).toBe(before + 3);
+  });
   it('tracks notice kind, defaulting to error', () => {
     expect(useStore.getState().noticeKind).toBe('error');
     useStore.getState().setNotice('x', 'success');

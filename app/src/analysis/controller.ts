@@ -23,6 +23,9 @@ function failureMessage(err: unknown): { status: string; notice: string } {
 
 export function runAnalysis(audio: Pick<AudioState, 'buffer'>, opts: { replaceTempo?: boolean } = {}): void {
   cancelAnalysis();
+  // A notice the user dismisses while this job runs (often the one that started it, such as a stem length
+  // warning) must not be followed by this job's stem note popping up in its place.
+  const dismissalsAtStart = useStore.getState().noticeDismissals;
   useStore.getState().setAnalysisStatus({ state: 'running', stage: 'spectrum', fraction: 0 });
   const loaded = useStore.getState().stems;
   const stems: Partial<Record<StemId, AudioBuffer>> = {};
@@ -50,7 +53,10 @@ export function runAnalysis(audio: Pick<AudioState, 'buffer'>, opts: { replaceTe
         const text = notes.length > 1 ? `${notes[0]} (+${notes.length - 1} more)` : notes[0];
         const files = STEM_IDS.flatMap((id) => (s.stems[id] ? [s.stems[id]!.file] : []));
         const same = shown !== null && shown.text === text && shown.files.length === files.length && shown.files.every((f, i) => f === files[i]);
-        if (!same) { shown = { text, files }; s.setNotice(text, 'warning'); }
+        if (!same) {
+          shown = { text, files };
+          if (s.noticeDismissals === dismissalsAtStart) s.setNotice(text, 'warning');
+        }
       } else shown = null;
     },
     (err) => {

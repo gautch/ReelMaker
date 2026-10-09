@@ -13,12 +13,11 @@ import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
 import { MarkersLane } from './MarkersLane';
 import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
+import { laneMetrics } from './timelineFit';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const RULER_H = 22;
-const LANE_H = 34;
-const STEM_LANE_H = 26;
 const LANES: { name: DrumLane; label: string; color: string }[] = [
   { name: 'kick', label: 'KICK', color: '--viz-lane-kick' },
   { name: 'snare', label: 'SNARE', color: '--viz-lane-snare' },
@@ -55,10 +54,19 @@ export function Timeline() {
   const [width, setWidth] = useState(800);
   const [height, setHeight] = useState(96);
   const [vp, setVp] = useState<Viewport>({ start: 0, span: 30 });
+  const [viewH, setViewH] = useState(() => window.innerHeight);
+  const lm = laneMetrics(viewH);
   const total = audio?.duration ?? 0;
   const zoomed = total > 0 && vp.span < total - 0.01;
 
   useEffect(() => { if (audio) setVp(fitViewport(audio.duration)); }, [audio]);
+
+  // lane sizes follow the window height (timelineFit.ts)
+  useEffect(() => {
+    const ro = new ResizeObserver(() => setViewH(window.innerHeight));
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!area.current) return;
@@ -266,7 +274,7 @@ export function Timeline() {
   const GRID_MODES: { id: GridMode; label: string }[] = [{ id: 'none', label: 'None' }, { id: 'bars', label: 'Bars' }, { id: 'beats', label: 'Beats' }];
 
   return (
-    <div className="tl">
+    <div className="tl" style={{ '--tl-wave-h': `${lm.wave}px`, '--tl-lane-h': `${lm.lane}px`, '--tl-stem-h': `${lm.stem}px`, '--tl-gap': `${lm.gap}px`, '--tl-pad': `${lm.pad}px` } as React.CSSProperties}>
       <div className="tl-head">
         <span>MIX</span>
         {tempo && (
@@ -298,19 +306,19 @@ export function Timeline() {
           </div>
 
           <div className="tl-lab">SECTIONS</div>
-          <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawSections} deps={[analysis, tempo, vp, audio]} /></div>
+          <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawSections} deps={[analysis, tempo, vp, audio]} /></div>
 
           {cuts.enabled && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-lab">CUTS</div>
-              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawCuts} deps={[cuts, markers, analysis, tempo, win.start, win.duration, vp]} /></div>
+              <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawCuts} deps={[cuts, markers, analysis, tempo, win.start, win.duration, vp]} /></div>
             </div>
           )}
 
           {showFlips && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
               <div className="tl-lab">FLIPS</div>
-              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawFlips} deps={[direction, analysis, tempo, win.start, win.duration, vp]} /></div>
+              <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawFlips} deps={[direction, analysis, tempo, win.start, win.duration, vp]} /></div>
             </div>
           )}
 
@@ -320,7 +328,7 @@ export function Timeline() {
                 <span>{l.label}</span>
                 <button className="chip" aria-pressed={muted[l.name]} onClick={(e) => { toggleLane(l.name); e.currentTarget.blur(); }}>Mute</button>
               </div>
-              <div className="tl-lane"><LaneCanvas width={width} height={LANE_H} draw={drawTicks(l.name, l.color)} deps={[analysis, muted[l.name], vp]} /></div>
+              <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawTicks(l.name, l.color)} deps={[analysis, muted[l.name], vp]} /></div>
             </div>
           ))}
 
@@ -334,7 +342,7 @@ export function Timeline() {
               {stemRows.map((l) => (
                 <div className="tl-lane-row" key={l.id} style={{ display: 'contents' }}>
                   <div className="tl-lab">{l.label}</div>
-                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={STEM_LANE_H} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
+                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={lm.stem} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
                 </div>
               ))}
             </div>
@@ -371,7 +379,7 @@ export function Timeline() {
           <canvas ref={miniCanvas} />
           <div ref={viewEl} className="view" />
         </div>
-      ) : <div />}
+      ) : <div className="tl-mini-slot" />}
     </div>
   );
 }
