@@ -11,3 +11,16 @@ Add a control for the playback direction of the background video (forward or rev
 - Natural home: Phase 3b (Cuts and background behaviour), next to the clip-pool cut dial.
 - It reuses the existing signals and mapping model (`app/src/reaction/`); the new part is that playback direction is a stateful property of the video (the current time moves backwards), so unlike the current dials it cannot be a pure function of the frame time alone. It needs a deterministic rule, for example "direction flips at each event, and video time is the integral of the signed speed from the clip start", so preview and export stay frame-identical.
 - Open questions for the 3b brainstorm: which sources (events vs continuous), whether speed (slow-motion, scrubbing) belongs in the same control, and how it interacts with the crossfade loop.
+
+## Deferred after Phase 3c-1 (2026-10-09)
+
+The user decided these are not needed for now; revisit only if real use shows the need.
+
+- **Tempo fine-tune or tap tempo.** Tempo is one constant per track (a track measured 146.8 against a real 148). Drift has been minimal so far; if bars, cuts or marker snapping start to slide on a track, add a fine-tune control or tap tempo.
+- **Phase 3c-2 Section looks.** Per-section dial overrides, mapping on/off and playback direction, blended between sections. Mostly a faster way to apply what range markers already do by hand; revisit if the same ranges get repeated on every song.
+- **Phase 3d Editing detected hits.** Accept, move or delete kick, snare and hat hits. Detection is tuned on two tracks; revisit when a real track shows a clearly wrong lane.
+- **History dropdown.** A list of the 100 undo steps with names, to jump to any point (the header currently shows Undo/Redo counts and the next step's name).
+- **Stems re-analysis debounce and mono cache.**
+- **Letterbox layout ignores the Position dial** (it nudges only its top-bar title).
+- **Open/relink polish.** Stale image preload after reopen, busy state on the input fallback, object URL handling.
+- **WebCodecs decode for video backgrounds.** A full-song export with four video clips, cuts on kick and direction flips takes about 25 minutes (measured by the user, 2026-10-09) because each frame seeks a video element. The seek skip only helps when source frames are provably regular. Decoding with WebCodecs instead of seeking is the real fix.
