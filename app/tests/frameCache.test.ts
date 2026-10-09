@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ptsUs, type Mp4Index } from '../src/media/fastDecode';
-import { SlotDecoder, type SlotOptions } from '../src/media/frameCache';
+import { REORDER_ALLOWANCE, REORDER_SLACK, SlotDecoder, type SlotOptions } from '../src/media/frameCache';
 import { fakeEnv, indexFrom, linearIndex, type FakeOptions } from './helpers/fakeDecoder';
 
 const CONFIG = { codec: 'avc1.640028' } as VideoDecoderConfig;
@@ -24,7 +24,7 @@ describe('SlotDecoder', () => {
     for (let i = 0; i < 90; i++) {
       const f = await s.frame(i);
       expect(f.timestamp).toBe(ts(ix, i));
-      expect(s.held).toBeLessThanOrEqual(12);
+      expect(s.held).toBeLessThanOrEqual(12 + s.reorderAllowance);
     }
     expect(decoders).toHaveLength(1);
     expect(decoders[0].resets).toBe(0);
@@ -177,7 +177,7 @@ describe('SlotDecoder', () => {
       const { s, log, decoders } = slot(ix, maxFrames, { latency: 2 }, LAT);
       for (let i = 0; i < 120; i++) {
         expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
-        expect(s.held).toBeLessThanOrEqual(maxFrames);
+        expect(s.held).toBeLessThanOrEqual(maxFrames + s.reorderAllowance);
       }
       expect([maxFrames, s.stats.resets, decoders[0].resets, s.stats.fed]).toEqual([maxFrames, 0, 0, 120]);
       s.close();
@@ -221,5 +221,47 @@ describe('SlotDecoder', () => {
     const s = new SlotDecoder(linearIndex(30, 30), CONFIG, { maxFrames: 8 }, { ...env.deps, readBytes: () => new Promise<Uint8Array>(() => undefined) }, { pollMs: 1, stallMs: 50 });
     await expect(s.frame(0)).rejects.toThrow(/read timed out/);
     await expect(s.frame(1)).rejects.toThrow(/read timed out/);
+  });
+  it('a decoder holding more frames back than the window still plays forward at decode speed, not poll speed', async () => {
+    const n = 40;
+    const ix = linearIndex(n, 1000);
+    for (const [maxFrames, reorder] of [[4, 4], [4, 6], [10, 12]]) {
+      const { s, log } = slot(ix, maxFrames, { reorder, latency: 2 }, SLOW_POLL);
+      const t0 = Date.now();
+      for (let i = 0; i < n; i++) {
+        expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+        expect(s.held).toBeLessThanOrEqual(maxFrames + REORDER_SLACK);
+      }
+      expect([maxFrames, reorder, Date.now() - t0 < 1500]).toEqual([maxFrames, reorder, true]);
+      expect([s.stats.fed, s.stats.resets]).toEqual([n, 0]);
+      expect(s.stats.flushes).toBeLessThanOrEqual(1);
+      s.close();
+      expect(log.open).toBe(0);
+    }
+  });
+  it('a deeper decoder widens the forward window once (a few polls), then runs without polls, within the slack', async () => {
+    const n = 60;
+    const ix = linearIndex(n, 1000);
+    const { s, log } = slot(ix, 4, { reorder: 12, latency: 2 }, LAT);
+    for (let i = 0; i < n; i++) {
+      expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect(s.held).toBeLessThanOrEqual(4 + s.reorderAllowance);
+    }
+    expect(s.reorderAllowance).toBeGreaterThan(REORDER_ALLOWANCE);
+    expect(s.reorderAllowance).toBeLessThanOrEqual(REORDER_SLACK);
+    expect([s.stats.fed, s.stats.resets]).toEqual([n, 0]);
+    s.close();
+    expect(log.open).toBe(0);
+  });
+  it('outputs delivered in bursts are kept, not closed and decoded again', async () => {
+    const n = 60;
+    for (const reorder of [0, 2]) {
+      const ix = reorder ? indexFrom([0, ...Array.from({ length: 19 }, (_, g) => [3 * g + 3, 3 * g + 1, 3 * g + 2]).flat()].slice(0, n), [0]) : linearIndex(n, 1000);
+      const { s, log } = slot(ix, 4, { reorder, burst: true, latency: 2 }, LAT);
+      for (let i = 0; i < ix.samples.length; i++) expect((await s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect([reorder, s.stats.fed, s.stats.resets]).toEqual([reorder, ix.samples.length, 0]);
+      s.close();
+      expect(log.open).toBe(0);
+    }
   });
 });

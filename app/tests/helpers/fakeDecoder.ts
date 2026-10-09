@@ -20,6 +20,8 @@ export interface FakeOptions {
   queued?: boolean;
   /** Outputs are delivered this many ms after the decoder releases them (a real decoder is not synchronous). */
   latency?: number;
+  /** Every output released until the timer fires is delivered in one timer callback (latency ms, default 1). */
+  burst?: boolean;
 }
 
 /** A VideoDecoder stand-in: outputs in presentation order on a microtask, honours reset/flush/close like WebCodecs. */
@@ -38,6 +40,7 @@ export class FakeDecoder implements DecoderLike {
   private needKey = true;
   private readonly listeners = new Set<() => void>();
   private readonly flushes = new Set<(e: unknown) => void>();
+  private burstTs: { ts: number; g: number }[] = [];
   constructor(private readonly output: (f: FrameLike) => void, private readonly error: (e: unknown) => void, private readonly log: FrameLog, private readonly o: FakeOptions) {
     if (o.queued) this.ondequeue = null;
   }
@@ -86,6 +89,16 @@ export class FakeDecoder implements DecoderLike {
   }
   private emit(ts: number): void {
     const g = this.gen;
+    if (this.o.burst) {
+      this.burstTs.push({ ts, g });
+      if (this.burstTs.length > 1) return;
+      setTimeout(() => {
+        const all = this.burstTs;
+        this.burstTs = [];
+        for (const b of all) if (b.g === this.gen && this.state === 'configured') this.output(new FakeFrame(b.ts, this.log));
+      }, this.o.latency ?? 1);
+      return;
+    }
     const deliver = () => { if (g === this.gen && this.state === 'configured') this.output(new FakeFrame(ts, this.log)); };
     if (this.o.latency) setTimeout(deliver, this.o.latency);
     else queueMicrotask(deliver);
@@ -107,7 +120,7 @@ export class FakeDecoder implements DecoderLike {
     while (this.pending.length) await new Promise((r) => setTimeout(r, 1));
     while (this.held.length) this.emit(this.held.shift()!);
     this.needKey = true;
-    if (this.o.latency) await new Promise((r) => setTimeout(r, this.o.latency! + 1));
+    if (this.o.latency || this.o.burst) await new Promise((r) => setTimeout(r, (this.o.latency ?? 1) + 1));
     await Promise.resolve();
     await Promise.resolve();
   }

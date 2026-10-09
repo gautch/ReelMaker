@@ -32,6 +32,13 @@ export const STALL_MS = 5000;
 export const POLL_MS = 250;
 /** Forward pumping may feed this far past feedTo while a decoder holds frames back for reordering. */
 export const REORDER_SLACK = 16;
+/**
+ * Forward play widens the window by a reorder allowance: a decoder holding R frames back only outputs frame t once
+ * frame t + R is fed, so with a window of maxFrames it starves (one chunk per poll) when R > maxFrames - 1. The
+ * allowance starts here, grows by what a starved decoder shows (a poll without output), and never exceeds
+ * REORDER_SLACK, so a slot holds at most maxFrames + REORDER_SLACK frames (forward; reverse blocks hold maxFrames).
+ */
+export const REORDER_ALLOWANCE = 4;
 
 export class DecodeStallError extends Error {
   constructor() { super('decoder stalled'); this.name = 'DecodeStallError'; }
@@ -57,6 +64,13 @@ export class SlotDecoder {
   private reversing = false;
   private keepFrom = 0;
   private keepTo = -1;
+  /** The plan's keepTo before the forward widening. */
+  private planKeepTo = -1;
+  /** Frames this request may hold: maxFrames, plus the reorder allowance when not playing backwards. */
+  private maxHeld: number;
+  /** The forward window widening (see REORDER_ALLOWANCE); learned per slot. */
+  private allowance = REORDER_ALLOWANCE;
+  private widen = false;
   /** After a restart: the timestamp the first output must have (the keyframe's); null once checked. */
   private expectFirstUs: number | null = null;
   private failure: Error | null = null;
@@ -79,11 +93,15 @@ export class SlotDecoder {
     this.maxQueue = opts.maxQueue ?? MAX_DECODE_QUEUE;
     this.stallMs = opts.stallMs ?? STALL_MS;
     this.pollMs = opts.pollMs ?? POLL_MS;
+    this.maxHeld = limits.maxFrames;
     index.samples.forEach((s, i) => this.usToIdx.set(ptsUs(s), i));
   }
 
   /** Frames currently held. */
   get held(): number { return this.cache.size; }
+
+  /** The current forward reorder allowance: forward play holds at most maxFrames + this (<= REORDER_SLACK). */
+  get reorderAllowance(): number { return this.allowance; }
 
   /**
    * The decoded frame for presentation index `target`.
@@ -124,8 +142,10 @@ export class SlotDecoder {
     this.reversing = backwards;
     this.lastTarget = target;
     this.keepFrom = plan.keepFrom;
-    this.keepTo = plan.keepTo;
-    for (const i of evictions(this.cache.keys(), plan.keepFrom, plan.keepTo, target, maxFrames)) this.drop(i);
+    this.planKeepTo = plan.keepTo;
+    this.widen = !backwards;
+    this.applyAllowance();
+    for (const i of evictions(this.cache.keys(), this.keepFrom, this.keepTo, target, this.maxHeld)) this.drop(i);
     if (plan.kind === 'jump' || plan.kind === 'reverse') this.restart(plan.from);
     if (plan.kind !== 'hit') await this.produce(target, plan.kind === 'reverse', plan.feedTo);
     if (this.closed) throw new Error('decoder closed');
@@ -183,11 +203,31 @@ export class SlotDecoder {
     return cap;
   }
 
+  /** The keep range end and frame budget for this request: forward requests are widened by the allowance. */
+  private applyAllowance(): void {
+    const extra = this.widen ? this.allowance : 0;
+    this.keepTo = Math.min(this.index.samples.length - 1, this.planKeepTo + extra);
+    this.maxHeld = this.limits.maxFrames + extra;
+  }
+
+  /**
+   * A forward pump that is starved (a poll without output while it cannot feed) has met a decoder holding more
+   * frames back than the window allows: widen by at least one, or to what it holds (inFlight) beyond the window.
+   * Returns false when the allowance is already at REORDER_SLACK.
+   */
+  private growAllowance(): boolean {
+    if (!this.widen || this.allowance >= REORDER_SLACK) return false;
+    const need = this.inFlight.size - this.limits.maxFrames + 2;
+    this.allowance = Math.min(REORDER_SLACK, Math.max(this.allowance + 1, need));
+    this.applyAllowance();
+    return true;
+  }
+
   /** Whether one more frame fits: held frames plus fed frames still to come out inside the keep range. */
   private room(): boolean {
     let pending = 0;
     for (const i of this.inFlight) if (i >= this.keepFrom && i <= this.keepTo && !this.cache.has(i)) pending++;
-    return this.cache.size + pending < this.limits.maxFrames;
+    return this.cache.size + pending < this.maxHeld;
   }
 
   private drop(i: number): void {
@@ -212,7 +252,7 @@ export class SlotDecoder {
         return;
       }
     }
-    if (idx === undefined || !keepOutput(idx, this.keepFrom, this.keepTo, this.cache.size, this.cache.has(idx), this.limits.maxFrames)) f.close();
+    if (idx === undefined || !keepOutput(idx, this.keepFrom, this.keepTo, this.cache.size, this.cache.has(idx), this.maxHeld)) f.close();
     else this.cache.set(idx, f);
     this.signal();
   }
@@ -298,14 +338,14 @@ export class SlotDecoder {
    * frames a decoder holds back for reordering come out; a forward pump flushes at once when it has fed the last
    * sample of the clip and the keep range reaches it, else once after a poll without output when it cannot feed.
    * Forward feeding stops at the keep range's last decode position (keepCap): outputs arrive some time after
-   * decode(), and frames fed past the range would be closed on arrival and decoded again later. Past that point
-   * one chunk per poll without output is fed (the decoder is starved: it holds frames back for reordering and
-   * needs more input), up to REORDER_SLACK past feedTo, while the held window has room.
+   * decode(), and frames fed past the range would be closed on arrival and decoded again later. The forward range
+   * is widened by the reorder allowance, so a decoder holding frames back keeps running at decode speed. When it
+   * still starves (a poll without output), the allowance grows; once it is at REORDER_SLACK, one chunk per poll is
+   * fed past the range, up to REORDER_SLACK past feedTo, while the held window has room.
    */
   private async produce(target: number, block: boolean, feedTo: number): Promise<void> {
     const last = this.index.samples.length - 1;
     const limit = block ? feedTo : Math.min(last, feedTo + REORDER_SLACK);
-    const cap = block ? limit : this.keepCap();
     let flushed = false;
     let starved = false;
     this.lastProgress = this.deps.now();
@@ -315,9 +355,10 @@ export class SlotDecoder {
       if (this.deps.now() - this.lastProgress > this.stallMs) throw new DecodeStallError();
       const dec = this.decoder();
       // Held frames plus in-range frames still to come out fill the window (outputs arrive after decode()); the
-      // keep range (<= maxFrames wide) contains the target. Outputs outside the range are closed on arrival.
+      // keep range (<= maxHeld wide) contains the target. Outputs outside the range are closed on arrival.
+      const cap = block ? limit : this.keepCap();
       const feedable = this.next !== null && this.next <= limit;
-      const held = this.cache.size < this.limits.maxFrames;
+      const held = this.cache.size < this.maxHeld;
       const normal = feedable && this.next! <= cap && this.room();
       if (normal || (feedable && starved && held)) {
         if (dec.decodeQueueSize > this.maxQueue) { await this.waitDequeue(dec); continue; }
@@ -339,7 +380,10 @@ export class SlotDecoder {
       const mark = this.progressMark;
       await this.waitProgress();
       if (this.progressMark !== mark) continue;
-      if (feedable && held && !block) { starved = true; continue; }
+      if (feedable && held && !block) {
+        if (!this.growAllowance()) starved = true;
+        continue;
+      }
       if (!flushed && (allFed || !held)) {
         flushed = true;
         await this.flush(dec);
