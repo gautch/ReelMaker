@@ -186,3 +186,78 @@ describe('VideoSource.frameAt seek skipping', () => {
     expect(el.seeks).toBe(4);
   });
 });
+
+/** fakeSlot with requestVideoFrameCallback: callbacks are held until present() is called. */
+function rvfcSlot() {
+  const el = fakeSlot() as ReturnType<typeof fakeSlot> & {
+    requestVideoFrameCallback(cb: () => void): number; cancelVideoFrameCallback(id: number): void;
+    present(): void; requests: number; cancels: number;
+  };
+  const cbs = new Map<number, () => void>();
+  let next = 1;
+  el.requests = 0; el.cancels = 0;
+  el.requestVideoFrameCallback = (cb) => { el.requests += 1; cbs.set(next, cb); return next++; };
+  el.cancelVideoFrameCallback = (id) => { el.cancels += 1; cbs.delete(id); };
+  el.present = () => { const all = [...cbs.values()]; cbs.clear(); all.forEach((f) => f()); };
+  return el;
+}
+function primeSource() {
+  const els = [rvfcSlot(), rvfcSlot()];
+  let i = 0;
+  const src = new VideoSource(vidItem(null), () => els[i++] as unknown as HTMLVideoElement);
+  return { src, el: els[0] };
+}
+const settled = async (p: Promise<unknown>) => { let done = false; void p.then(() => { done = true; }); for (let k = 0; k < 10; k++) await Promise.resolve(); return done; };
+
+describe('VideoSource.frameAt first presented frame', () => {
+  it('the first export seek of an element waits for its first presented frame; later seeks do not', async () => {
+    const { src, el } = primeSource();
+    const first = src.frameAt(at(1));
+    expect(await settled(first)).toBe(false);
+    expect(el.requests).toBe(1);
+    el.present();
+    await first;
+    const second = src.frameAt(at(2));
+    expect(await settled(second)).toBe(true);
+    expect([el.seeks, el.requests]).toEqual([2, 1]);
+  });
+  it('without requestVideoFrameCallback there is no wait', async () => {
+    const { src, el } = makeSource(null);
+    expect(await settled(src.frameAt(at(1)))).toBe(true);
+    expect(el.seeks).toBe(1);
+  });
+  it('gives up after 100 ms (no callbacks in a hidden tab) and counts the element as primed', async () => {
+    vi.useFakeTimers();
+    const { src, el } = primeSource();
+    const first = src.frameAt(at(1));
+    expect(await settled(first)).toBe(false);
+    await vi.advanceTimersByTimeAsync(99);
+    expect(await settled(first)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await first;
+    expect(el.cancels).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(await settled(src.frameAt(at(2)))).toBe(true);
+    expect(el.requests).toBe(1);
+  });
+  it('the callback clears the timer', async () => {
+    vi.useFakeTimers();
+    const { src, el } = primeSource();
+    const first = src.frameAt(at(1));
+    await settled(first);
+    el.present();
+    await first;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('dispose forgets the priming (the element is reloaded)', async () => {
+    const { src, el } = primeSource();
+    const first = src.frameAt(at(1));
+    await settled(first); el.present(); await first;
+    src.dispose();
+    const again = src.frameAt(at(2));
+    expect(await settled(again)).toBe(false);
+    expect(el.requests).toBe(2);
+    el.present();
+    await again;
+  });
+});
