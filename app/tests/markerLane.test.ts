@@ -21,6 +21,16 @@ describe('marker lane labels', () => {
   });
 });
 
+describe('fade lane labels', () => {
+  it('uses short distinct lane labels for the fades and a grey band for the white ones', () => {
+    const fades: Marker[] = (['fade-to-black', 'fade-from-black', 'fade-to-white', 'fade-from-white'] as const).map((state, i) => ({ id: `f${i}`, kind: 'range', t: i * 2, end: i * 2 + 1, state }));
+    const s = laneShapes(fades, vp, 100, 10, 0, 10);
+    expect(s.map((x) => x.label)).toEqual(['To blk', 'From blk', 'To wht', 'From wht']);
+    expect(s.map((x) => x.color)).toEqual(['--viz-marker-range', '--viz-marker-range', '--color-grey-400', '--color-grey-400']);
+    expect(RANGE_LABEL['fade-to-white']).toBe('Fade to white');
+  });
+});
+
 describe('laneShapes', () => {
   it('maps markers to shapes, sections ending at the next section or the track end, greyed outside the clip', () => {
     const s = laneShapes(ms, vp, 100, 10, 0, 8);

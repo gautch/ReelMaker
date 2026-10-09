@@ -1,7 +1,7 @@
 import { defaultRangeLength, MAX_MARKERS, MERGE_EPS, type Marker, type MarkerDraft, type MarkerKind, type RangeState } from '../../model/markers';
 import type { Tempo } from '../../model/types';
 import { newGestureKey } from '../../state/history';
-import { POINT_COLOR, POINT_LABEL, RANGE_LABEL, type MarkerTypeId } from './markerLabels';
+import { POINT_COLOR, POINT_LABEL, RANGE_LANE_LABEL, rangeLaneColor, type MarkerTypeId } from './markerLabels';
 import { timeToX, type Viewport } from './viewport';
 
 export const MARKER_LANE_H = 56;
@@ -21,7 +21,7 @@ export function laneShapes(ms: readonly Marker[], vp: Viewport, width: number, d
       end = next ?? Math.max(m.t, duration);
       label = m.label || 'Section'; color = '--viz-section-intro'; ink = '--viz-marker-section';
     } else if (m.kind === 'range') {
-      end = m.end; label = RANGE_LABEL[m.state]; color = '--viz-marker-range'; ink = '--color-white';
+      end = m.end; label = RANGE_LANE_LABEL[m.state]; color = rangeLaneColor(m.state); ink = '--color-white';
     } else {
       label = POINT_LABEL[m.action]; color = POINT_COLOR[m.action]; ink = color;
     }

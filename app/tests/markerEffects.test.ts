@@ -127,6 +127,17 @@ describe('fade ranges (added after user testing)', () => {
     expect(at('fade-from-white', 10).flash).toBe(1);
     expect(at('fade-from-white', 12).flash).toBeCloseTo(0.5, 9);
   });
+  it('inside another range only darkness or whiteness fades; the outer range look stays', () => {
+    const inDrop = fs(withMarkers([rg(8, 20, 'drop'), rg(10, 14, 'fade-to-black')]), 12);
+    expect(inDrop.textScale).toBeCloseTo(1.1, 9);
+    expect(inDrop.zoom).toBeCloseTo(0.04, 9);
+    expect(inDrop.darken).toBeCloseTo(0.2 + 0.8 * 0.5, 9);
+    const inFreeze = { ...withMarkers([rg(8, 20, 'freeze'), rg(10, 14, 'fade-to-white'), pt(12, 'punch')]), reaction: { preset: 'custom' as const, textSwap: 'off' as const, mappings: [zoomKick] } };
+    const fz = fs(inFreeze, 12, kickAt12);
+    expect(fz.zoom).toBe(0);
+    expect(fz.flash).toBeCloseTo(0.5, 9);
+    expect(fs(withMarkers([rg(8, 20, 'blackout'), rg(10, 14, 'fade-from-white')]), 12).darken).toBeCloseTo(1, 9);
+  });
   it('combines with a flash by max, not sum', () => {
     expect(fs(withMarkers([rg(10, 14, 'fade-to-white'), pt(12, 'flash')]), 12).flash).toBeCloseTo(0.6, 9);
     expect(fs(withMarkers([rg(10, 14, 'fade-to-white'), pt(13.2, 'flash')]), 13.2).flash).toBeCloseTo(0.8, 9);

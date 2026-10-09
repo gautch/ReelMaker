@@ -74,6 +74,8 @@ export function rangeLook(ranges: readonly RangeMarker[], t: number, tempo: Temp
     const g = RANGE_RECIPES[r.state];
     const w = recipeWeight(r, g, t, tempo);
     if (w <= 0) continue;
+    // a fade only moves its own field (black or white), so it never fades away the look of a range it sits inside
+    if (g.fade) { look = g.white > 0 ? { ...look, white: lerp(look.white, g.white, w) } : { ...look, black: lerp(look.black, g.black, w) }; continue; }
     look = {
       darkenAdd: lerp(look.darkenAdd, g.darkenAdd, w), zoomAdd: lerp(look.zoomAdd, g.zoomAdd, w), waveMul: lerp(look.waveMul, g.waveMul, w),
       textMul: lerp(look.textMul, g.textMul, w), black: lerp(look.black, g.black, w), white: lerp(look.white, g.white, w),
