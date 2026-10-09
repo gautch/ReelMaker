@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ptsUs, type Mp4Index } from '../src/media/fastDecode';
-import { REORDER_ALLOWANCE, REORDER_SLACK, SlotDecoder, type SlotOptions } from '../src/media/frameCache';
+import { MAX_WINDOW_BYTES, windowLimits } from '../src/media/decodePlan';
+import { MIN_REORDER_ALLOWANCE, REORDER_ALLOWANCE, REORDER_SLACK, SlotDecoder, type SlotOptions } from '../src/media/frameCache';
 import { fakeEnv, indexFrom, linearIndex, type FakeOptions } from './helpers/fakeDecoder';
 
 const CONFIG = { codec: 'avc1.640028' } as VideoDecoderConfig;
@@ -263,5 +264,44 @@ describe('SlotDecoder', () => {
       s.close();
       expect(log.open).toBe(0);
     }
+  });
+  it('the forward window plus its reorder allowance stays within the byte budget at 4K, and still runs at decode speed', async () => {
+    const big = (ix: Mp4Index): Mp4Index => ({ ...ix, codedWidth: 3840, codedHeight: 2160, displayWidth: 3840, displayHeight: 2160 });
+    const frameBytes = 3840 * 2160 * 1.5;
+    const mf = windowLimits(3840, 2160).maxFrames;
+    const bound = Math.max(Math.floor(MAX_WINDOW_BYTES / frameBytes), mf + MIN_REORDER_ALLOWANCE);
+    expect([mf, bound]).toEqual([10, 13]);
+    // A decoder holding 12 frames back: the smallest allowance that keeps decode speed (3) fits the bound.
+    const ix = big(linearIndex(40, 1000));
+    const fast = slot(ix, mf, { reorder: 12, latency: 2 }, SLOW_POLL);
+    const t0 = Date.now();
+    for (let i = 0; i < 40; i++) {
+      expect((await fast.s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect(fast.s.held).toBeLessThanOrEqual(bound);
+    }
+    expect(Date.now() - t0).toBeLessThan(1500);
+    expect([fast.s.stats.fed, fast.s.stats.resets, fast.s.reorderAllowance]).toEqual([40, 0, MIN_REORDER_ALLOWANCE]);
+    fast.s.close();
+    // A deeper decoder never widens the window past the budget (it falls back to feeding one chunk per poll).
+    const deep = slot(big(linearIndex(30, 1000)), mf, { reorder: 20, latency: 2 }, LAT);
+    for (let i = 0; i < 30; i++) {
+      expect((await deep.s.frame(i)).timestamp).toBe(ts(ix, i));
+      expect(deep.s.held).toBeLessThanOrEqual(bound);
+    }
+    expect(deep.s.reorderAllowance).toBeLessThanOrEqual(bound - mf);
+    deep.s.close();
+    expect(fast.log.open + deep.log.open).toBe(0);
+  });
+  it('a poll that oversleeps (a throttled hidden tab) does not count as a stalled decoder', async () => {
+    const ix = linearIndex(30, 1000);
+    const env = fakeEnv({ latency: 30 });
+    let skew = 0;
+    const s = new SlotDecoder(ix, CONFIG, { maxFrames: 8 }, { ...env.deps, now: () => Date.now() + skew }, { pollMs: 5, stallMs: 200 });
+    const jump = setTimeout(() => { skew += 60000; }, 12);
+    expect((await s.frame(0)).timestamp).toBe(ts(ix, 0));
+    clearTimeout(jump);
+    expect(skew).toBe(60000);
+    expect((await s.frame(1)).timestamp).toBe(ts(ix, 1));
+    s.close();
   });
 });

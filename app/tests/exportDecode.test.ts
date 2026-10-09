@@ -67,6 +67,19 @@ describe('ExportDecodeSession', () => {
     s.close();
     expect(fake.log.open).toBe(0);
   });
+  it('when a crossfade ends the idle slot is released, and the next crossfade starts it fresh', async () => {
+    const { e, fake } = env();
+    const s = new ExportDecodeSession('auto', e);
+    await s.layers(item('a'), [{ time: 2.9, alpha: 1, slot: 0 }, { time: 0.1, alpha: 0.2, slot: 1 }]);
+    expect(fake.decoders.map((d) => d.state)).toEqual(['configured', 'configured']);
+    await s.layers(item('a'), at(0.2, 1));
+    expect(fake.decoders.map((d) => d.state)).toEqual(['closed', 'configured']);
+    const r = await s.layers(item('a'), [{ time: 2.9, alpha: 1, slot: 1 }, { time: 0.1, alpha: 0.2, slot: 0 }]);
+    expect(tsOf(r)).toEqual([ptsUs(IX.samples[87]), ptsUs(IX.samples[3])]);
+    expect(fake.decoders).toHaveLength(3);
+    s.close();
+    expect(fake.log.open).toBe(0);
+  });
   it('the seek switch uses the seek path for every clip without preparing anything', async () => {
     const { e, prepared } = env();
     const s = new ExportDecodeSession('seek', e);

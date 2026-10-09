@@ -27,6 +27,14 @@ export class DecodedVideo {
 
   async frames(layers: readonly LoopLayer[]): Promise<FrameLike[]> {
     const targets = this.targets(layers);
+    // A finished crossfade leaves one slot idle until the next one: release its window now (the next crossfade
+    // starts it fresh at the loop start, a keyframe).
+    for (const k of [0, 1] as const) {
+      if (this.slots[k] && !layers.some((l) => l.slot === k)) {
+        this.slots[k]!.close();
+        this.slots[k] = null;
+      }
+    }
     const out: FrameLike[] = [];
     for (let k = 0; k < layers.length; k++) out.push(await this.slot(layers[k].slot).frame(targets[k]));
     return out;
