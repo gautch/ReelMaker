@@ -4,6 +4,7 @@ import { defaultProject } from '../src/model/types';
 import { DANGLING_NOTICE, EMPTY_HISTORY, onGestureInterrupt } from '../src/state/history';
 import { moveMarker, removeMarker } from '../src/model/markers';
 import { editOpts } from '../src/ui/timeline/markerLane';
+import { TEXT_COLOUR_LABEL, withTextColor } from '../src/ui/panels/helpers';
 
 vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import('../src/media/sources')>()), releaseMedia: vi.fn(), retainMedia: vi.fn() }));
 
@@ -188,5 +189,24 @@ describe('history in the store', () => {
     st().undo();
     expect(st().project.markers.map((m) => m.id).sort()).toEqual(['a', 'b']);
     expect(st().project.markers.find((m) => m.id === 'a')!.t).toBe(3);
+  });
+});
+
+describe('text colour edits', () => {
+  it('a colour picker drag is one undo step labelled Changed text colour', () => {
+    for (const c of ['#101010', '#202020', '#303030']) {
+      st().updateProject((p) => withTextColor(p, c), { label: TEXT_COLOUR_LABEL });
+      now += 100;
+    }
+    expect(st().history.past).toHaveLength(1);
+    expect(st().history.past[0].label).toBe('Changed text colour');
+    st().undo();
+    expect(st().project.textColor).toBe('#FFFFFF');
+    st().redo();
+    expect(st().project.textColor).toBe('#303030');
+  });
+  it('picking the current colour records nothing', () => {
+    st().updateProject((p) => withTextColor(p, '#ffffff'), { label: TEXT_COLOUR_LABEL });
+    expect(st().history.past).toHaveLength(0);
   });
 });

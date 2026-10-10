@@ -1,11 +1,11 @@
 import './panels.css';
 import { effectiveWaveSource, waveSourceOptions } from '../../audio/waveSource';
-import { accentPresets } from '../../layouts/accents';
+import { accentPresets, textColorPresets } from '../../layouts/accents';
 import { resolveDials } from '../../model/resolve';
 import { defaultProject, type Dials, type Position } from '../../model/types';
 import { useStore } from '../../state/store';
 import { RailSlider } from '../controls/RailSlider';
-import { isOverridden } from './helpers';
+import { TEXT_COLOUR_LABEL, isOverridden, sameColor, withTextColor } from './helpers';
 
 export function StylePanel() {
   const project = useStore((s) => s.project);
@@ -18,6 +18,7 @@ export function StylePanel() {
   const waveSource = effectiveWaveSource(project.waveformSource, stems);
   const waveSources = waveSourceOptions(stems);
   const d = resolveDials(project, ratio);
+  const setTextColor = (c: string) => update((p) => withTextColor(p, c), { label: TEXT_COLOUR_LABEL });
 
   const setDial = <K extends keyof Dials>(key: K, value: Dials[K]) => {
     if (isOverridden(project, ratio, key)) setOverride(ratio, { [key]: value });
@@ -42,6 +43,13 @@ export function StylePanel() {
         <div className="swatches">
           {accentPresets.map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Accent ${c}`} aria-pressed={project.accent === c} onClick={() => update((p) => ({ ...p, accent: c }))} />)}
           <input type="color" aria-label="Custom accent" value={project.accent} onChange={(e) => update((p) => ({ ...p, accent: e.target.value }))} />
+        </div>
+      </div>
+      <div className="group">
+        <h4>Text colour</h4>
+        <div className="swatches">
+          {textColorPresets.map((c) => <button key={c} className="swatch" style={{ background: c }} aria-label={`Text colour ${c}`} aria-pressed={sameColor(project.textColor, c)} onClick={() => setTextColor(c)} />)}
+          <input type="color" aria-label="Custom text colour" value={project.textColor} onChange={(e) => setTextColor(e.target.value)} />
         </div>
       </div>
       <div className="group">
