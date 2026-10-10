@@ -212,3 +212,21 @@ Use Chrome or Edge with a real track (a few minutes long). Section start, Previo
 - [ ] Undo and redo of a colour change: the header says "Undo: Changed text colour", one step per change (a picker drag is one step).
 - [ ] Save, then reopen: the text colour is kept. Open an old project: white text, nothing else changed.
 - [ ] Export a real 15 s clip with a non-white colour (once on a layout with a light panel): the exported frame has the same text colour and panel as the preview.
+
+## Help and README
+
+Use Chrome or Edge with a real track and the dev server (npm run dev). Help is the drawer on the right; the Help button is at the right end of the header.
+
+- [ ] Open Help from the header button, close it with Close, open it again with the ? key, close it with Esc. Each time it opens on Getting started (or on the topic you asked for).
+- [ ] Focus in a text field (project name, Track title, Artist): typing ? types the character and does not open Help. Esc in a field with Help open leaves Help open.
+- [ ] The small ? at the end of the tab row opens Help on the current tab's topic, for all seven tabs (Audio to Direct). Clicking it again after scrolling the drawer jumps back to that topic.
+- [ ] The contents chips at the top jump to their topics. The last one (FAQ) scrolls its heading to the top of the drawer.
+- [ ] With Help open: Space plays and pauses, [ and ] jump between markers, M drops a marker, and playback is not stopped by opening or closing the drawer.
+- [ ] Select a marker, open Help, press Esc: Help closes and the marker is still selected. A second Esc deselects it.
+- [ ] Narrow the window below about 1100 px: Help covers the preview and the right part of the timeline; closing it brings them back. At 1366 px wide with a Restore prompt showing, Help covers the prompt's buttons; close Help first, then use them.
+- [ ] Read each Help topic once (Getting started, the seven tabs, Timeline and markers, Keyboard shortcuts, FAQ). Note anything wrong, missing or confusing; you are the final judge of the wording.
+- [ ] Read the FAQ answers (export time, slow path, files and browsers, where files go, uploads, tempo, markers and ranges, undo, Restore, moved files) and check each against what the app does.
+- [ ] README: render README.md locally in VS Code preview (it should look the same on GitHub). Both screenshots show, the links work, and the text reads well.
+- [ ] README quick start from a fresh clone: git clone, then in app run npm install and npm run dev; the app opens in Chrome or Edge.
+- [ ] The player readout counts from the clip start, while marker times count from the song start. Help explains this. Check that a marker at 5.000 s can read 00:04 in the player when the clip starts on the first bar line, and that the Help wording makes that understandable.
+- [ ] Export both shapes and cancel during the second: the notice names the shape that finished and says its file stays in the folder; the cancelled shape leaves no partial file.
