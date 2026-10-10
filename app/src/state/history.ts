@@ -38,7 +38,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 const TOP_LABELS: Record<string, string> = {
   text: 'Edited text', dials: 'Changed dials', layoutId: 'Changed layout', typefaceId: 'Changed typeface', waveformStyle: 'Changed waveform',
-  waveformSource: 'Changed waveform source', accent: 'Changed accent', overrides: 'Changed ratio settings', clip: 'Changed clip',
+  waveformSource: 'Changed waveform source', accent: 'Changed accent', textColor: 'Changed text colour', overrides: 'Changed ratio settings', clip: 'Changed clip',
   background: 'Changed background', tempo: 'Changed tempo', reaction: 'Changed reactions', textAlternates: 'Edited alternate lines',
   waveRange: 'Changed waveform range', cuts: 'Changed cuts', direction: 'Changed direction', markers: 'Edited markers',
 };

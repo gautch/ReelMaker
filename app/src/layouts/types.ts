@@ -5,6 +5,7 @@ import type { Typeface } from './typefaces';
 export interface LayoutInput {
   width: number; height: number; ratio: Ratio;
   text: TextFields; typeface: Typeface; accent: string;
+  textColor?: string; // text and the waveform's unplayed part (default WHITE)
   textScale: number; position: Position;
   nudge?: number; // text nudge: the positioned text block lifts by nudge * height (default 0)
   waveform: { style: WaveformStyle; columns: Float32Array; progress: number; thickness?: number };

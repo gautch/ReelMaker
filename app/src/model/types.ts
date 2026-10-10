@@ -45,6 +45,7 @@ export interface Project {
   waveformStyle: WaveformStyle;
   waveformSource: 'mix' | StemId;
   accent: string;
+  textColor: string; // #RRGGBB: the layouts' text and the waveform's unplayed part
   dials: Dials;
   overrides: Partial<Record<Ratio, RatioOverride>>;
   clip: { start: number; length: ClipLength };
@@ -65,6 +66,7 @@ export const defaultProject: Project = {
   waveformStyle: 'dots',
   waveformSource: 'mix',
   accent: '#8C8CFF',
+  textColor: '#FFFFFF',
   dials: { darken: 0.35, textScale: 1, position: 'top' },
   overrides: {},
   clip: { start: 0, length: 30 },

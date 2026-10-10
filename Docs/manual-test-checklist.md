@@ -194,3 +194,21 @@ Use Chrome or Edge. Exports now decode MP4 (H.264) video backgrounds directly in
 - [ ] Cancel a long export halfway: "Export cancelled", no file kept, and a new export right after works.
 - [ ] Keep the tab in the background (or minimise the window) during part of a long export: it keeps going and finishes correctly. Note roughly how much slower it was (about 1.4x slower was measured with another tab in front; a truly hidden tab has not been measured).
 - [ ] During a full-length export, watch the Chrome tab memory in Task Manager: it should stay roughly flat, not climb for the whole export. Report it if it does.
+
+## Player controls and text colour
+
+Use Chrome or Edge with a real track (a few minutes long). Section start, Previous marker and Next marker sit in the transport bar next to Play. Times in the tooltips and readout are relative to the clip.
+
+- [ ] With section markers: put three section markers and press Section start while paused in the middle of the second one: it goes to that section's start. Press it again after a second or more: it goes to the previous section's start, and then the clip start. Do it again while playing: the jump happens and playback keeps going.
+- [ ] Press Section start twice quickly (within 1 s) just after a section start: the second press goes to the previous section.
+- [ ] With no section markers but a detected structure: Section start goes to the same points as the bands on the SECTIONS lane. With no sections at all it goes to the clip start. At the clip start it stays there.
+- [ ] Previous and Next marker with point markers, ranges and sections: each press lands on the next marker's start (a range at its start). The time readout updates at once, audio keeps playing, and the selected marker in the inspector does not change.
+- [ ] Use a 15 s clip with markers outside it: markers outside the clip are skipped. With no marker inside the clip, Previous and Next are disabled (greyed).
+- [ ] Disabled states: all three buttons are disabled with no audio loaded and during an export. Section start stays enabled with audio and no markers.
+- [ ] Keys: [ and ] still jump to the previous and next marker and select it, but now only to markers inside the clip.
+- [ ] Text colour: in the Style tab, pick cream, ink, navy and red and a custom colour on all 10 layouts, in 9:16 and 16:9. Text and the waveform's unplayed part follow the colour. Shapes, rules, brackets and decoration keep their colours.
+- [ ] Dark text on Caption box, Waveform card and Letterbox (and the Vinyl record): the panel behind the text turns light cream, so the text stays readable. The Caption box outline follows the text colour. White, cream and gold keep the dark panel. (Vinyl grooves vanish on cream; that is expected.)
+- [ ] Waveform on those panels: with a dark text colour the played part stays visible against the unplayed part. If the accent is too faint on the panel, the played part uses the text colour and the unplayed part is dimmer.
+- [ ] Undo and redo of a colour change: the header says "Undo: Changed text colour", one step per change (a picker drag is one step).
+- [ ] Save, then reopen: the text colour is kept. Open an old project: white text, nothing else changed.
+- [ ] Export a real 15 s clip with a non-white colour (once on a layout with a light panel): the exported frame has the same text colour and panel as the preview.

@@ -88,3 +88,28 @@ describe('waveformCmds', () => {
     });
   });
 });
+
+describe('waveformCmds base alpha', () => {
+  const alphaOf = (c: DrawCmd) => ('alpha' in c ? c.alpha : undefined);
+  const colourOf = (c: DrawCmd) => ('fill' in c && c.fill ? c.fill : 'stroke' in c ? c.stroke : undefined);
+  for (const style of styles) {
+    it(`${style} without baseAlpha adds no alpha key to base commands`, () => {
+      for (const c of waveformCmds(style, box, columns, 0.5, colors)) if (style !== 'dots') expect('alpha' in c).toBe(false);
+    });
+    it(`${style} dims only the unplayed part with baseAlpha`, () => {
+      const same = { base: '#0a0a0a', played: '#0a0a0a', baseAlpha: 0.55 };
+      const plain = waveformCmds(style, box, columns, 0.5, { base: '#0a0a0a', played: '#ff0000' });
+      const dimmed = waveformCmds(style, box, columns, 0.5, same);
+      expect(dimmed).toHaveLength(plain.length);
+      let base = 0, played = 0;
+      plain.forEach((c, k) => {
+        const d = dimmed[k];
+        if (colourOf(c) === '#ff0000') { played++; expect(alphaOf(d) ?? 1).toBe(1); }
+        else if (alphaOf(c) === 0.16) expect(alphaOf(d)).toBe(0.16); // unlit dots stay as they are
+        else { base++; expect(alphaOf(d)).toBe(0.55); }
+      });
+      expect(base).toBeGreaterThan(0);
+      expect(played).toBeGreaterThan(0);
+    });
+  }
+});

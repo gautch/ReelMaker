@@ -323,3 +323,26 @@ describe('marker signal source', () => {
     expect([...SIGNAL_SOURCES]).toContain('marker');
   });
 });
+
+describe('text colour', () => {
+  const none = new Set<string>();
+  it('defaults to white', () => expect(defaultProject.textColor).toBe('#FFFFFF'));
+  it('keeps a valid six-digit hex colour', () => {
+    expect(sanitizeProject({ textColor: '#1a2B3c' }, none).textColor).toBe('#1a2B3c');
+  });
+  it('falls back to white for invalid values and for old files without it', () => {
+    for (const v of ['red', '#fff', '#12345g', '#1234567', ' #123456', 12, null, true, ['#123456'], { c: '#123456' }]) {
+      expect(sanitizeProject({ textColor: v }, none).textColor).toBe('#FFFFFF');
+    }
+    expect(sanitizeProject({ accent: '#112233' }, none).textColor).toBe('#FFFFFF');
+    expect(sanitizeProject({}, none).textColor).toBe('#FFFFFF');
+  });
+  it('the accent validation is unchanged', () => {
+    expect(sanitizeProject({ accent: '#112233' }, none).accent).toBe('#112233');
+    expect(sanitizeProject({ accent: '#123' }, none).accent).toBe(defaultProject.accent);
+  });
+  it('survives save and reopen (a session draft stores the same file)', () => {
+    const r = roundTrip({ ...defaultProject, textColor: '#0A0A0A' });
+    expect(r.ok && r.project.textColor).toBe('#0A0A0A');
+  });
+});

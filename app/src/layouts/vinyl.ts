@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { INK, T, WHITE, contentBox, fitTitle, metaText, nudgePx, positionY, unit } from './helpers';
+import { INK, T, WHITE, contentBox, fitTitle, metaText, nudgePx, panelFill, panelWaveColors, positionY, unit } from './helpers';
 
 export const vinyl: LayoutDef = {
   id: 'vinyl', label: 'Vinyl', defaultPosition: 'center',
@@ -28,14 +28,14 @@ export const vinyl: LayoutDef = {
     }
 
     const c: DrawCmd[] = [
-      { op: 'circle', cx, cy, r: R, fill: INK, stroke: '#2A2A2A', lineWidth: 3 * U },
+      { op: 'circle', cx, cy, r: R, fill: panelFill(i), stroke: '#2A2A2A', lineWidth: 3 * U }, // the radial waveform sits on the record
     ];
     for (let k = 0; k < 5; k++) c.push({ op: 'circle', cx, cy, r: R * (0.52 + 0.09 * k), stroke: WHITE, lineWidth: Math.max(1, U), alpha: 0.07 });
     c.push({ op: 'circle', cx, cy, r: R * 0.3, fill: i.accent });
     c.push({ op: 'circle', cx, cy, r: R * 0.035, fill: INK });
     if (i.waveform.style !== 'none') {
       const d = R * 0.96;
-      c.push(...waveformCmds('radial', { x: cx - d, y: cy - d, w: 2 * d, h: 2 * d }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+      c.push(...waveformCmds('radial', { x: cx - d, y: cy - d, w: 2 * d, h: 2 * d }, i.waveform.columns, i.waveform.progress, panelWaveColors(i), i.waveform.thickness));
     }
     const align = portrait ? 'center' : 'left';
     title.lines.forEach((l, k) => c.push(T(i, l, tx, ty + k * title.size * 1.05, title.size, { bold: true, align })));

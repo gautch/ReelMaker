@@ -21,6 +21,7 @@ describe('changeKey and labels', () => {
     expect(defaultLabel('dials.darken')).toBe('Changed Darken');
     expect(defaultLabel('reaction.mappings,reaction.preset')).toBe('Changed reactions');
     expect(defaultLabel('accent,layoutId')).toBeUndefined();
+    expect(defaultLabel('textColor')).toBe('Changed text colour');
   });
 });
 
