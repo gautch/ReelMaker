@@ -27,3 +27,30 @@ Per-layout colour defaults, separate colours for title and small caps, a backgro
 ## Testing
 
 Unit: the section and marker target functions (inside/outside the clip, ties, the 1 s rule, no sections, markers only, analysed sections only, a range at its start), the loader (valid, invalid, missing), a layout test that the text commands use the colour and the default reproduces the old output exactly, a test that the waveform base follows the colour. Browser: place sections and markers, press the buttons while paused and playing; change the text colour on three layouts and check the preview and an export frame. Add both to the manual checklist.
+
+## Deviations and decisions
+
+What was built differs from or adds to the text above in these ways.
+
+- The layout field is `LayoutInput.textColor`, optional, default `WHITE` (not `text`): `LayoutInput.text` already holds the text fields (title, meta and so on). Colour comparisons ignore case.
+- Section start uses analysed sections only when the project has no section markers at all. Those sections are placed with `sectionsFromDetected` (the bar grid), so the targets match the SECTIONS lane. The clip start is always a target, and with no sections the button goes to the clip start.
+- The `[` and `]` keys now share one helper (`runJump`) with the Previous and Next marker buttons. As a result the keys only jump to markers inside the clip window; before, they went to any marker in the track. The keys still select the marker they land on. The buttons do not change the selected marker.
+- Previous and Next with no marker in that direction do nothing. The buttons stay enabled while any marker is inside the clip. Tooltip times are clip-relative, like the readout.
+- Section start twice within 1 s goes to the previous section, as specified.
+- The dots waveform style's unlit dots take the text colour, because they are the waveform base.
+- `panelFill` (the panel behind text on Caption box, Waveform card, Letterbox bars and the Vinyl record) switches to cream `#F2EBDD` when that gives better WCAG contrast than the layout's own dark fill. White (the default) keeps the dark fill, so the layout snapshots are unchanged. Mid greys follow the better ratio (`#666666` goes light, `#777777` and `#888888` stay dark). The red preset `#E40F00` reaches at best 4.12:1 and cannot reach 4.5:1 on either fill.
+- The played part of a waveform on such a panel keeps the accent only while the accent has at least 3:1 contrast on the panel. Otherwise it falls back to the text colour, and the unplayed part is the text colour at alpha 0.55, so progress stays visible.
+- The Caption box outline follows the text colour on a light panel (white would vanish on cream). Vinyl grooves vanish on cream (cosmetic, accepted).
+- A swatch click followed by a picker change within 500 ms merge into one undo step (the same merge the accent row uses). The browser's own Ctrl+Z inside a text field is not relevant here.
+
+### Known and pre-existing
+
+At a 560 px window width the app already overflows. The wrapped transport bar then spills over the timeline. At 900 px and wider the bar wraps cleanly. This is the fixed height of the preview grid row, not part of this change.
+
+### What was verified
+
+In the browser (dev server, a synthetic 60 s track): the buttons paused and playing, clip inside and outside markers, disabled states (no audio, export, no markers in the clip), the keys, the swatches and picker on the layouts, undo and redo, and the draft round trip. A real export of a file was not run: the export check renders one frame through the export code path (`buildLayoutCommands` with `renderFrame` on an `OffscreenCanvas`) and compares its colours with the preview. The real-export check is on the manual checklist.
+
+### Follow-ups
+
+Per-layout colour defaults, separate title and small caps colours, keyboard shortcuts for the new buttons, and tooltip reasons on the disabled buttons.
