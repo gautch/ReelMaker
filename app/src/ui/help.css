@@ -18,3 +18,5 @@
 .help-table th { text-align: left; padding: var(--space-1) var(--space-2) var(--space-1) 0; font: 400 var(--text-caption) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-grey-400); border-bottom: var(--border-strong); }
 .help-table td { vertical-align: top; padding: var(--space-1) var(--space-2) var(--space-1) 0; border-bottom: var(--border-default); }
 .help-table td:first-child { font: 400 var(--text-label) var(--font-mono); white-space: nowrap; }
+/* The last topic is at least as tall as the scroll box, so every topic heading (the FAQ too) can scroll to the top. */
+.help-body > .help-topic:last-child { min-height: 100%; }
