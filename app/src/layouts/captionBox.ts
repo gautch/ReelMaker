@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, panelFill, unit, waveColors } from './helpers';
+import { T, WHITE, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, LIGHT_PANEL, panelFill, panelWaveColors, textFill, unit } from './helpers';
 
 export const captionBox: LayoutDef = {
   id: 'caption-box', label: 'Caption box', defaultPosition: 'bottom',
@@ -30,13 +30,13 @@ export const captionBox: LayoutDef = {
     if (i.waveform.style !== 'none') {
       y += 10 * U;
       const wh = 90 * U;
-      c.push(...waveformCmds(i.waveform.style, { x: B.x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness));
+      c.push(...waveformCmds(i.waveform.style, { x: B.x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, panelWaveColors(i), i.waveform.thickness));
       y += wh;
     }
     y += pad;
     const frame: DrawCmd[] = [
       { op: 'rect', x: B.x, y: 0, w: boxW, h: y, fill: panelFill(i), alpha: 0.72 },
-      { op: 'rect', x: B.x, y: 0, w: boxW, h: y, stroke: WHITE, lineWidth: Math.max(2, 2 * U) },
+      { op: 'rect', x: B.x, y: 0, w: boxW, h: y, stroke: panelFill(i) === LIGHT_PANEL ? textFill(i) : WHITE, lineWidth: Math.max(2, 2 * U) }, // a white outline vanishes on the light panel
     ];
     return shiftCmds([...frame, ...c], positionY(i.position, B, y) - nudgePx(i)); // the box lifts whole, waveform included
   },

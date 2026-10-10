@@ -1,5 +1,6 @@
 import type { Position } from '../model/types';
 import type { DrawCmd } from '../renderer/commands';
+import type { WaveColors } from '../renderer/waveform';
 import { fontString, META_FAMILY } from './typefaces';
 import type { LayoutInput } from './types';
 
@@ -37,6 +38,22 @@ export function contrastRatio(a: string, b: string): number {
  */
 export const panelFill = (i: LayoutInput, dark: string = INK): string =>
   contrastRatio(textFill(i), LIGHT_PANEL) > contrastRatio(textFill(i), dark) ? LIGHT_PANEL : dark;
+
+/** The least contrast the played part of a waveform needs against the panel it is drawn on (WCAG non-text contrast). */
+export const PLAYED_MIN_CONTRAST = 3;
+/** Alpha of the unplayed part when the played part falls back to the text colour, so progress still shows. */
+export const DIM_BASE_ALPHA = 0.55;
+
+/**
+ * Waveform colours for a waveform drawn on a panel (see panelFill): the plain colours while the accent has at least
+ * PLAYED_MIN_CONTRAST against the panel; otherwise the played part takes the text colour (chosen for contrast with this
+ * panel) and the unplayed part is the text colour dimmed to DIM_BASE_ALPHA. Every accent preset passes on the dark panels,
+ * so white text keeps today's output.
+ */
+export function panelWaveColors(i: LayoutInput, dark: string = INK): WaveColors {
+  if (contrastRatio(i.accent, panelFill(i, dark)) >= PLAYED_MIN_CONTRAST) return waveColors(i);
+  return { base: textFill(i), played: textFill(i), baseAlpha: DIM_BASE_ALPHA };
+}
 
 export interface Box { x: number; y: number; w: number; h: number }
 

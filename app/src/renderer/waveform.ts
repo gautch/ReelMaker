@@ -15,12 +15,17 @@ export function resample(columns: Float32Array, n: number): Float32Array {
   return out;
 }
 
+/** Waveform colours: unplayed (base, optionally dimmed by baseAlpha) and played. */
+export interface WaveColors { base: string; played: string; baseAlpha?: number }
+
 export function waveformCmds(
-  style: WaveformStyle, box: Box, columns: Float32Array, progress: number, colors: { base: string; played: string }, thickness = 1,
+  style: WaveformStyle, box: Box, columns: Float32Array, progress: number, colors: WaveColors, thickness = 1,
 ): DrawCmd[] {
   const cmds: DrawCmd[] = [];
   const isPlayed = (i: number, n: number) => (i + 0.5) / n <= progress;
   const colorFor = (i: number, n: number) => (isPlayed(i, n) ? colors.played : colors.base);
+  // the unplayed part's alpha, only when one is given (so the default commands carry no alpha key)
+  const dim = (played: boolean): { alpha?: number } => (!played && colors.baseAlpha !== undefined ? { alpha: colors.baseAlpha } : {});
 
   if (style === 'none') return cmds;
 
@@ -35,7 +40,7 @@ export function waveformCmds(
       const h = Math.max(2, a[i] * box.h);
       const x = Math.max(box.x, Math.min(box.x + box.w - drawW, box.x + i * pitch + (barW - drawW) / 2)); // wider bars stay centred on their slot
       const y = style === 'bars' ? box.y + box.h - h : box.y + (box.h - h) / 2;
-      cmds.push({ op: 'rect', x, y, w: drawW, h, fill: colorFor(i, n) });
+      cmds.push({ op: 'rect', x, y, w: drawW, h, fill: colorFor(i, n), ...dim(isPlayed(i, n)) });
     }
     return cmds;
   }
@@ -49,7 +54,7 @@ export function waveformCmds(
     const split = Math.max(0, Math.min(n - 1, Math.floor(progress * (n - 1))));
     const lw = Math.max(2, box.h / 40) * thickness;
     if (split >= 1) cmds.push({ op: 'path', points: pts.slice(0, (split + 1) * 2), stroke: colors.played, lineWidth: lw });
-    if (split < n - 1) cmds.push({ op: 'path', points: pts.slice(split * 2), stroke: colors.base, lineWidth: lw });
+    if (split < n - 1) cmds.push({ op: 'path', points: pts.slice(split * 2), stroke: colors.base, lineWidth: lw, ...dim(false) });
     return cmds;
   }
 
@@ -65,7 +70,7 @@ export function waveformCmds(
         const on = r < lit;
         cmds.push({
           op: 'circle', cx: x0 + sp * (i + 0.5), cy: box.y + box.h - sp * (r + 0.5), r: Math.min(sp * 0.22 * thickness, sp * 0.48),
-          fill: on ? colorFor(i, cols) : colors.base, alpha: on ? 1 : 0.16,
+          fill: on ? colorFor(i, cols) : colors.base, alpha: on ? (dim(isPlayed(i, cols)).alpha ?? 1) : 0.16,
         });
       }
     }
@@ -88,7 +93,7 @@ export function waveformCmds(
     cmds.push({
       op: 'line', x1: cx + Math.cos(ang) * r0, y1: cy + Math.sin(ang) * r0,
       x2: cx + Math.cos(ang) * (r0 + len), y2: cy + Math.sin(ang) * (r0 + len),
-      stroke: colorFor(i, n), lineWidth: lw, cap: 'round',
+      stroke: colorFor(i, n), lineWidth: lw, cap: 'round', ...dim(isPlayed(i, n)),
     });
   }
   return cmds;

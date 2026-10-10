@@ -5,8 +5,8 @@ import { specSheet } from '../src/layouts/specSheet';
 import { plainCaption } from '../src/layouts/plainCaption';
 import { poster } from '../src/layouts/poster';
 import { layouts } from '../src/layouts/registry';
-import { INK, LIGHT_PANEL, WHITE, contrastRatio, panelFill, shiftCmds } from '../src/layouts/helpers';
-import { textColorPresets } from '../src/layouts/accents';
+import { DIM_BASE_ALPHA, INK, LIGHT_PANEL, PLAYED_MIN_CONTRAST, WHITE, contrastRatio, panelFill, panelWaveColors, shiftCmds, waveColors } from '../src/layouts/helpers';
+import { accentPresets, textColorPresets } from '../src/layouts/accents';
 import { makeInput } from './fixtures';
 import type { Position, Ratio, WaveformStyle } from '../src/model/types';
 
@@ -66,7 +66,7 @@ describe('layouts', () => {
 });
 
 describe('text nudge', () => {
-  const MARK = '#123456';
+  const MARK = '#56F4D2'; // a marker accent bright enough to stay the played colour on the dark panels
   // Layouts whose waveform sits inside the lifted block (box, card, or the 9:16 vinyl record) move it with the text.
   const wavesMove = (id: string, ratio: Ratio) => id === 'caption-box' || id === 'waveform-card' || (id === 'vinyl' && ratio === '9:16');
   const isWave = (c: DrawCmd) => ('fill' in c && c.fill === MARK) || ('stroke' in c && c.stroke === MARK);
@@ -135,8 +135,9 @@ describe('text colour', () => {
         expect(texts.length).toBeGreaterThan(0);
         for (const t of texts) expect(t.op === 'text' ? t.fill : null).toBe(C);
         if (def.id !== 'plain-caption') expect(waveCount).toBeGreaterThan(0);
-        expect(colored.filter((c) => has(c, C))).toHaveLength(texts.length + waveCount);
-        expect(colored.filter((c) => has(c, WHITE))).toHaveLength(plain.filter((c) => has(c, WHITE)).length - texts.length - waveCount);
+        const outline = def.id === 'caption-box' ? 1 : 0; // C is dark: the caption box gets a light panel and an outline in C
+        expect(colored.filter((c) => has(c, C))).toHaveLength(texts.length + waveCount + outline);
+        expect(colored.filter((c) => has(c, WHITE))).toHaveLength(plain.filter((c) => has(c, WHITE)).length - texts.length - waveCount - outline);
       });
     }
   }
@@ -203,4 +204,68 @@ describe('panel fill behind text', () => {
       });
     }
   }
+});
+
+describe('waveform colours on a panel', () => {
+  const at = (textColor: string | undefined, accent: string) => makeInput({ textColor, accent });
+  const mix = (fg: string, bg: string, a: number) => '#' + [1, 3, 5].map((k) => Math.round(parseInt(fg.slice(k, k + 2), 16) * a + parseInt(bg.slice(k, k + 2), 16) * (1 - a)).toString(16).padStart(2, '0')).join('');
+  it('the default and light text colours keep the plain waveform colours for every accent preset', () => {
+    for (const t of [undefined, '#FFFFFF', '#F2EBDD', '#FFCF40']) for (const a of accentPresets) {
+      const i = at(t, a);
+      expect(panelWaveColors(i)).toEqual(waveColors(i));
+      expect(panelWaveColors(i, '#000000')).toEqual(waveColors(i));
+    }
+  });
+  it('the played part keeps at least 3:1 on the panel and stays distinct from the unplayed part', () => {
+    for (const t of ['#FFFFFF', '#F2EBDD', '#FFCF40', '#0A0A0A', '#1B2A4A', '#000000']) for (const a of accentPresets) for (const dark of [INK, '#000000']) {
+      const i = at(t, a);
+      const panel = panelFill(i, dark);
+      const w = panelWaveColors(i, dark);
+      expect(contrastRatio(w.played, panel)).toBeGreaterThanOrEqual(PLAYED_MIN_CONTRAST);
+      if (w.baseAlpha !== undefined) { // fallback: the played part is the text colour over a dimmed base
+        expect(w.played).toBe(w.base);
+        expect(w.baseAlpha).toBe(DIM_BASE_ALPHA);
+        const dimmed = mix(w.base, panel, DIM_BASE_ALPHA);
+        expect(contrastRatio(w.played, dimmed)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(dimmed, panel)).toBeGreaterThanOrEqual(3);
+      } else expect(w.played).toBe(a);
+    }
+  });
+  it('ink text on cream falls back to the text colour for pale accents and keeps a strong one', () => {
+    expect(panelWaveColors(at('#0A0A0A', '#8C8CFF'))).toEqual({ base: '#0A0A0A', played: '#0A0A0A', baseAlpha: DIM_BASE_ALPHA });
+    expect(panelWaveColors(at('#0A0A0A', '#E40F00'))).toEqual({ base: '#0A0A0A', played: '#E40F00' });
+  });
+
+  const onPanel = new Set(['caption-box', 'waveform-card', 'letterbox']);
+  for (const def of layouts) {
+    if (def.id === 'vinyl') continue; // vinyl always draws the radial style: checked below
+    for (const ratio of ['9:16', '16:9'] as Ratio[]) {
+      it(`${def.id} ${ratio} with ink text and a white accent ${onPanel.has(def.id) ? 'draws progress in the text colour over a dimmed base' : 'keeps the accent'}`, () => {
+        const i = makeInput({ position: def.defaultPosition, textColor: '#0A0A0A', accent: '#FFFFFF', waveform: { ...makeInput().waveform, style: 'bars', progress: 0.5 } }, ratio);
+        const bars = def.render(i).filter((c) => c.op === 'rect' && (c.fill === '#0A0A0A' || c.fill === '#FFFFFF'));
+        if (def.id === 'plain-caption') return; // no waveform
+        expect(bars.length).toBeGreaterThan(0);
+        if (onPanel.has(def.id)) {
+          expect(bars.every((c) => c.op === 'rect' && c.fill === '#0A0A0A')).toBe(true);
+          expect(bars.filter((c) => c.op === 'rect' && c.alpha === DIM_BASE_ALPHA).length).toBeGreaterThan(0);
+          expect(bars.filter((c) => c.op === 'rect' && c.alpha === undefined).length).toBeGreaterThan(0);
+        } else expect(bars.filter((c) => c.op === 'rect' && c.fill === '#FFFFFF').length).toBeGreaterThan(0);
+      });
+    }
+  }
+  it('vinyl radial waveform on a cream record uses the text colour for progress', () => {
+    const vinyl = layouts.find((l) => l.id === 'vinyl')!;
+    const lines = vinyl.render(makeInput({ textColor: '#0A0A0A', accent: '#FFFFFF', waveform: { ...makeInput().waveform, progress: 0.5 } })).filter((c) => c.op === 'line');
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.every((c) => c.op === 'line' && c.stroke === '#0A0A0A')).toBe(true);
+    expect(lines.filter((c) => c.op === 'line' && c.alpha === DIM_BASE_ALPHA).length).toBeGreaterThan(0);
+    expect(lines.filter((c) => c.op === 'line' && c.alpha === undefined).length).toBeGreaterThan(0);
+  });
+  it('the caption box outline takes the text colour on a light panel and stays white otherwise', () => {
+    const cap = layouts.find((l) => l.id === 'caption-box')!;
+    const outline = (textColor?: string) => cap.render(makeInput({ textColor })).find((c) => c.op === 'rect' && c.stroke !== undefined);
+    expect(outline()).toMatchObject({ stroke: WHITE });
+    expect(outline('#F2EBDD')).toMatchObject({ stroke: WHITE });
+    expect(outline('#0A0A0A')).toMatchObject({ stroke: '#0A0A0A' });
+  });
 });

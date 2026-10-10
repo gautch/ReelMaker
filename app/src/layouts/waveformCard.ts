@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, panelFill, unit, waveColors } from './helpers';
+import { T, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, panelFill, panelWaveColors, unit } from './helpers';
 
 export const waveformCard: LayoutDef = {
   id: 'waveform-card', label: 'Waveform card', defaultPosition: 'center',
@@ -26,7 +26,7 @@ export const waveformCard: LayoutDef = {
     if (i.waveform.style !== 'none') {
       y += 12 * U;
       const wh = (i.ratio === '9:16' ? 240 : 190) * U;
-      c.push(...waveformCmds(i.waveform.style, { x: x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness));
+      c.push(...waveformCmds(i.waveform.style, { x: x + pad, y, w: innerW, h: wh }, i.waveform.columns, i.waveform.progress, panelWaveColors(i), i.waveform.thickness));
       y += wh + 16 * U;
       const sz = 22 * U * s;
       c.push(T(i, i.timeCurrent, x + pad, y, sz, { meta: true, spacing: 2 * U, alpha: 0.75 }));
