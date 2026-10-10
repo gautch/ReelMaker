@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit } from './helpers';
+import { T, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit, waveColors } from './helpers';
 
 export const poster: LayoutDef = {
   id: 'poster', label: 'Poster', defaultPosition: 'bottom',
@@ -24,7 +24,7 @@ export const poster: LayoutDef = {
     }
     if (i.waveform.style !== 'none') {
       const wh = 80 * U;
-      const wave = waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      const wave = waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness);
       wave.forEach((cmd) => fixed.add(cmd));
       c.push(...wave);
       y += wh;

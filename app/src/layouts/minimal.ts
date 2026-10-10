@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit } from './helpers';
+import { T, WHITE, contentBox, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit, waveColors } from './helpers';
 
 export const minimal: LayoutDef = {
   id: 'minimal', label: 'Minimal', defaultPosition: 'center',
@@ -18,7 +18,7 @@ export const minimal: LayoutDef = {
     y += 36 * U;
     if (i.waveform.style !== 'none') {
       const wh = 70 * U, ww = B.w * 0.6;
-      const wave = waveformCmds(i.waveform.style, { x: w / 2 - ww / 2, y, w: ww, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      const wave = waveformCmds(i.waveform.style, { x: w / 2 - ww / 2, y, w: ww, h: wh }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness);
       wave.forEach((cmd) => fixed.add(cmd));
       c.push(...wave);
       y += wh + 24 * U;

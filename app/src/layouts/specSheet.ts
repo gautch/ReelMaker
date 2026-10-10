@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, brackets, drawLines, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit } from './helpers';
+import { T, WHITE, brackets, drawLines, fitTitle, metaText, nudgePx, positionY, shiftBlock, unit, waveColors } from './helpers';
 
 export const specSheet: LayoutDef = {
   id: 'spec-sheet', label: 'Spec sheet', defaultPosition: 'top',
@@ -26,7 +26,7 @@ export const specSheet: LayoutDef = {
     y += 56 * U;
     if (i.waveform.style !== 'none') {
       const wh = 150 * U;
-      const wave = waveformCmds(i.waveform.style, { x: inner.x, y, w: inner.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      const wave = waveformCmds(i.waveform.style, { x: inner.x, y, w: inner.w, h: wh }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness);
       c.push(...wave);
       y += wh + 18 * U;
       const sz = 22 * U * s;

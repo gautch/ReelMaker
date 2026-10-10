@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, drawLines, fitTitle, nudgePx, positionY, shiftCmds, unit } from './helpers';
+import { T, contentBox, drawLines, fitTitle, nudgePx, positionY, shiftCmds, unit, waveColors } from './helpers';
 
 export const headline: LayoutDef = {
   id: 'headline', label: 'Headline', defaultPosition: 'top',
@@ -21,7 +21,7 @@ export const headline: LayoutDef = {
       y += sz * 1.2;
     }
     const out = shiftCmds(c, positionY(i.position, textBox, y) - nudgePx(i));
-    if (waveH) out.push(...waveformCmds(i.waveform.style, { x: B.x, y: B.y + B.h - waveH, w: B.w, h: waveH }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+    if (waveH) out.push(...waveformCmds(i.waveform.style, { x: B.x, y: B.y + B.h - waveH, w: B.w, h: waveH }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness));
     return out;
   },
 };

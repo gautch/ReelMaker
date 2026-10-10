@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, fitTitle, metaText, nudgePx, unit } from './helpers';
+import { T, contentBox, fitTitle, metaText, nudgePx, unit, waveColors } from './helpers';
 
 export const letterbox: LayoutDef = {
   id: 'letterbox', label: 'Letterbox', defaultPosition: 'center',
@@ -22,7 +22,7 @@ export const letterbox: LayoutDef = {
     if (i.waveform.style !== 'none') {
       const top = bottomTop + bar * 0.14 + (meta ? msz * 1.8 : 0);
       const wh = Math.max(12 * U, h - bar * 0.12 - top);
-      c.push(...waveformCmds(i.waveform.style, { x: B.x, y: top, w: B.w, h: Math.min(wh, bar * 0.5) }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness));
+      c.push(...waveformCmds(i.waveform.style, { x: B.x, y: top, w: B.w, h: Math.min(wh, bar * 0.5) }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness));
     }
     return c;
   },

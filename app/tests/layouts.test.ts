@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import type { DrawCmd } from '../src/renderer/commands';
-import type { LayoutDef } from '../src/layouts/types';
+import type { LayoutDef, LayoutInput } from '../src/layouts/types';
 import { specSheet } from '../src/layouts/specSheet';
 import { plainCaption } from '../src/layouts/plainCaption';
 import { poster } from '../src/layouts/poster';
 import { layouts } from '../src/layouts/registry';
-import { shiftCmds } from '../src/layouts/helpers';
+import { WHITE, shiftCmds } from '../src/layouts/helpers';
 import { makeInput } from './fixtures';
-import type { Position, Ratio } from '../src/model/types';
+import type { Position, Ratio, WaveformStyle } from '../src/model/types';
 
 const LONG = 'A Very Long Track Title That Needs Wrapping Across Several Lines';
 
@@ -109,5 +109,34 @@ describe('spec sheet text nudge', () => {
       const first = texts[0];
       if (rest?.op === 'text' && first.op === 'text') expect(first.y).toBeLessThan(rest.y);
     });
+  }
+});
+
+describe('text colour', () => {
+  const C = '#123456', ACC = '#00FF00';
+  const has = (c: DrawCmd, col: string) => ('fill' in c && c.fill === col) || ('stroke' in c && c.stroke === col);
+  for (const def of layouts) {
+    for (const ratio of ['9:16', '16:9'] as Ratio[]) {
+      // progress 0: every waveform command is drawn in the base colour
+      const inp = (over: Partial<LayoutInput> = {}, style: WaveformStyle = 'bars') =>
+        makeInput({ position: def.defaultPosition, accent: ACC, waveform: { ...makeInput().waveform, style, progress: 0 }, ...over }, ratio);
+      it(`${def.id} ${ratio} white text colour reproduces the default output exactly`, () => {
+        expect(def.render(inp({ textColor: '#FFFFFF' }))).toEqual(def.render(inp()));
+      });
+      it(`${def.id} ${ratio} draws the text and the waveform base in the text colour, shapes keep theirs`, () => {
+        const plain = def.render(inp());
+        const colored = def.render(inp({ textColor: C }));
+        const texts = colored.filter((c) => c.op === 'text');
+        // non-text commands only: with no waveform some layouts also drop their time labels (texts, counted above)
+        const nonText = (cs: DrawCmd[]) => cs.filter((c) => c.op !== 'text').length;
+        const waveCount = nonText(plain) - nonText(def.render(inp({}, 'none')));
+        expect(colored).toHaveLength(plain.length);
+        expect(texts.length).toBeGreaterThan(0);
+        for (const t of texts) expect(t.op === 'text' ? t.fill : null).toBe(C);
+        if (def.id !== 'plain-caption') expect(waveCount).toBeGreaterThan(0);
+        expect(colored.filter((c) => has(c, C))).toHaveLength(texts.length + waveCount);
+        expect(colored.filter((c) => has(c, WHITE))).toHaveLength(plain.filter((c) => has(c, WHITE)).length - texts.length - waveCount);
+      });
+    }
   }
 });

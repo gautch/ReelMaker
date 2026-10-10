@@ -14,7 +14,7 @@ export function buildLayoutCommands(project: Project, ratio: Ratio, width: numbe
   const cols = fs.waveGain === 1 ? columns : columns.map((c) => Math.min(1, c * fs.waveGain));
   const cmds = getLayout(project.layoutId).render({
     width, height, ratio,
-    text, typeface: getTypeface(project.typefaceId), accent: project.accent,
+    text, typeface: getTypeface(project.typefaceId), accent: project.accent, textColor: project.textColor,
     textScale: fs.textScale, position: fs.position, nudge: fs.textNudge,
     waveform: { style: project.waveformStyle, columns: cols, progress: fs.progress, thickness: 1 + (fs.waveGain - 1) * 0.5 },
     timeCurrent: formatTime(fs.clipT), timeTotal: formatTime(fs.clipDur),

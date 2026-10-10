@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { T, WHITE, contentBox, drawLines, fitTitle, nudgePx, positionY, shiftBlock, unit } from './helpers';
+import { T, WHITE, contentBox, drawLines, fitTitle, nudgePx, positionY, shiftBlock, unit, waveColors } from './helpers';
 
 export const editorial: LayoutDef = {
   id: 'editorial', label: 'Editorial', defaultPosition: 'top',
@@ -28,7 +28,7 @@ export const editorial: LayoutDef = {
     y += sz * 1.4 + 40 * U;
     if (i.waveform.style !== 'none') {
       const wh = 70 * U;
-      const wave = waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, { base: WHITE, played: i.accent }, i.waveform.thickness);
+      const wave = waveformCmds(i.waveform.style, { x: B.x, y, w: B.w, h: wh }, i.waveform.columns, i.waveform.progress, waveColors(i), i.waveform.thickness);
       wave.forEach((cmd) => fixed.add(cmd));
       c.push(...wave);
       y += wh;

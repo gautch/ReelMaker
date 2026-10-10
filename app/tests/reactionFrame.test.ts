@@ -41,6 +41,18 @@ describe('frameState with reactions', () => {
 });
 
 describe('scene', () => {
+  it('passes the project text colour to the layout (text and waveform base)', () => {
+    const p = { ...project, waveformStyle: 'bars' as const, textColor: '#123456' };
+    const fs = { ...frameState(0, p, '9:16', 100), progress: 0 };
+    const cols = new Float32Array(120).fill(0.3);
+    const cmds = buildLayoutCommands(p, '9:16', 540, 960, fs, cols);
+    const texts = cmds.filter((c) => c.op === 'text');
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.every((c) => c.op === 'text' && c.fill === '#123456')).toBe(true);
+    expect(cmds.some((c) => c.op === 'rect' && c.fill === '#123456')).toBe(true);
+    const white = JSON.stringify(buildLayoutCommands({ ...p, textColor: defaultProject.textColor }, '9:16', 540, 960, fs, cols));
+    expect(white).not.toContain('#123456');
+  });
   it('swaps the title for an alternate line and scales waveform columns', () => {
     const p = { ...project, textAlternates: ['SECOND LINE', ''] };
     const fs = { ...frameState(0, p, '9:16', 100), textSwapIndex: 1, waveGain: 2 };

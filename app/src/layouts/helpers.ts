@@ -5,6 +5,10 @@ import type { LayoutInput } from './types';
 
 export const WHITE = '#FFFFFF';
 export const INK = '#0A0A0A';
+/** The colour of the layout's text and the waveform's unplayed part (white when not given). */
+export const textFill = (i: LayoutInput): string => i.textColor ?? WHITE;
+/** Waveform colours: unplayed in the text colour, played in the accent. */
+export const waveColors = (i: LayoutInput): { base: string; played: string } => ({ base: textFill(i), played: i.accent });
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -50,7 +54,7 @@ interface TOpts { bold?: boolean; fill?: string; align?: 'left' | 'center' | 'ri
 
 export function T(i: LayoutInput, text: string, x: number, y: number, size: number, o: TOpts = {}): DrawCmd {
   const font = o.meta ? `400 ${size}px "${META_FAMILY}", monospace` : fontString(i.typeface, o.bold ? 'bold' : 'regular', size);
-  return { op: 'text', text, x, y, font, fill: o.fill ?? WHITE, align: o.align ?? 'left', letterSpacing: o.spacing, alpha: o.alpha };
+  return { op: 'text', text, x, y, font, fill: o.fill ?? textFill(i), align: o.align ?? 'left', letterSpacing: o.spacing, alpha: o.alpha };
 }
 
 export function drawLines(i: LayoutInput, lines: string[], x: number, y: number, size: number, o: TOpts = {}): DrawCmd[] {

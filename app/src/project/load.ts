@@ -27,6 +27,8 @@ const num = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
 const str = (v: unknown, max: number, fallback: string): string => (typeof v === 'string' ? v.slice(0, max) : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+const hexColor = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX6.test(v) ? v : fallback);
 function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: T): T;
 function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: undefined): T | undefined;
 function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: T | undefined): T | undefined {
@@ -172,7 +174,6 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
   const wr = get(raw, 'waveRange');
   const cuts = get(raw, 'cuts');
   const dir = get(raw, 'direction');
-  const accent = get(raw, 'accent');
   const mediaId = get(bg, 'mediaId');
 
   let rest = num(get(wr, 'rest'), 0, 0.9, d.waveRange.rest);
@@ -196,7 +197,8 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
     typefaceId: oneOf(get(raw, 'typefaceId'), TYPEFACE_IDS, d.typefaceId),
     waveformStyle: oneOf(get(raw, 'waveformStyle'), WAVEFORM_STYLES, d.waveformStyle),
     waveformSource: oneOf(get(raw, 'waveformSource'), WAVEFORM_SOURCES, d.waveformSource),
-    accent: typeof accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : d.accent,
+    accent: hexColor(get(raw, 'accent'), d.accent),
+    textColor: hexColor(get(raw, 'textColor'), d.textColor),
     dials: dials(get(raw, 'dials'), d.dials),
     overrides: overrides(get(raw, 'overrides')),
     clip: {
