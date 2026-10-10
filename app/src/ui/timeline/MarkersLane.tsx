@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { transport } from '../../audio/transport';
 import {
-  addMarker, moveMarker, neighbourMarker, removeMarker, replaceSections, resizeRange, sectionsFromDetected, setRangeSpan, snapToGrid,
+  addMarker, moveMarker, removeMarker, replaceSections, resizeRange, sectionsFromDetected, setRangeSpan, snapToGrid,
   updateMarker, POINT_ACTIONS, RANGE_STATES, SECTION_LABEL_MAX, type Marker, type MarkerCtx, type PointAction, type RangeState,
 } from '../../model/markers';
 import { newGestureKey, onGestureInterrupt } from '../../state/history';
@@ -9,6 +9,7 @@ import { useStore } from '../../state/store';
 import { useProjectFlow } from '../projectActions';
 import { historyButton } from '../historyLabels';
 import { isTextEntry, markerShortcut } from '../shortcuts';
+import { runJump } from '../preview/transportJump';
 import { drawMarkerLane } from './drawMarkers';
 import { LaneCanvas } from './LaneCanvas';
 import { canAddMarker, draftFor, editOpts, markerHit, rangeStartingAt, timeCommit, MARKER_LANE_H } from './markerLane';
@@ -169,8 +170,8 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
       e.preventDefault();
       if (action === 'drop') place(transport.time());
       else if (action === 'prev' || action === 'next') {
-        const m = neighbourMarker(useStore.getState().project.markers, transport.time(), action === 'prev' ? -1 : 1);
-        if (m) { transport.seek(m.t); setSelected(m.id); }
+        const j = runJump(action, useStore.getState(), transport); // the same helper as the transport buttons
+        if (j?.marker) setSelected(j.marker.id);
       } else if (action === 'delete') {
         if (selId) remove(selId);
       } else setSelected(null);
