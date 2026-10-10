@@ -7,7 +7,7 @@ import { clipWindow } from '../../model/clip';
 import { previewSize } from '../../model/ratio';
 import { formatTime } from '../../model/format';
 import { useStore } from '../../state/store';
-import { jumpEnabled, jumpTarget, runJump, type JumpKind, type JumpState } from './transportJump';
+import { jumpEnabled, jumpTarget, releasesFocus, runJump, type JumpKind, type JumpState } from './transportJump';
 
 const JUMPS: JumpKind[] = ['section', 'prev', 'next'];
 const JUMP_NAME: Record<JumpKind, string> = { section: 'Back to section start', prev: 'Previous marker', next: 'Next marker' };
@@ -54,7 +54,7 @@ export function TransportBar() {
     return (
       <button
         key={kind} className="btn ghost" aria-label={JUMP_NAME[kind]} title={title} disabled={!enabled}
-        onClick={(e) => { runJump(kind, useStore.getState(), transport); refresh(); e.currentTarget.blur(); }}
+        onClick={(e) => { runJump(kind, useStore.getState(), transport); refresh(); if (releasesFocus(e.detail)) e.currentTarget.blur(); }}
       >{JUMP_TEXT[kind]}</button>
     );
   };

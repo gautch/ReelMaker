@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { AnalysisResult } from '../src/analysis/types';
 import { clipWindow } from '../src/model/clip';
 import type { Marker } from '../src/model/markers';
-import { jumpEnabled, jumpSources, jumpTarget, runJump, type JumpKind, type JumpState } from '../src/ui/preview/transportJump';
+import { jumpEnabled, jumpSources, jumpTarget, releasesFocus, runJump, type JumpKind, type JumpState } from '../src/ui/preview/transportJump';
 
 const pt = (id: string, t: number): Marker => ({ id, kind: 'point', t, action: 'flash' });
 const sc = (id: string, t: number): Marker => ({ id, kind: 'section', t, label: 'Verse' });
@@ -63,6 +63,11 @@ describe('transport jumps', () => {
     expect(jumpTarget('section', s, w.start + 5)).toEqual({ t: w.start, marker: null });
     expect(jumpTarget('next', s, w.start + 3)).toBeNull();
     expect(jumpTarget('prev', s, w.start + 5)?.marker?.id).toBe('in');
+  });
+  it('releases focus only after a pointer click, not keyboard activation', () => {
+    expect(releasesFocus(1)).toBe(true);
+    expect(releasesFocus(2)).toBe(true);
+    expect(releasesFocus(0)).toBe(false);
   });
   it('uses the analysed sections when there are no section markers', () => {
     const analysis = { sections: [{ start: 0, label: 'intro', confidence: 1 }, { start: 20, label: 'drop', confidence: 1 }] } as Pick<AnalysisResult, 'sections'>;

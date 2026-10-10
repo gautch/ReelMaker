@@ -42,6 +42,11 @@ export function jumpTarget(kind: JumpKind, s: JumpState, t: number): Jump | null
   return m ? { t: m.t, marker: m } : null;
 }
 
+/** A pointer click (MouseEvent.detail > 0) releases focus so Space and [ ] keep working; Enter/Space activation (detail 0) keeps it. */
+export function releasesFocus(clickDetail: number): boolean {
+  return clickDetail > 0;
+}
+
 /** Seeks to the jump target (playing stays playing). Shared by the transport buttons and the [ and ] keys. */
 export function runJump(kind: JumpKind, s: JumpState, tr: SeekTarget): Jump | null {
   const j = jumpTarget(kind, s, tr.time());

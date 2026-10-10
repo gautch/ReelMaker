@@ -39,7 +39,7 @@ What was built differs from or adds to the text above in these ways.
 - Section start twice within 1 s goes to the previous section, as specified.
 - The dots waveform style's unlit dots take the text colour, because they are the waveform base.
 - `panelFill` (the panel behind text on Caption box, Waveform card, Letterbox bars and the Vinyl record) switches to cream `#F2EBDD` when that gives better WCAG contrast than the layout's own dark fill. White (the default) keeps the dark fill, so the layout snapshots are unchanged. Mid greys follow the better ratio (`#666666` goes light, `#777777` and `#888888` stay dark). The red preset `#E40F00` reaches at best 4.12:1 and cannot reach 4.5:1 on either fill.
-- The played part of a waveform on such a panel keeps the accent only while the accent has at least 3:1 contrast on the panel. Otherwise it falls back to the text colour, and the unplayed part is the text colour at alpha 0.55, so progress stays visible.
+- On any panel, dark or light, the played part of a waveform keeps the accent only while the accent has at least 3:1 contrast against that panel. Otherwise it falls back to the text colour, and the unplayed part is the text colour at alpha 0.55, so progress stays visible. This also applies with the default white text: a very dark custom accent on the dark panel falls back to the text colour.
 - The Caption box outline follows the text colour on a light panel (white would vanish on cream). Vinyl grooves vanish on cream (cosmetic, accepted).
 - A swatch click followed by a picker change within 500 ms merge into one undo step (the same merge the accent row uses). The browser's own Ctrl+Z inside a text field is not relevant here.
 
