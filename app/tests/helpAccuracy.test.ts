@@ -84,3 +84,20 @@ describe('FAQ', () => {
     for (const w of ['Relink files', 'Locate folder', 'Pick file', 'Skip', 'Use a different track', 'Open project', 'Allow access']) expect(faqText('moved-files')).toContain(w);
   });
 });
+
+describe('first-use additions', () => {
+  it('Getting started covers the analysis wait and the header', () => mentionsAll('start', [
+    'Reading audio', 'Finding tempo', 'Finding drum hits', 'Finding sections', 'Done in', 'Open', 'Save as', 'Undo', 'Redo', 'OFFLINE', 'NOMINAL', 'Help',
+  ]));
+  it('Timeline and markers has a colour key', () => {
+    const t = HELP_TOPICS.find((x) => x.id === 'timeline')!;
+    const key = t.blocks.find((b) => b.kind === 'table' && b.columns[0] === 'Colour');
+    expect(key && key.kind === 'table' ? key.rows.map((r) => r[0]) : []).toEqual([
+      'Red line', 'Pale blue area, blue bar', 'Black and grey waveform', 'SECTIONS', 'Drum lanes', 'CUTS and FLIPS', 'Point markers', 'Range markers', 'Section markers', 'Faded markers',
+    ]);
+  });
+  it('states the fast-path formats and the edit list rule', () => {
+    for (const w of ['M4V', 'unusual edit list']) expect(faqText('slow-path')).toContain(w);
+  });
+});
+

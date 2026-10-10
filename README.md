@@ -30,7 +30,7 @@ Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a l
 
 In the app, press `?` or click Help in the header for the full guide, the keyboard shortcuts and the FAQ. The Help and FAQ text lives in `app/src/help/content.ts`.
 
-![The Help drawer open at "Timeline and markers", next to the 16:9 preview](Docs/images/help-drawer.png)
+![The Help drawer open at "Timeline and markers", over the 16:9 preview](Docs/images/help-drawer.png)
 
 ### Running the app
 
@@ -55,10 +55,10 @@ npm run preview    # serves app/dist on http://localhost:4173
 
 - Chrome or Edge on a desktop or laptop; developed and tested on Windows. The app needs the File System Access API (file and folder pickers), WebCodecs (video and audio encoders), OffscreenCanvas and Web Audio. Other browsers get an "Unsupported browser" page.
 - Nothing is uploaded and there is no account or server. Session drafts and remembered file locations are kept in the browser's own storage.
-- Files: there is no fixed size limit for audio, images or video. Audio is decoded into memory: a 4-minute stereo mix takes roughly 100 MB, and each stem about as much again. Video clips are read from the disk as they play. Project files are small JSON files; the app refuses anything over 5 MB.
+- Files: there is no fixed size limit for audio, images or video. Audio is decoded into memory as 32-bit samples: a 4-minute stereo mix needs about 85 to 95 MB for the samples alone (by calculation, not measured), and each stem about as much again. Video clips are read from the disk as they play. Project files are small JSON files; the app refuses anything over 5 MB.
 - A project file stores file names and sizes, not the media. Keep the files, or point the app to them again in the Relink files window when they move.
 - One steady tempo per track, in 4/4. Songs that change tempo drift from the grid. The detector can land on half or double time; fix it with Half, Double, Set BPM and the grid offset.
-- Fast video decode covers H.264 video in MP4 or MOV. Other clips (WebM, HEVC, rotated phone videos, edit lists, fragmented MP4) fall back to a slower seek path automatically, and the export says which clips did and why.
+- Fast video decode covers H.264 video in MP4, M4V or MOV. Other clips (WebM, HEVC, rotated phone videos, unusual edit lists, fragmented MP4) fall back to a slower seek path automatically, and the export says which clips did and why.
 - Long renders run in the open tab: keep it visible and the computer awake.
 
 ## For developers
@@ -74,7 +74,7 @@ Run these in `app/`.
 | `npm run preview` | Serve the build |
 | `npm test` | Unit tests (vitest, node environment) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run analyze:samples` | Runs the analysis on local tracks in `Docs/Sample Tracks` (kept out of the repository; needs `ffmpeg` on the PATH) and prints BPM, hits, sections and the drum-hit accuracy against a drums stem |
+| `npm run analyze:samples` | Runs the analysis on local tracks in `Docs/Sample Tracks` (kept out of the repository; needs `ffmpeg` on the PATH) and prints BPM, hits, sections and the drum-hit accuracy against a drums stem; it also writes one JSON file per track to `.superpowers/analysis-out` |
 
 ### Dev pages
 
@@ -83,6 +83,9 @@ Run these in `app/`.
 - `/spike.html`: the render-time spike.
 - `/soak.html`: the long-render and memory soak test.
 - `/decodecheck.html`: compares the fast video decode path with the seek path, on generated clips or on your own file ("Check my file").
+- `/?decode=seek`: the app itself, but every export uses the seek path; the export line then reads "Fast video decode: off (seek path selected)".
+
+The `#controls` and `#layouts` pages are chosen when the page loads: after changing the hash in an open tab, reload it.
 
 ### Code map (`app/src`)
 
