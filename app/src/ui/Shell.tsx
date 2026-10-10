@@ -1,6 +1,7 @@
 import './shell.css';
 import { useStore } from '../state/store';
 import { Header } from './Header';
+import { HelpDrawer } from './HelpDrawer';
 import { NoticeBar } from './NoticeBar';
 import { RelinkPanel } from './RelinkPanel';
 import { RestorePrompt } from './RestorePrompt';
@@ -9,7 +10,10 @@ import { TABS } from './tabs';
 export function Shell({ center, timeline }: { center: React.ReactNode; timeline: React.ReactNode }) {
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
-  const Active = (TABS.find((t) => t.id === tab) ?? TABS[0]).Panel;
+  const openHelp = useStore((s) => s.openHelp);
+  const active = TABS.find((t) => t.id === tab) ?? TABS[0];
+  const Active = active.Panel;
+  const helpLabel = `Help for the ${active.label} tab`;
   return (
     <div className="shell">
       <Header />
@@ -18,16 +22,20 @@ export function Shell({ center, timeline }: { center: React.ReactNode; timeline:
         <NoticeBar />
       </div>
       <aside className="side">
-        <div className="tabs" role="tablist">
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" className="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
-          ))}
+        <div className="tabbar">
+          <div className="tabs" role="tablist">
+            {TABS.map((t) => (
+              <button key={t.id} role="tab" className="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
+            ))}
+          </div>
+          <button className="tab-help" aria-label={helpLabel} title={helpLabel} onClick={() => openHelp(active.id)}>?</button>
         </div>
         <div className="panel"><Active /></div>
       </aside>
       <main className="center">{center}</main>
       <section className="timeline">{timeline}</section>
       <RelinkPanel />
+      <HelpDrawer />
     </div>
   );
 }
