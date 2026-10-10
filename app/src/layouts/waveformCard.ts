@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { INK, T, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, unit, waveColors } from './helpers';
+import { T, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, panelFill, unit, waveColors } from './helpers';
 
 export const waveformCard: LayoutDef = {
   id: 'waveform-card', label: 'Waveform card', defaultPosition: 'center',
@@ -34,7 +34,7 @@ export const waveformCard: LayoutDef = {
       y += sz * 1.4;
     }
     y += pad;
-    const card: DrawCmd = { op: 'rect', x, y: 0, w: cardW, h: y, fill: INK, alpha: 0.8, radius: 28 * U };
+    const card: DrawCmd = { op: 'rect', x, y: 0, w: cardW, h: y, fill: panelFill(i), alpha: 0.8, radius: 28 * U };
     return shiftCmds([card, ...c], positionY(i.position, B, y) - nudgePx(i)); // the card lifts whole, waveform included
   },
 };

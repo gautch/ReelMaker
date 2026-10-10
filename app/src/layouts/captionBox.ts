@@ -1,7 +1,7 @@
 import type { DrawCmd } from '../renderer/commands';
 import { waveformCmds } from '../renderer/waveform';
 import type { LayoutDef } from './types';
-import { INK, T, WHITE, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, unit, waveColors } from './helpers';
+import { T, WHITE, contentBox, drawLines, fitTitle, metaText, nudgePx, positionY, shiftCmds, panelFill, unit, waveColors } from './helpers';
 
 export const captionBox: LayoutDef = {
   id: 'caption-box', label: 'Caption box', defaultPosition: 'bottom',
@@ -35,7 +35,7 @@ export const captionBox: LayoutDef = {
     }
     y += pad;
     const frame: DrawCmd[] = [
-      { op: 'rect', x: B.x, y: 0, w: boxW, h: y, fill: INK, alpha: 0.72 },
+      { op: 'rect', x: B.x, y: 0, w: boxW, h: y, fill: panelFill(i), alpha: 0.72 },
       { op: 'rect', x: B.x, y: 0, w: boxW, h: y, stroke: WHITE, lineWidth: Math.max(2, 2 * U) },
     ];
     return shiftCmds([...frame, ...c], positionY(i.position, B, y) - nudgePx(i)); // the box lifts whole, waveform included

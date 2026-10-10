@@ -10,6 +10,34 @@ export const textFill = (i: LayoutInput): string => i.textColor ?? WHITE;
 /** Waveform colours: unplayed in the text colour, played in the accent. */
 export const waveColors = (i: LayoutInput): { base: string; played: string } => ({ base: textFill(i), played: i.accent });
 
+/** The light fill a panel behind the text takes when the text colour is dark. */
+export const LIGHT_PANEL = '#F2EBDD';
+
+/** WCAG relative luminance of a #RRGGBB colour (NaN when it does not parse). */
+function relativeLuminance(hex: string): number {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return NaN;
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => {
+    const v = parseInt(h, 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio of two #RRGGBB colours (1 to 21; NaN when one does not parse). */
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a), lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/**
+ * Fill for a panel drawn behind the text (caption box, card, letterbox bars, the vinyl record under the radial waveform):
+ * the layout's own dark fill, or LIGHT_PANEL when that gives the text colour more contrast. White and the light presets
+ * keep the dark fill, so the default output is unchanged; an unparseable colour keeps it too. Alpha and geometry stay the layout's.
+ */
+export const panelFill = (i: LayoutInput, dark: string = INK): string =>
+  contrastRatio(textFill(i), LIGHT_PANEL) > contrastRatio(textFill(i), dark) ? LIGHT_PANEL : dark;
+
 export interface Box { x: number; y: number; w: number; h: number }
 
 export const unit = (w: number, h: number) => Math.min(w, h) / 1080;

@@ -5,7 +5,8 @@ import { specSheet } from '../src/layouts/specSheet';
 import { plainCaption } from '../src/layouts/plainCaption';
 import { poster } from '../src/layouts/poster';
 import { layouts } from '../src/layouts/registry';
-import { WHITE, shiftCmds } from '../src/layouts/helpers';
+import { INK, LIGHT_PANEL, WHITE, contrastRatio, panelFill, shiftCmds } from '../src/layouts/helpers';
+import { textColorPresets } from '../src/layouts/accents';
 import { makeInput } from './fixtures';
 import type { Position, Ratio, WaveformStyle } from '../src/model/types';
 
@@ -136,6 +137,69 @@ describe('text colour', () => {
         if (def.id !== 'plain-caption') expect(waveCount).toBeGreaterThan(0);
         expect(colored.filter((c) => has(c, C))).toHaveLength(texts.length + waveCount);
         expect(colored.filter((c) => has(c, WHITE))).toHaveLength(plain.filter((c) => has(c, WHITE)).length - texts.length - waveCount);
+      });
+    }
+  }
+});
+
+describe('panel fill behind text', () => {
+  const at = (textColor?: string) => makeInput({ textColor });
+  it('contrastRatio is the WCAG ratio', () => {
+    expect(contrastRatio('#FFFFFF', '#000000')).toBeCloseTo(21, 5);
+    expect(contrastRatio('#0A0A0A', '#0A0A0A')).toBeCloseTo(1, 5);
+    expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
+  });
+  it('keeps the dark fill for the default and light text colours', () => {
+    expect(panelFill(at())).toBe(INK);
+    expect(panelFill(at('#FFFFFF'))).toBe(INK);
+    expect(panelFill(at('#ffffff'), '#000000')).toBe('#000000');
+    for (const c of ['#F2EBDD', '#FFCF40']) expect(panelFill(at(c))).toBe(INK);
+  });
+  it('switches to the light fill for dark text colours', () => {
+    for (const c of ['#000000', '#0A0A0A', '#0a0a0a', '#1B2A4A']) {
+      expect(panelFill(at(c))).toBe(LIGHT_PANEL);
+      expect(panelFill(at(c), '#000000')).toBe(LIGHT_PANEL);
+    }
+  });
+  it('a mid grey gets whichever fill gives it more contrast', () => {
+    for (const c of ['#666666', '#777777', '#888888']) {
+      const better = contrastRatio(c, LIGHT_PANEL) > contrastRatio(c, INK) ? LIGHT_PANEL : INK;
+      expect(panelFill(at(c))).toBe(better);
+    }
+    expect(panelFill(at('#666666'))).toBe(LIGHT_PANEL);
+    expect(panelFill(at('#888888'))).toBe(INK);
+  });
+  it('the presets, black and white all reach 4.5:1 on their panel', () => {
+    for (const c of [...textColorPresets, '#000000', '#FFFFFF']) {
+      expect(contrastRatio(c, panelFill(at(c)))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c, panelFill(at(c), '#000000'))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('an unparseable colour keeps the dark fill', () => {
+    expect(panelFill(at('nope'))).toBe(INK);
+  });
+
+  const DARK = '#0A0A0A';
+  const switched: Record<string, number> = { 'caption-box': 1, 'waveform-card': 1, letterbox: 2, vinyl: 1 };
+  for (const def of layouts) {
+    for (const ratio of ['9:16', '16:9'] as Ratio[]) {
+      it(`${def.id} ${ratio} with dark text switches only the panels behind the text to the light fill`, () => {
+        const inp = (textColor?: string) => makeInput({ position: def.defaultPosition, textColor, waveform: { ...makeInput().waveform, progress: 0 } }, ratio);
+        const plain = def.render(inp());
+        const dark = def.render(inp(DARK));
+        expect(dark).toHaveLength(plain.length);
+        let n = 0;
+        dark.forEach((b, k) => {
+          const a = plain[k];
+          if (b.op === 'text' || ('stroke' in b && b.stroke === DARK)) return; // text and waveform base: covered above
+          if ('fill' in b && b.fill === DARK && !('fill' in a && (a.fill === INK || a.fill === '#000000'))) return; // waveform base
+          if ('fill' in b && 'fill' in a && b.fill !== a.fill) {
+            expect(b.fill).toBe(LIGHT_PANEL);
+            expect({ ...b, fill: a.fill }).toEqual(a); // alpha and geometry unchanged
+            n++;
+          } else expect(b).toEqual(a);
+        });
+        expect(n).toBe(switched[def.id] ?? 0);
       });
     }
   }
