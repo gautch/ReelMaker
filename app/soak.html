@@ -15,6 +15,9 @@
       <label><input id="heavy" type="checkbox" checked /> Heavy reactions</label>
       <label><input id="video" type="checkbox" checked /> Generate a video</label>
       <label>keyframe every <input id="keyframe" type="number" value="1000" min="0" style="width: 5em" /> ms (0 = encoder default)</label>
+      <label><input id="mp4" type="checkbox" checked /> H.264 MP4 video (fast decode can use it; off = WebM, seek path)</label>
+      <label>Video seconds <input id="vsecs" type="number" value="4" min="1" style="width: 4em" /></label>
+      <label>Video decode <select id="decode"><option value="auto">fast (auto)</option><option value="seek">seek path</option></select></label>
       <label><input id="opfs" type="checkbox" checked /> Write to the private file system (real disk writes)</label>
     </p>
     <button id="run">Run</button>

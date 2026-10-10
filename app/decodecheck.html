@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Decode check</title></head>
+  <body style="font-family: monospace; padding: 24px">
+    <h1>Fast video decode check</h1>
+    <p>Renders the same export frames through the seek path and the fast path. Pass means the fast path showed the true frame (the frame whose presentation time is the latest at or before the media time) on every layer; differences from the seek path are listed for information. Dev tool; open in Chrome or Edge.</p>
+    <p>
+      <label>Song seconds <input id="secs" type="number" value="16" min="4" style="width: 5em" /></label>
+      <label>Export FPS <select id="fps"><option>30</option><option>60</option></select></label>
+      <label>Clip FPS <input id="clipfps" type="number" value="24" min="5" max="60" style="width: 4em" /></label>
+      <label>Clip seconds <input id="clipsecs" type="number" value="5" min="1" style="width: 4em" /></label>
+      <label>Keyframe every <input id="key" type="number" value="2" min="0.1" step="0.1" style="width: 4em" /> s</label>
+      <label><input id="moovend" type="checkbox" /> Header at the end of the file</label>
+      <label><input id="bframes" type="checkbox" checked /> Also try a B-frame clip</label>
+    </p>
+    <button id="run">Compare (generated clips)</button>
+    <button id="time">Time full export (seek, then fast)</button>
+    <p>
+      <label>Your own MP4 <input id="own" type="file" accept="video/*" /></label>
+      <button id="check">Check my file</button>
+      (forward, reverse and jumps on your clip; the file is read on this computer only, nothing is uploaded)
+    </p>
+    <pre id="status"></pre>
+    <pre id="out"></pre>
+    <script type="module" src="/src/soak/decodeCheck.ts"></script>
+  </body>
+</html>

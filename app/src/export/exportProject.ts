@@ -5,6 +5,9 @@ import { createPlanner } from '../cuts/plan';
 import { backgroundAt } from '../cuts/schedule';
 import { createClockPlanner } from '../direction/clock';
 import { getTypeface, loadTypeface } from '../layouts/typefaces';
+import { browserDecodeEnv } from '../media/decodeEnv';
+import { ExportDecodeSession, type VideoDecodeMode } from '../media/exportDecode';
+import type { ClipDecode } from '../media/fastDecode';
 import type { MediaItem } from '../media/mediaTypes';
 import { clearExportCache, exportLayers, resetPreviewHold } from '../media/sources';
 import { clipWindow } from '../model/clip';
@@ -22,6 +25,10 @@ export interface ExportRequest {
   dir: FileSystemDirectoryHandle; fileNames: Record<Ratio, string>;
   onProgress: (p: { ratioIndex: number; ratio: Ratio; fraction: number; frame: number; total: number; bytes: number }) => void;
   signal: AbortSignal;
+  /** 'seek' forces the seek path for every clip (internal switch for the check pages and timing). Default 'auto'. */
+  videoDecode?: VideoDecodeMode;
+  /** Called when a clip's frame source is chosen or a clip falls back to the seek path. */
+  onDecodeReport?: (clips: ClipDecode[]) => void;
 }
 
 export async function exportProject(req: ExportRequest): Promise<string[]> {
@@ -36,6 +43,10 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
   const plan = createPlanner()(project.cuts, req.media, analysis, project.tempo, clipStart, clipStart + dur, project.markers);
   // The direction clock uses the same inputs as the preview, so reversed stretches land on the same frames.
   const clock = createClockPlanner()(project.direction, analysis, project.tempo, clipStart, clipStart + dur);
+  // One session for every ratio, so a clip keeps its path; closed in the finally (also on cancel and errors).
+  // The fast path returns each decoder's cached frame, valid until that slot's next request: drawFrame draws it
+  // (renderFrame is synchronous) before the next frame asks for another, so no copy is needed.
+  const session = new ExportDecodeSession(req.videoDecode ?? 'auto', browserDecodeEnv(), req.onDecodeReport);
   const written: string[] = [];
 
   try {
@@ -59,7 +70,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
             const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
             const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs, clock);
             const item = req.media.find((m) => m.id === bg.mediaId) ?? null;
-            const layers = await exportLayers(item, bg.layerTime);
+            const layers = await exportLayers(item, bg.layerTime, session);
             renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
           },
         });
@@ -73,6 +84,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
     }
     return written;
   } finally {
+    session.close();
     clearExportCache();
     resetPreviewHold();
   }

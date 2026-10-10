@@ -8,7 +8,7 @@ vi.mock('../src/media/sources', async (orig) => ({ ...(await orig<typeof import(
 
 const NO_MEDIA: never[] = [];
 const NO_STEMS = {};
-beforeEach(() => useStore.setState({ stems: NO_STEMS, cleanStemFiles: {}, showStemLanes: true, project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
+beforeEach(() => useStore.setState({ stems: NO_STEMS, cleanStemFiles: {}, showStemLanes: true, project: defaultProject, cleanProject: defaultProject, projectName: '', cleanName: '', media: NO_MEDIA, cleanMedia: NO_MEDIA, ratio: '9:16', tab: 'audio', notice: null, exporting: false, exportProgress: null, exportAbort: null, exportNames: {}, exportDecodeLine: null, audio: null, analysis: null, analysisStatus: { state: 'idle' }, tempoUserEdited: false, grid: 'bars', mutedLanes: { kick: false, snare: false, hat: false } }));
 
 describe('store', () => {
   it('toggles the exporting flag', () => {
@@ -44,6 +44,7 @@ describe('store', () => {
     expect(s.exportProgress).toBeNull();
     expect(s.exportAbort).toBeNull();
     expect(s.exportNames).toEqual({});
+    expect(s.exportDecodeLine).toBeNull();
     const ac = new AbortController();
     s.setExportProgress({ overall: 0.5, label: '9:16 - 50%', remaining: 3 });
     s.setExportAbort(ac);
@@ -51,6 +52,8 @@ describe('store', () => {
     expect(useStore.getState().exportProgress).toEqual({ overall: 0.5, label: '9:16 - 50%', remaining: 3 });
     expect(useStore.getState().exportAbort).toBe(ac);
     expect(useStore.getState().exportNames).toEqual({ '9:16': 'a.mp4' });
+    s.setExportDecodeLine('Fast video decode: 1 of 1 clip.');
+    expect(useStore.getState().exportDecodeLine).toBe('Fast video decode: 1 of 1 clip.');
   });
   it('Dismiss clears a notice of every kind and counts the dismissal', () => {
     const before = useStore.getState().noticeDismissals;

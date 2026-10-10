@@ -2,6 +2,7 @@ import type { BackgroundLayer } from '../renderer/renderFrame';
 import { loopLayers, type LoopLayer } from './loop';
 import type { MediaItem } from './mediaTypes';
 import { safeFrameIndex, validSourceGrid } from './sourceFps';
+import type { ExportDecodeSession } from './exportDecode';
 
 const LOOP_FADE = 0.5;
 
@@ -39,6 +40,27 @@ export async function seekTo(el: HTMLVideoElement, t: number, timeoutMs = 5000):
   } catch {
     await seekOnce(el, t, timeoutMs);
   }
+}
+
+/** Elements that have presented a frame since they were (re)loaded; see firstPresented. */
+const primed = new WeakSet<HTMLVideoElement>();
+/** How long to wait for the first presented frame (requestVideoFrameCallback does not fire in a hidden tab). */
+export const FIRST_FRAME_WAIT_MS = 100;
+
+/**
+ * Waits once per element for its first presented frame: on a freshly loaded element 'seeked' can fire before the
+ * frame is presented, and a drawImage then draws nothing. Without requestVideoFrameCallback there is no wait.
+ */
+async function firstPresented(el: HTMLVideoElement): Promise<void> {
+  if (primed.has(el)) return;
+  if (typeof el.requestVideoFrameCallback === 'function') {
+    await new Promise<void>((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const id = el.requestVideoFrameCallback(() => { if (timer !== undefined) clearTimeout(timer); resolve(); });
+      timer = setTimeout(() => { el.cancelVideoFrameCallback?.(id); resolve(); }, FIRST_FRAME_WAIT_MS);
+    });
+  }
+  primed.add(el);
 }
 
 /** Maps layer time to media time, honouring the in point and staying just inside the out point. */
@@ -102,6 +124,7 @@ export class VideoSource {
    * time inside that frame, and it is not seeking and has its picture (readyState >= 2). A frame is recorded only
    * when the element's currentTime ended within 1 ms of the target and inside that frame, so the loose 'seeked'
    * acceptance of seekTo cannot leave a wrong frame remembered. Unknown grid: every frame seeks, as before.
+   * The first seek of each loaded element also waits for its first presented frame (firstPresented).
    */
   async frameAt(layers: LoopLayer[]): Promise<void> {
     this.elements.forEach((el) => el.pause());
@@ -112,12 +135,13 @@ export class VideoSource {
       if (idx !== null && idx === this.lastIdx[l.slot] && !el.seeking && el.readyState >= 2 && sourceFrameIndex(this.item, el.currentTime) === idx) continue;
       this.lastIdx[l.slot] = null; // unknown until the seek lands (a failed seek must not leave a stale index)
       await seekTo(el, t);
+      await firstPresented(el);
       if (idx !== null && Math.abs(el.currentTime - t) < 0.001 && sourceFrameIndex(this.item, el.currentTime) === idx) this.lastIdx[l.slot] = idx;
     }
   }
   dispose() {
     this.forgetFrames();
-    this.elements.forEach((el) => { el.pause(); el.removeAttribute('src'); el.load(); });
+    this.elements.forEach((el) => { primed.delete(el); el.pause(); el.removeAttribute('src'); el.load(); });
   }
 }
 
@@ -202,7 +226,7 @@ export function previewLayers(item: MediaItem | null, layerTime: number, playing
   return shown(item.id, out);
 }
 
-export async function exportLayers(item: MediaItem | null, layerTime: number): Promise<BackgroundLayer[]> {
+export async function exportLayers(item: MediaItem | null, layerTime: number, session: ExportDecodeSession | null = null): Promise<BackgroundLayer[]> {
   if (!item) return [];
   if (item.kind === 'image') {
     let bm = exportBitmaps.get(item.id);
@@ -215,8 +239,13 @@ export async function exportLayers(item: MediaItem | null, layerTime: number): P
     }
     return [{ source: bm, width: bm.width, height: bm.height, alpha: 1 }];
   }
-  const src = videoSource(item);
   const layers = loopLayers(layerTime, item.outPoint - item.inPoint, LOOP_FADE);
+  if (session) {
+    // The fast path answers the same question (the picture for these loop layers); null means this clip seeks.
+    const fast = await session.layers(item, layers);
+    if (fast) return fast;
+  }
+  const src = videoSource(item);
   await src.frameAt(layers);
   return layers.map((l) => ({ source: src.elements[l.slot], width: item.width, height: item.height, alpha: l.alpha }));
 }

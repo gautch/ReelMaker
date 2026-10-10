@@ -2,12 +2,15 @@
 import { analyze } from '../analysis/analyze';
 import { computePeaks } from '../audio/peaks';
 import { exportProject } from '../export/exportProject';
+import type { VideoDecodeMode } from '../media/exportDecode';
+import { formatDecodeReport } from '../media/fastDecode';
 import { importFiles } from '../media/import';
 import type { MediaItem } from '../media/mediaTypes';
 import { releaseMedia } from '../media/sources';
 import { presetReaction } from '../model/reactionPresets';
 import { defaultProject, type Project, type Ratio } from '../model/types';
 import { useStore, type AudioState } from '../state/store';
+import { makeCounterClip } from './counterClip';
 import { createCountingDir, type CountingDir, type DirLike } from './sink';
 import { trendSummary, type FrameSample } from './trend';
 
@@ -186,7 +189,10 @@ async function run(): Promise<void> {
   const heavy = $<HTMLInputElement>('heavy').checked;
   const wantVideo = $<HTMLInputElement>('video').checked;
   const wantOpfs = $<HTMLInputElement>('opfs').checked;
-  log(`Soak: ${secs}s @ ${fps}fps ${ratio}, cuts ${cutsOn ? 'on' : 'off'}, Heavy ${heavy ? 'on' : 'off'}`);
+  const wantMp4 = $<HTMLInputElement>('mp4').checked;
+  const vsecs = Math.max(1, Number($<HTMLInputElement>('vsecs').value) || 4);
+  const decode: VideoDecodeMode = $<HTMLSelectElement>('decode').value === 'seek' ? 'seek' : 'auto';
+  log(`Soak: ${secs}s @ ${fps}fps ${ratio}, cuts ${cutsOn ? 'on' : 'off'}, Heavy ${heavy ? 'on' : 'off'}, video decode ${decode}`);
   log(`UA: ${navigator.userAgent}`);
 
   freeMedia(); // also done when a run ends; kept here in case a previous run died early
@@ -206,7 +212,9 @@ async function run(): Promise<void> {
   status.textContent = 'Generating media...';
   const files = await syntheticImages(6);
   const keyframeMs = Math.max(0, Number($<HTMLInputElement>('keyframe').value) || 0);
-  const video = wantVideo ? await syntheticVideo(4, keyframeMs) : null;
+  const video = !wantVideo ? null : wantMp4
+    ? (await makeCounterClip({ seconds: vsecs, fps: 30, width: 1280, height: 720, keyframeEverySec: keyframeMs > 0 ? keyframeMs / 1000 : 2, hue: 200, name: 'soak-clip.mp4' })).file
+    : await syntheticVideo(vsecs, keyframeMs);
   if (video) files.push(video);
   const { items, rejected } = await importFiles(files);
   for (const r of rejected) log(`Rejected ${r.name}: ${r.reason}`);
@@ -241,6 +249,7 @@ async function run(): Promise<void> {
   const sink: CountingDir = createCountingDir(backing ?? undefined);
   log(`Sink: ${backing ? 'OPFS (real FileSystemWritableFileStream)' : 'counting only (data discarded)'}`);
 
+  const decodeReport = { line: null as string | null };
   abort = new AbortController();
   cancelBtn.disabled = false;
   const samples: FrameSample[] = [];
@@ -269,6 +278,7 @@ async function run(): Promise<void> {
       dir: sink.dir as unknown as FileSystemDirectoryHandle,
       fileNames: { '9:16': FILE, '16:9': FILE },
       signal: abort.signal,
+      videoDecode: decode, onDecodeReport: (c) => { decodeReport.line = formatDecodeReport(c); },
       onProgress: (p) => {
         const now = performance.now();
         samples.push({ frame: p.frame, t: now });
@@ -324,6 +334,7 @@ async function run(): Promise<void> {
   } else log('Memory: not available in this browser');
   log(`Samples: ${sampleCount} memory samples, ${hiddenSamples} while the tab was hidden; ${progressCount} progress callbacks, ${hiddenProgress} while hidden`);
   log(`Output: ${mb(sink.bytes())} (${sink.bytes()} bytes, ${sink.written()} bytes written incl. patches)`);
+  log(decodeReport.line ?? 'Fast video decode: no video in this run');
 
   if (backing) await backing.removeEntry(FILE).catch(() => undefined);
 }

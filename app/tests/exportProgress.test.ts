@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { countingStream } from '../src/export/countingStream';
-import { clock, formatBytes, formatExportDone, formatExportProgress } from '../src/export/progress';
+import { clock, formatBytes, formatExportDone, formatExportProgress, withDecodeReport } from '../src/export/progress';
 
 function sink() {
   const calls: unknown[] = [];
@@ -122,5 +122,12 @@ describe('formatExportDone', () => {
   it('uses h:mm:ss over an hour', () => {
     expect(formatExportDone({ names: ['a.mp4'], clipSec: 3725, elapsedSec: 7300, shapes: 1 }))
       .toContain('Video length 1:02:05, rendered in 2:01:40.');
+  });
+});
+
+describe('withDecodeReport', () => {
+  it('appends the decode line to the finished notice', () => {
+    expect(withDecodeReport('Exported a.mp4.', 'Fast video decode: 1 of 1 clip.')).toBe('Exported a.mp4. Fast video decode: 1 of 1 clip.');
+    expect(withDecodeReport('Exported a.mp4.', null)).toBe('Exported a.mp4.');
   });
 });
