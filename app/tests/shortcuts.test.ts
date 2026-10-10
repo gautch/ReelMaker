@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { historyKeyAction, historyShortcut, isTextEntry, markerShortcut } from '../src/ui/shortcuts';
+import { helpKeyAction, historyKeyAction, historyShortcut, isTextEntry, markerShortcut } from '../src/ui/shortcuts';
 import { historyButton } from '../src/ui/historyLabels';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { defaultProject } from '../src/model/types';
@@ -71,5 +71,42 @@ describe('historyKeyAction', () => {
   });
   it('marker shortcuts stay blocked on a select', () => {
     expect(isTextEntry({ tagName: 'SELECT' })).toBe(true);
+  });
+});
+
+describe('help key', () => {
+  const idle = { exporting: false, relinkOpen: false, helpOpen: false };
+  const open = { ...idle, helpOpen: true };
+  const body = { tagName: 'BODY' };
+  it('? toggles Help outside text entry (Shift is how ? is typed)', () => {
+    expect(helpKeyAction(key('?'), body, idle)).toBe('toggle');
+    expect(helpKeyAction(key('?', { shiftKey: true }), body, idle)).toBe('toggle');
+    expect(helpKeyAction(key('?', { shiftKey: true }), { tagName: 'BUTTON' }, open)).toBe('toggle');
+    expect(helpKeyAction(key('?'), null, idle)).toBe('toggle');
+  });
+  it('ignores ? in text fields, selects, contenteditable and other inputs', () => {
+    for (const t of [{ tagName: 'INPUT', type: 'text' }, { tagName: 'TEXTAREA' }, { tagName: 'SELECT' }, { tagName: 'DIV', isContentEditable: true }, { tagName: 'INPUT', type: 'color' }]) {
+      expect(helpKeyAction(key('?', { shiftKey: true }), t, idle)).toBeNull();
+    }
+  });
+  it('ignores ? with Ctrl, Cmd or Alt, when held down, during an export and while Relink is open', () => {
+    expect(helpKeyAction(key('?', { ctrlKey: true }), body, idle)).toBeNull();
+    expect(helpKeyAction(key('?', { metaKey: true }), body, idle)).toBeNull();
+    expect(helpKeyAction(key('?', { altKey: true }), body, idle)).toBeNull();
+    expect(helpKeyAction({ ...key('?'), repeat: true }, body, idle)).toBeNull();
+    expect(helpKeyAction(key('?'), body, { ...idle, exporting: true })).toBeNull();
+    expect(helpKeyAction(key('?'), body, { ...idle, relinkOpen: true })).toBeNull();
+  });
+  it('Escape closes an open drawer, even during an export, but not from a text field or with Relink open', () => {
+    expect(helpKeyAction(key('Escape'), body, open)).toBe('close');
+    expect(helpKeyAction(key('Escape'), { tagName: 'BUTTON' }, { ...open, exporting: true })).toBe('close');
+    expect(helpKeyAction(key('Escape'), body, idle)).toBeNull();
+    expect(helpKeyAction(key('Escape'), { tagName: 'INPUT', type: 'text' }, open)).toBeNull();
+    expect(helpKeyAction(key('Escape'), body, { ...open, relinkOpen: true })).toBeNull();
+  });
+  it('leaves every other key to the existing handlers, and they ignore ?', () => {
+    for (const k of ['/', 'h', 'H', ' ', 'm', 'M', '[', ']', 'Delete', 'F1', 'z']) expect(helpKeyAction(key(k), body, open)).toBeNull();
+    expect(markerShortcut(key('?', { shiftKey: true }))).toBeNull();
+    expect(historyShortcut(key('?', { shiftKey: true }))).toBeNull();
   });
 });
