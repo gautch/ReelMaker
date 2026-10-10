@@ -3,7 +3,7 @@ import './panels.css';
 import { transport } from '../../audio/transport';
 import { defaultFileNames, estimateRemainingSec, overallFraction, sanitizeFileNames } from '../../export/plan';
 import { exportProject } from '../../export/exportProject';
-import { formatExportDone, formatExportProgress, withDecodeReport } from '../../export/progress';
+import { formatExportCancelled, formatExportDone, formatExportProgress, withDecodeReport } from '../../export/progress';
 import { acquireWakeLock, shouldWarnKeepAwake, WARN_WHEN_HIDDEN, type WakeLockHandle } from '../../export/wakeLock';
 import { barLength } from '../../analysis/tempoMath';
 import { videoDecodeFromSearch } from '../../media/exportDecode';
@@ -86,12 +86,14 @@ export function ExportPanel() {
     setLockHeld(lock?.held ?? false);
     setAcquiring(false);
     const t0 = performance.now();
+    const finished: string[] = [];
     try {
       const written = await exportProject({
         project, audio, media, ratios, fps, fadeOutSec: fade ? 0.5 : 0, dir,
         fileNames: sanitizeFileNames(names, ratios, defaults), signal: controller.signal,
         videoDecode: videoDecodeFromSearch(window.location.search),
         onDecodeReport: (clips) => setDecodeLine(formatDecodeReport(clips)),
+        onFileWritten: (name) => { finished.push(name); },
         onProgress: ({ ratioIndex, ratio, fraction, frame, total, bytes }) => {
           const overall = overallFraction(ratioIndex, ratios.length, fraction);
           const elapsedMs = performance.now() - t0;
@@ -103,7 +105,7 @@ export function ExportPanel() {
       setNotice(withDecodeReport(formatExportDone({ names: written, clipSec, elapsedSec: (performance.now() - t0) / 1000, shapes: ratios.length }), useStore.getState().exportDecodeLine), 'success');
     } catch (err) {
       if ((err as DOMException).name !== 'AbortError') setNotice(`Export failed: ${(err as Error).message}`, 'error');
-      else setNotice('Export cancelled. No file was kept.', 'warning');
+      else setNotice(formatExportCancelled(finished), 'warning');
     } finally {
       activeLock = null;
       setAcquiring(false);
