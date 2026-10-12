@@ -35,6 +35,13 @@ export function formatExportDone(p: { names: string[]; clipSec: number; elapsedS
   return `Exported ${p.names.join(', ')} to the folder you chose. Video length ${clock(p.clipSec)}${each}, rendered in ${clock(p.elapsedSec)}.`;
 }
 
+/** The cancel notice: the file in progress is never kept, but shapes that had already finished stay in the folder. */
+export function formatExportCancelled(finished: readonly string[]): string {
+  if (finished.length === 0) return 'Export cancelled. No file was kept.';
+  const verb = finished.length === 1 ? 'was finished and stays' : 'were finished and stay';
+  return `Export cancelled. The shape in progress was not kept; ${finished.join(', ')} ${verb} in the folder.`;
+}
+
 /** The finished notice with the fast video decode line, when the export had video clips. */
 export function withDecodeReport(text: string, line: string | null): string {
   return line ? `${text} ${line}` : text;

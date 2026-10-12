@@ -7,7 +7,7 @@ import { fakeEnv, linearIndex, type FakeFrame } from './helpers/fakeDecoder';
 
 const h = vi.hoisted(() => ({
   env: null as unknown as DecodeEnv,
-  fail: null as unknown as () => Error,
+  fail: null as unknown as () => Error | null,
   drawn: [] as { ts: number; closed: boolean }[],
 }));
 
@@ -29,7 +29,8 @@ vi.mock('../src/renderer/renderFrame', () => ({
 vi.mock('../src/export/encode', () => ({
   encodeClip: async (o: { drawFrame: (ctx: unknown, t: number, i: number) => Promise<void> }) => {
     for (let i = 0; i < 6; i++) await o.drawFrame({}, i / 10, i);
-    throw h.fail();
+    const err = h.fail();
+    if (err) throw err;
   },
 }));
 vi.mock('../src/media/decodeEnv', () => ({ browserDecodeEnv: () => h.env }));
@@ -86,5 +87,14 @@ describe('exportProject with fast decode', () => {
     expect(h.drawn).toHaveLength(6);
     expect(fake.log.open).toBe(0);
     expect(fake.decoders.every((d) => d.state === 'closed')).toBe(true);
+  });
+  it('reports each finished file, so a cancel during the second shape can say the first one stays', async () => {
+    const { req, ctrl } = setup();
+    let calls = 0;
+    h.fail = () => { calls++; if (calls === 1) return null; ctrl.abort(); return new DOMException('cancelled', 'AbortError'); };
+    const written: string[] = [];
+    const two = { ...req, ratios: ['9:16', '16:9'], fileNames: { '9:16': 'first.mp4', '16:9': 'second.mp4' }, onFileWritten: (n: string) => written.push(n) } as typeof req;
+    await expect(exportProject(two)).rejects.toThrow('cancelled');
+    expect(written).toEqual(['first.mp4']);
   });
 });

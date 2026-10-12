@@ -45,3 +45,16 @@ export function markerShortcut(e: KeyLike): MarkerShortcut | null {
   if (e.key === 'Escape') return 'deselect';
   return null;
 }
+
+export interface HelpKeyState { exporting: boolean; relinkOpen: boolean; helpOpen: boolean }
+
+/**
+ * The Help drawer keys: ? toggles it, Escape closes it. Both are ignored in text entry and while the Relink dialog is
+ * open; ? also with Ctrl, Cmd or Alt (Shift is how ? is typed), when the key repeats and during an export.
+ */
+export function helpKeyAction(e: KeyLike, target: TargetLike | null | undefined, s: HelpKeyState): 'toggle' | 'close' | null {
+  if (s.relinkOpen || isTextEntry(target)) return null;
+  if (e.key === '?') return e.ctrlKey || e.metaKey || e.altKey || e.repeat || s.exporting ? null : 'toggle';
+  if (e.key === 'Escape') return s.helpOpen ? 'close' : null;
+  return null;
+}

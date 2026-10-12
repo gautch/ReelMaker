@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { countingStream } from '../src/export/countingStream';
-import { clock, formatBytes, formatExportDone, formatExportProgress, withDecodeReport } from '../src/export/progress';
+import { clock, formatBytes, formatExportCancelled, formatExportDone, formatExportProgress, withDecodeReport } from '../src/export/progress';
 
 function sink() {
   const calls: unknown[] = [];
@@ -129,5 +129,17 @@ describe('withDecodeReport', () => {
   it('appends the decode line to the finished notice', () => {
     expect(withDecodeReport('Exported a.mp4.', 'Fast video decode: 1 of 1 clip.')).toBe('Exported a.mp4. Fast video decode: 1 of 1 clip.');
     expect(withDecodeReport('Exported a.mp4.', null)).toBe('Exported a.mp4.');
+  });
+});
+
+describe('formatExportCancelled', () => {
+  it('says no file was kept when nothing had finished', () => {
+    expect(formatExportCancelled([])).toBe('Export cancelled. No file was kept.');
+  });
+  it('names a finished shape that stays in the folder', () => {
+    expect(formatExportCancelled(['track_9x16_30s.mp4'])).toBe('Export cancelled. The shape in progress was not kept; track_9x16_30s.mp4 was finished and stays in the folder.');
+  });
+  it('names several finished files', () => {
+    expect(formatExportCancelled(['a.mp4', 'b.mp4'])).toBe('Export cancelled. The shape in progress was not kept; a.mp4, b.mp4 were finished and stay in the folder.');
   });
 });

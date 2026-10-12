@@ -8,11 +8,13 @@ import { TransportBar } from './ui/preview/TransportBar';
 import { Timeline } from './ui/timeline/Timeline';
 import { useTransportSync } from './ui/useTransportSync';
 import { useHistoryShortcuts } from './ui/useHistoryShortcuts';
+import { useHelpShortcut } from './ui/useHelpShortcut';
 import { askPersistentStorage, startSessionDraft } from './ui/projectActions';
 
 export function App() {
   useTransportSync();
   useHistoryShortcuts();
+  useHelpShortcut();
   useEffect(() => {
     askPersistentStorage();
     return startSessionDraft();

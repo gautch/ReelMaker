@@ -8,6 +8,7 @@ import { pruneFromPool } from '../cuts/edit';
 import { clipWindow } from '../model/clip';
 import { defaultProject, type Project, type Tempo, type Ratio, type RatioOverride } from '../model/types';
 import type { ViewState } from '../project/schema';
+import type { HelpTopicId } from '../help/types';
 import { bumpStemGeneration } from './stemGeneration';
 import { sameStemFiles, stemFilesOf, type StemFiles, type StemId } from '../model/stems';
 import {
@@ -56,6 +57,15 @@ interface AppState {
   updateMedia: (id: string, patch: Partial<Pick<MediaItem, 'tags' | 'inPoint' | 'outPoint'>>) => void;
   ratio: Ratio; setRatio: (r: Ratio) => void;
   tab: TabId; setTab: (t: TabId) => void;
+  /** The Help drawer: view state only (never saved, never in the undo history). */
+  helpOpen: boolean; helpTopic: HelpTopicId;
+  /** Bumped by every openHelp, so asking for the same topic again scrolls to it again. */
+  helpSeq: number;
+  /** Whether closing gives focus back to the control that opened Help (false after a pointer click). */
+  helpReturnFocus: boolean;
+  openHelp: (topic?: HelpTopicId) => void;
+  closeHelp: (opts?: { returnFocus?: boolean }) => void;
+  toggleHelp: (opts?: { returnFocus?: boolean }) => void;
   notice: string | null; noticeKind: NoticeKind; setNotice: (n: string | null, kind?: NoticeKind) => void;
   /** How many times the user has dismissed a notice; a background job that started before a dismissal keeps its follow-up note to itself. */
   noticeDismissals: number; dismissNotice: () => void;
@@ -171,6 +181,10 @@ export const useStore = create<AppState>((set, get) => {
   }),
   ratio: '9:16', setRatio: (ratio) => set({ ratio }),
   tab: 'audio', setTab: (tab) => set({ tab }),
+  helpOpen: false, helpTopic: 'start', helpSeq: 0, helpReturnFocus: true,
+  openHelp: (topic) => set((s) => ({ helpOpen: true, helpTopic: topic ?? s.helpTopic, helpSeq: s.helpSeq + 1 })),
+  closeHelp: (opts) => set((s) => (s.helpOpen ? { helpOpen: false, helpReturnFocus: opts?.returnFocus ?? true } : s)),
+  toggleHelp: (opts) => { if (get().helpOpen) get().closeHelp(opts); else get().openHelp(); },
   notice: null, noticeKind: 'error', setNotice: (notice, kind = 'error') => set({ notice, noticeKind: notice === null ? 'error' : kind }),
   noticeDismissals: 0, dismissNotice: () => set((s) => ({ notice: null, noticeKind: 'error', noticeDismissals: s.noticeDismissals + 1 })),
   exporting: false, setExporting: (exporting) => set({ exporting }),

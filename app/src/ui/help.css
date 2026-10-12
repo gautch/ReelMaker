@@ -1,0 +1,23 @@
+.help-drawer { position: fixed; top: 56px; right: 0; bottom: 0; z-index: 40; width: 380px; max-width: 100%; display: flex; flex-direction: column; background: var(--surface-card); border-left: var(--border-bold); box-shadow: var(--shadow-lg); }
+@media (max-width: 699px) { .help-drawer { width: 100%; border-left: 0; } }
+.help-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-4); background: var(--surface-dark-mid); color: var(--color-white); border-bottom: 3px solid var(--color-gold); }
+.help-head h2 { margin: 0; font: 700 var(--text-display-md) var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; }
+.help-toc { flex: none; display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--surface-sunken); border-bottom: var(--border-default); }
+.help-toc .chip { padding: 2px var(--space-2); }
+.help-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-4) var(--space-8); font: 400 var(--text-label) var(--font-body); line-height: 1.5; color: var(--color-black); }
+.help-topic h3 { margin: var(--space-5) 0 var(--space-2); font: 700 var(--text-heading) var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; scroll-margin-top: var(--space-3); }
+.help-topic h3:focus { outline: none; }
+.help-topic h3:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.help-topic h4 { margin: var(--space-4) 0 var(--space-1); font: 600 var(--text-label) var(--font-body); }
+.help-topic p { margin: var(--space-2) 0; }
+.help-topic ol, .help-topic ul { margin: var(--space-2) 0; padding-left: var(--space-5); }
+.help-topic li + li { margin-top: var(--space-1); }
+.help-note { padding: var(--space-2) var(--space-3); background: var(--surface-sunken); border-left: 3px solid var(--color-gold); }
+.help-note-label { margin-right: var(--space-2); font: 400 var(--text-caption) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-grey-400); }
+.help-table { width: 100%; border-collapse: collapse; margin: var(--space-2) 0; }
+.help-table th { text-align: left; padding: var(--space-1) var(--space-2) var(--space-1) 0; font: 400 var(--text-caption) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-grey-400); border-bottom: var(--border-strong); }
+.help-table td { vertical-align: top; padding: var(--space-1) var(--space-2) var(--space-1) 0; border-bottom: var(--border-default); }
+/* The first column (keys, marker types, range states) is held to 40% so the descriptions keep room; long keys wrap between words. */
+.help-table td:first-child { width: 40%; font: 400 var(--text-label) var(--font-mono); }
+/* The last topic is at least as tall as the scroll box, so every topic heading (the FAQ too) can scroll to the top. */
+.help-body > .help-topic:last-child { min-height: 100%; }

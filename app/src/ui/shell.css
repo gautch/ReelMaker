@@ -85,3 +85,9 @@ input[type='text']:focus, input[type='number']:focus { outline: none; box-shadow
 .relink-hint { margin: var(--space-3) var(--space-4) 0; font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); }
 .relink-foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4); }
 .header .hist { flex: none; display: flex; gap: var(--space-2); }
+.tabbar { position: relative; flex: none; }
+/* The tabs always wrap to two rows in the 340px side column; the help button sits in the free space after EXPORT. */
+.tab-help { position: absolute; right: var(--space-2); bottom: var(--space-1); width: 26px; height: 26px; padding: 0; display: grid; place-items: center; font: 700 var(--text-label) var(--font-mono); line-height: 1; color: var(--color-black); background: var(--color-white) !important; border: 1px solid var(--color-grey-200); border-radius: var(--radius-pill); cursor: pointer; }
+.tab-help:hover { border-color: var(--color-black); }
+.tab-help:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); border-color: var(--color-blue); }
+.header > .hbtn:last-child { margin-left: var(--space-1); }

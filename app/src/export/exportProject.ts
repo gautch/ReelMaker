@@ -29,6 +29,8 @@ export interface ExportRequest {
   videoDecode?: VideoDecodeMode;
   /** Called when a clip's frame source is chosen or a clip falls back to the seek path. */
   onDecodeReport?: (clips: ClipDecode[]) => void;
+  /** Called when a shape's file has been written and closed (it stays even if a later shape is cancelled). */
+  onFileWritten?: (name: string) => void;
 }
 
 export async function exportProject(req: ExportRequest): Promise<string[]> {
@@ -76,6 +78,7 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
         });
         await stream.close();
         written.push(name);
+        req.onFileWritten?.(name);
       } catch (err) {
         await stream.abort().catch(() => undefined);
         if (!existed) await req.dir.removeEntry(name).catch(() => undefined);
