@@ -77,6 +77,7 @@ export async function runExport(o: RunOptions): Promise<RunResult> {
   let peakHeap = 0;
   let prevEnd = -1;
   o.renderer.debug.finish = true; // measurement only
+  o.renderer.debug.noBloom = o.background === 'green'; // glow cannot be keyed out of a green screen
   const t0 = performance.now();
   const blob = await encodeClip({
     width: o.width, height: o.height, fps: o.fps, durationSec: o.durationSec,
@@ -106,6 +107,7 @@ export async function runExport(o: RunOptions): Promise<RunResult> {
     },
   });
   o.renderer.debug.finish = false;
+  o.renderer.debug.noBloom = false;
   const totalSec = (performance.now() - t0) / 1000;
   return { blob: blob!, totalSec, ratio: totalSec / o.durationSec, three: stat(three), drawImage: stat(drawImage), encode: stat(encode), peakHeapMB: peakHeap ? peakHeap / 1048576 : null };
 }

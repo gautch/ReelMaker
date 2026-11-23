@@ -50,9 +50,10 @@ Frames 0, 150 and 299 redrawn after drawing 40 other frames: mean absolute diffe
 
 ## 5. Other results
 
-- **Green screen keyer test:** not run. Unverified. To do: export 10 s on `#00FF00` with bloom reduced and key it in DaVinci Resolve or Premiere Pro.
+- **Green screen:** the user exported a test on `#00FF00` and keyed it. The letters key well, but the bloom glow does not key (it is tinted by the green behind it and cannot be removed). Decision: force bloom off on green screen exports. Glow-on-black keeps bloom, because additive light over black is correct. A keyed export with bloom off has not been checked yet, and which editor was used was not recorded.
 - **WebM alpha:** `VideoEncoder.isConfigSupported` with VP9 and `alpha: 'keep'` reports not supported in the tested browser (Brave on Windows). So a transparent WebM export cannot be relied on, and the glow-on-black and green screen exports are the route for compositing.
-- **MP4 playback and audio sync** (length, click against lyric change, clean edges, second player): not reported yet. See section 7.
+- **MP4 playback and audio sync:** the user ran an export (60 s, 16:9): it plays and the lyric changes are in sync with the audio. A second-player check was not reported.
+- **Open glyph bug (F):** the user saw the same kind of wedge on the "F" of "FEEL IT" as the L had before the fix. It does not reproduce in node: the F's front layer is correct at every intensity checked, and a scan of every letter in the eight lines found no stray fill on F. The scan flagged a few stray samples on G (intensity 0.80 to 1.00) and M (0.20 to 0.45), but their shapes look correct. Needs a screenshot with the intensity and layer to chase.
 
 ## 6. Reel Maker seams touched
 
@@ -68,10 +69,11 @@ Gate (from the PRD): both files play and are in sync; no edge halos; full-song e
 - Export speed: PASS (0.38x worst, measured on an RX 6600).
 - Same input gives same frames: PASS (0.0000).
 - Edge halos: PASS for letter edges (0.0%). Bloom glow over bright backgrounds is an open M2 item.
-- Both files play and are in sync: NOT YET CONFIRMED. The export ran and produced files, but the length, audio click and edge checks in a second player have not been reported.
-- Green screen keyer test: NOT RUN.
+- Files play and are in sync: PASS for the 60 s 16:9 export (user check). Not checked: 9:16, a second player.
+- Green screen: partly verified. Letters key cleanly, bloom does not key; bloom goes off for green screen.
+- Glyph bug on "F": OPEN (see section 5).
 
-Decision: PASS, subject to the MP4 playback check. Do not start M2 until the playback check is reported. If it fails, record the single measured cause here.
+Decision: PASS on the measured criteria. Before M2: find and fix the F bug, and re-check a green screen export with bloom off.
 
 ## 8. Notes for M2
 
