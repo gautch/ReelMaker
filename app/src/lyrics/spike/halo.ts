@@ -16,12 +16,12 @@ export function haloPercent(r: TextRenderer, width: number, height: number, bg: 
   // The same layer over the background through the real frame path.
   const comp = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
   const fs = { focus: { x: 0.5, y: 0.5 }, zoom: 0, darken: 0, flash: 0 } as unknown as FrameState;
-  renderFrame(comp, width, height, fs, [], [], { draw: (c) => drawTextLayer(c, r.canvas) });
-  // renderFrame fills #0A0A0A first; redo with the requested flat background underneath.
-  comp.globalCompositeOperation = 'destination-over';
-  comp.fillStyle = bg;
-  comp.fillRect(0, 0, width, height);
-  comp.globalCompositeOperation = 'source-over';
+  // A flat background layer covers renderFrame's own #0A0A0A fill.
+  const flat = new OffscreenCanvas(width, height);
+  const fc = flat.getContext('2d')!;
+  fc.fillStyle = bg;
+  fc.fillRect(0, 0, width, height);
+  renderFrame(comp, width, height, fs, [{ source: flat, width, height, alpha: 1 }], [], { draw: (c) => drawTextLayer(c, r.canvas) });
   const c = comp.getImageData(0, 0, width, height).data;
 
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && s[(y * width + x) * 4 + 3] > 252;
