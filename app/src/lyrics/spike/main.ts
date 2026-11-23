@@ -30,6 +30,9 @@ async function redraw() {
     const t = Number($<HTMLInputElement>('time').value);
     $('intensityOut').textContent = intensity.toFixed(2);
     $('timeOut').textContent = t.toFixed(2);
+    r.debug.layer = Number($<HTMLSelectElement>('layer').value);
+    r.debug.wireframe = $<HTMLInputElement>('wire').checked;
+    r.debug.noBloom = $<HTMLInputElement>('nobloom').checked;
     const t0 = performance.now();
     r.draw($<HTMLInputElement>('text').value, intensity, t);
     ctx.clearRect(0, 0, view.width, view.height);
@@ -40,6 +43,6 @@ async function redraw() {
   }
 }
 
-for (const id of ['text', 'intensity', 'time', 'ratio']) $(id).addEventListener('input', redraw);
+for (const id of ['text', 'intensity', 'time', 'ratio', 'layer', 'wire', 'nobloom']) $(id).addEventListener('input', redraw);
 $('run').addEventListener('click', redraw);
 redraw();

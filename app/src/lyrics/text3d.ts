@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
-import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
+import { layerGeometry } from './geometry';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
   draw(text: string, intensity: number, t: number): void;
+  // Spike-only switches for chasing rendering bugs.
+  debug: { layer: number; wireframe: boolean; noBloom: boolean };
   dispose(): void;
 }
 
@@ -131,23 +133,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       lastKey = cacheKey;
       let geos = geoCache.get(cacheKey);
       if (!geos) {
-        geos = blendPreset(preset, q).layers.map((l) => {
-          const bt = Math.max(l.bevT, 0.002);
-          const bs = Math.max(l.bevS, 0.002);
-          const g = new TextGeometry(text, {
-            font,
-            size: 1,
-            depth: l.d,
-            curveSegments: 7,
-            bevelEnabled: true,
-            bevelThickness: bt,
-            bevelSize: bs,
-            bevelOffset: l.off - bs,
-            bevelSegments: 5,
-          });
-          g.translate(-shape.cx, -shape.cy, l.zf - l.d - bt);
-          return g;
-        });
+        geos = blendPreset(preset, q).layers.map((l) => layerGeometry(font, text, l).translate(-shape.cx, -shape.cy, 0));
         geoCache.set(cacheKey, geos);
         if (geoCache.size > MAX_CACHED_STEPS) {
           const oldest = geoCache.keys().next().value as string;
@@ -172,6 +158,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
 
   return {
     canvas,
+    debug: { layer: -1, wireframe: false, noBloom: false },
     draw(text, intensity, t) {
       rebuild(text.trim() || ' ', quantizeIntensity(intensity));
       const cfg = blendPreset(preset, intensity);
@@ -199,7 +186,11 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       scene.environmentRotation.y = a;
       key.position.set(Math.cos(a) * 5, 3.5, Math.sin(a) * 5 + 4);
       camera.lookAt(0, 0, 0);
-      if (cfg.fx.bloom > 0) composer.render();
+      meshes.forEach((m, i) => {
+        m.visible = this.debug.layer < 0 || this.debug.layer === i;
+        materials[i].wireframe = this.debug.wireframe;
+      });
+      if (cfg.fx.bloom > 0 && !this.debug.noBloom) composer.render();
       else renderer.render(scene, camera);
     },
     dispose() {

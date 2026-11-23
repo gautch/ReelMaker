@@ -4,7 +4,7 @@ import bowlbyUrl from '@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.
 
 // Local replacement for three's TTFLoader, which imports opentype.js from a CDN.
 // Converts an opentype font into the typeface JSON three's Font expects.
-function toTypeface(buf: ArrayBuffer) {
+export function toTypeface(buf: ArrayBuffer) {
   const font = parse(buf);
   const scale = 100000 / ((font.unitsPerEm || 2048) * 72);
   const map = font.encoding.cmap!.glyphIndexMap;
