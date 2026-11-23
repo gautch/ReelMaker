@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
-import { layerGeometry } from './geometry';
+import { textLayers } from './geometry';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
@@ -134,7 +134,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       lastKey = cacheKey;
       let geos = geoCache.get(cacheKey);
       if (!geos) {
-        geos = blendPreset(preset, q).layers.map((l) => layerGeometry(font, text, l).translate(-shape.cx, -shape.cy, 0));
+        geos = textLayers(font, text, blendPreset(preset, q).layers).map((g) => g.translate(-shape.cx, -shape.cy, 0));
         geoCache.set(cacheKey, geos);
         if (geoCache.size > MAX_CACHED_STEPS) {
           const oldest = geoCache.keys().next().value as string;

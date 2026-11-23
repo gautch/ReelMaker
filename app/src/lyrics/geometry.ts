@@ -3,18 +3,25 @@ import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import type { Layer } from './blend';
 
 // Outline points closer than this are merged before extruding. The font has tiny chamfers (about 0.03 em)
-// at inner corners such as the L's; an inset bevel folds them over and earcut fills a wedge across the corner.
+// at inner corners such as the L's, which fold over and make earcut fill a wedge across the corner.
 export const MIN_SEGMENT = 0.02;
 
 function thin(pts: THREE.Vector2[]): THREE.Vector2[] {
-  if (MIN_SEGMENT <= 0) return pts;
   const out = [pts[0]];
   for (let i = 1; i < pts.length; i++) if (out[out.length - 1].distanceTo(pts[i]) >= MIN_SEGMENT) out.push(pts[i]);
   if (out.length > 2 && out[0].distanceTo(out[out.length - 1]) < MIN_SEGMENT) out.pop();
   return out;
 }
 
-// One extruded, bevelled layer of the text, front cap at z = l.zf (not yet centred).
+// three.js insets the cap when bevelOffset is negative (cap at off - bevelSize), and on this font that inset
+// folds and earcut fills wedges across notches (F, G, M, N at some intensities). So every layer is moved outward by
+// the same amount until no bevelOffset is negative. The look is unchanged except that the whole letter is a
+// little bolder (at most the face bevel size, about 0.045 em).
+export function faceShift(layers: Layer[]): number {
+  return Math.max(0, ...layers.map((l) => Math.max(l.bevS, 0.002) - l.off));
+}
+
+// One extruded, bevelled layer of the text, front cap at z = l.zf (not yet centred). l.off must already include faceShift.
 export function layerGeometry(font: Font, text: string, l: Layer): THREE.ExtrudeGeometry {
   const shapes = font.generateShapes(text, 1).map((s) => {
     const e = s.extractPoints(7);
@@ -27,4 +34,10 @@ export function layerGeometry(font: Font, text: string, l: Layer): THREE.Extrude
   const g = new THREE.ExtrudeGeometry(shapes, { depth: l.d, curveSegments: 7, bevelEnabled: true, bevelThickness: bt, bevelSize: bs, bevelOffset: l.off - bs, bevelSegments: 5 });
   g.translate(0, 0, l.zf - l.d - bt);
   return g;
+}
+
+// All layers of one text at one blended parameter set, shifted so none of them insets.
+export function textLayers(font: Font, text: string, layers: Layer[]): THREE.ExtrudeGeometry[] {
+  const shift = faceShift(layers);
+  return layers.map((l) => layerGeometry(font, text, { ...l, off: l.off + shift }));
 }
