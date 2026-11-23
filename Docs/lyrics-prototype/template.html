@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Extreme Text Test</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0b0f;color:#e8e8ee;font:13px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+#stage{flex:1;min-height:0;position:relative}
+#stage canvas{display:block;width:100%;height:100%}
+#panel{background:#14141b;border-top:1px solid #262633;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.presets button{background:#1d1d28;border:1px solid #2c2c3b;color:#cfcfdb;padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.presets button.on{background:#e8e8ee;color:#111;border-color:#e8e8ee;font-weight:600}
+label{display:flex;align-items:center;gap:8px;color:#9a9ab0;white-space:nowrap}
+input[type=text]{background:#0e0e14;border:1px solid #2c2c3b;color:#fff;border-radius:7px;padding:7px 10px;font:inherit;width:200px}
+input[type=range]{accent-color:#ff7ad9;width:150px}
+#intensity{width:min(420px,40vw);height:26px}
+.big{display:flex;align-items:center;gap:10px;font-weight:600;color:#cfcfdb}
+.big span.end{font-weight:400;color:#8a8aa0}
+#intensityOut{min-width:38px;text-align:right;color:#fff}
+.adv{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid #20202b;padding-top:9px}
+.adv b{color:#6d6d85;font-weight:500;text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+
+</style></head>
+<body><div id="app">
+<div id="stage"></div>
+<div id="panel">
+  <div class="row presets">
+    <button data-preset="gold">Gold Award</button><button data-preset="candy">Candy</button>
+    <button data-preset="fire">Fire</button><button data-preset="chrome">Chrome</button>
+  </div>
+  <div class="row">
+    <input type="text" id="text" value="AWARD" spellcheck="false" aria-label="Text">
+    <div class="big"><span class="end">Simple</span><input type="range" id="intensity" min="0" max="100" value="0"><span class="end">Extreme</span><span id="intensityOut">0%</span></div>
+    <label><input type="checkbox" id="pulse"> Auto-pulse</label>
+    <label><input type="checkbox" id="sway" checked> Sway</label>
+  </div>
+  <div class="adv">
+    <b>Advanced</b>
+    <label>Light angle <input type="range" id="light" min="0" max="360" value="35"></label>
+    <label>Extrude <input type="range" id="depth" min="0.3" max="2.2" step="0.05" value="1"></label>
+    <label>Bevel <input type="range" id="bevel" min="0.3" max="2" step="0.05" value="1"></label>
+    <label>Glow <input type="range" id="glow" min="0" max="2" step="0.05" value="1"></label>
+  </div>
+</div></div>
+<script>/*BUNDLE*/</script>
+</body></html>
