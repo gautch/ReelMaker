@@ -48,21 +48,28 @@ for (const id of ['text', 'intensity', 'time', 'ratio', 'layer', 'wire', 'nobloo
 $('run').addEventListener('click', redraw);
 redraw();
 
-// Halo test: Gold at full intensity over white and mid-grey, with premultiplied alpha on and off.
+// Halo test: Gold at full intensity, transparent render composited over a flat colour versus the same frame
+// rendered by Three.js straight onto that colour, with premultiplied alpha on and off.
 $('halo').addEventListener('click', async () => {
   const [width, height] = [1920, 1080];
   const font = await loadFont('bowlby');
-  const lines: string[] = ['Edge colour vs expected (negative = dark fringe, positive = bright fringe, limit 5%)'];
+  const text = $<HTMLInputElement>('text').value;
+  const lines: string[] = ['Edge colour vs a direct render on the same background (negative = dark fringe, positive = bright, limit 5%)'];
   renderer?.dispose();
   renderer = null;
   size = '';
   for (const premultipliedAlpha of [true, false]) {
-    const r = createTextRenderer({ width, height, font, preset: gold, premultipliedAlpha });
-    r.draw($<HTMLInputElement>('text').value, 1, 0);
-    const white = haloPercent(r, width, height, '#ffffff', 255);
-    const grey = haloPercent(r, width, height, '#808080', 128);
-    lines.push(`premultipliedAlpha=${premultipliedAlpha}: over white ${white.toFixed(1)}%, over grey ${grey.toFixed(1)}%`);
-    r.dispose();
+    const parts: string[] = [];
+    for (const [name, clear] of [['white', '#ffffff'], ['grey', '#808080']] as const) {
+      const rT = createTextRenderer({ width, height, font, preset: gold, premultipliedAlpha });
+      const rO = createTextRenderer({ width, height, font, preset: gold, clear });
+      rT.draw(text, 1, 0);
+      rO.draw(text, 1, 0);
+      parts.push(`over ${name} ${haloPercent(rT, rO, width, height).toFixed(1)}%`);
+      rT.dispose();
+      rO.dispose();
+    }
+    lines.push(`premultipliedAlpha=${premultipliedAlpha}: ${parts.join(', ')}`);
   }
   out.textContent = lines.join(String.fromCharCode(10));
 });
