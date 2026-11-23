@@ -58,18 +58,20 @@ $('halo').addEventListener('click', async () => {
   renderer?.dispose();
   renderer = null;
   size = '';
-  for (const premultipliedAlpha of [true, false]) {
+  for (const noBloom of [false, true]) for (const premultipliedAlpha of [true, false]) {
     const parts: string[] = [];
     for (const [name, clear] of [['white', '#ffffff'], ['grey', '#808080']] as const) {
       const rT = createTextRenderer({ width, height, font, preset: gold, premultipliedAlpha });
       const rO = createTextRenderer({ width, height, font, preset: gold, clear });
+      rT.debug.noBloom = noBloom;
+      rO.debug.noBloom = noBloom;
       rT.draw(text, 1, 0);
       rO.draw(text, 1, 0);
       parts.push(`over ${name} ${haloPercent(rT, rO, width, height).toFixed(1)}%`);
       rT.dispose();
       rO.dispose();
     }
-    lines.push(`premultipliedAlpha=${premultipliedAlpha}: ${parts.join(', ')}`);
+    lines.push(`bloom=${!noBloom} premultipliedAlpha=${premultipliedAlpha}: ${parts.join(', ')}`);
   }
   out.textContent = lines.join(String.fromCharCode(10));
 });
