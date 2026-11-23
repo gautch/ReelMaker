@@ -84,10 +84,10 @@ function makeEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
 
 const MAX_CACHED_STEPS = 120;
 
-export function createTextRenderer(opts: { width: number; height: number; font: Font; preset: Preset }): TextRenderer {
+export function createTextRenderer(opts: { width: number; height: number; font: Font; preset: Preset; premultipliedAlpha?: boolean }): TextRenderer {
   const { width, height, font, preset } = opts;
   const canvas = new OffscreenCanvas(width, height);
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: opts.premultipliedAlpha ?? true, antialias: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
   renderer.setClearColor(0x000000, 0);

@@ -2,10 +2,13 @@ import type { FrameState } from '../engine/frameState';
 import { coverRect } from '../media/crop';
 import { executeCommands, type Ctx2D, type DrawCmd } from './commands';
 
+/** Extra step for the lyric 3D text: drawn above the flash and below the layout commands. */
+export interface LyricLayer { draw(ctx: Ctx2D, width: number, height: number): void }
+
 export interface BackgroundLayer { source: CanvasImageSource; width: number; height: number; alpha: number }
 
-/** Draw order: background layers (zoomed about the centre) -> darken overlay -> flash -> layout commands (the flash sits above the darken overlay so it is never buried). A WebGL grade pass will slot in after the layers (Phase 3). */
-export function renderFrame(ctx: Ctx2D, width: number, height: number, fs: FrameState, layers: BackgroundLayer[], layoutCmds: DrawCmd[]): void {
+/** Draw order: background layers (zoomed about the centre) -> darken overlay -> flash -> lyric layer (optional) -> layout commands (the flash sits above the darken overlay so it is never buried). A WebGL grade pass will slot in after the layers (Phase 3). */
+export function renderFrame(ctx: Ctx2D, width: number, height: number, fs: FrameState, layers: BackgroundLayer[], layoutCmds: DrawCmd[], lyricLayer?: LyricLayer): void {
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#0A0A0A';
   ctx.fillRect(0, 0, width, height);
@@ -25,5 +28,6 @@ export function renderFrame(ctx: Ctx2D, width: number, height: number, fs: Frame
     ctx.fillRect(0, 0, width, height);
   }
   ctx.globalAlpha = 1;
+  lyricLayer?.draw(ctx, width, height);
   executeCommands(ctx, layoutCmds);
 }
