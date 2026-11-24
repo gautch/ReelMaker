@@ -77,3 +77,18 @@ export function snapToLines(t: number, lines: readonly { start: number; end: num
   }
   return best;
 }
+
+/** Sets both ends of a range at once, in either order (drawing a range by dragging), inside the song and at least the minimum length. */
+export function setRangeSpan(ranges: IntensityRange[], id: string, a: number, b: number, ctx: RangeCtx): IntensityRange[] {
+  const r = ranges.find((x) => x.id === id);
+  if (!r || !Number.isFinite(a) || !Number.isFinite(b)) return ranges;
+  const min = minRangeLength(ctx);
+  let start = clamp(Math.min(a, b), 0, ctx.duration);
+  let end = clamp(Math.max(a, b), 0, ctx.duration);
+  if (end - start < min) {
+    end = start + min;
+    if (end > ctx.duration) { end = ctx.duration; start = end - min; }
+  }
+  if (start < 0 || (start === r.start && end === r.end)) return ranges;
+  return sorted(ranges.map((x) => (x === r ? { ...x, start, end } : x)));
+}

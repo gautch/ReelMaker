@@ -11,6 +11,7 @@ import { newGestureKey } from '../../state/history';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
+import { IntensityTrack } from './IntensityTrack';
 import { LyricsLane } from './LyricsTrack';
 import { MarkersLane } from './MarkersLane';
 import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
@@ -57,7 +58,7 @@ export function Timeline() {
   const [height, setHeight] = useState(96);
   const [vp, setVp] = useState<Viewport>({ start: 0, span: 30 });
   const [viewH, setViewH] = useState(() => window.innerHeight);
-  const lm = laneMetrics(viewH);
+  const lm = laneMetrics(viewH, kind === 'lyrics');
   const total = audio?.duration ?? 0;
   const zoomed = total > 0 && vp.span < total - 0.01;
 
@@ -334,7 +335,7 @@ export function Timeline() {
             </div>
           ))}
 
-          {kind === 'lyrics' && <div className="tl-lane-row" style={{ display: 'contents' }}><LyricsLane width={width} vp={vp} /></div>}
+          {kind === 'lyrics' && <div className="tl-lane-row" style={{ display: 'contents' }}><LyricsLane width={width} vp={vp} /><IntensityTrack width={width} vp={vp} duration={audio.duration} /></div>}
 
           <div className="tl-lane-row" style={{ display: 'contents' }}>
             <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />

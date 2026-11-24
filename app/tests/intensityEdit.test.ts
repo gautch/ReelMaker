@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MAX_RANGES, type IntensityRange } from '../src/model/lyrics';
-import { addRange, minRangeLength, moveRange, removeRange, resizeRange, snapToLines, updateRange } from '../src/model/intensity';
+import { addRange, minRangeLength, moveRange, removeRange, resizeRange, setRangeSpan, snapToLines, updateRange } from '../src/model/intensity';
 
 const ctx = { tempo: null, duration: 100 };
 const r = (id: string, start: number, end: number, o: Partial<IntensityRange> = {}): IntensityRange => ({ id, start, end, level: 1, fadeIn: 0.5, fadeOut: 0.5, curve: 's-curve', ...o });
@@ -122,5 +122,24 @@ describe('snapToLines', () => {
     expect(snapToLines(12, lines, 0.5)).toBe(12);
     expect(snapToLines(12, [], 0.5)).toBe(12);
     expect(snapToLines(12, lines, 0)).toBe(12);
+  });
+});
+
+describe('setRangeSpan', () => {
+  const base = [r('a', 10, 20)];
+  it('sets both ends in either order, clamped to the song', () => {
+    expect(setRangeSpan(base, 'a', 30, 40, ctx)[0]).toMatchObject({ start: 30, end: 40 });
+    expect(setRangeSpan(base, 'a', 40, 30, ctx)[0]).toMatchObject({ start: 30, end: 40 });
+    expect(setRangeSpan(base, 'a', -5, 120, ctx)[0]).toMatchObject({ start: 0, end: 100 });
+  });
+  it('keeps the minimum length and the sort order', () => {
+    const s = setRangeSpan(base, 'a', 50, 50.01, ctx)[0];
+    expect(s.end - s.start).toBeCloseTo(0.15);
+    expect(setRangeSpan([r('a', 1, 2), r('b', 5, 6)], 'a', 8, 9, ctx).map((x) => x.id)).toEqual(['b', 'a']);
+  });
+  it('returns the same array for no change, an unknown id or a non-finite time', () => {
+    expect(setRangeSpan(base, 'a', 10, 20, ctx)).toBe(base);
+    expect(setRangeSpan(base, 'zz', 1, 2, ctx)).toBe(base);
+    expect(setRangeSpan(base, 'a', NaN, 5, ctx)).toBe(base);
   });
 });

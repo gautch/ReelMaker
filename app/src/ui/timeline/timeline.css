@@ -23,6 +23,8 @@
 .tl-lane.tl-lane-stem { height: var(--tl-stem-h); }
 .tl-group { grid-column: 1 / -1; margin-top: var(--space-1); font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); }
 .tl-lane.tl-lane-markers { height: 56px; cursor: crosshair; touch-action: none; }
+.tl-lane.tl-lane-lyrics { height: 40px; touch-action: none; }
+.tl-lane.tl-lane-intensity { height: 44px; touch-action: none; }
 .tl-mk-bar, .tl-mk-insp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: 400 var(--text-label) var(--font-mono); color: var(--color-grey-400); }
 .tl-mk-bar .hint { margin-left: auto; flex: 1 1 0; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-mk-field { display: flex; align-items: center; gap: var(--space-2); }
