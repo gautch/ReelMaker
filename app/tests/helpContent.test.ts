@@ -22,7 +22,7 @@ describe('help content', () => {
     expect(HELP_TOPICS.map((t) => t.id)).toEqual([...HELP_TOPIC_IDS]);
     for (const id of HELP_TAB_IDS) expect(HELP_TOPICS.find((t) => t.id === id)?.tab).toBe(id);
     expect(HELP_TABS_COMPLETE).toBe(true);
-    expect(HELP_TOPIC_IDS).toEqual(['start', 'audio', 'layout', 'text', 'lyrics', 'textstyle', 'background', 'style', 'direct', 'export', 'timeline', 'shortcuts', 'faq']);
+    expect(HELP_TOPIC_IDS).toEqual(['start', 'audio', 'layout', 'text', 'lyrics', 'textstyle', 'motion', 'background', 'style', 'direct', 'export', 'timeline', 'shortcuts', 'faq']);
   });
   it('has a FAQ with unique ids', () => {
     expect(FAQ.length).toBeGreaterThan(0);

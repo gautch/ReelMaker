@@ -98,6 +98,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'motion', tab: 'motion', title: 'Motion tab',
+    blocks: [
+      { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how a lyric line comes in and goes out, and how much the text wobbles. The whole project uses one setting.' },
+      { kind: 'bullets', items: [
+        'Transition picks a motion for the way in and the way out together: Instant (no motion), Dissolve (fade), Move in (slides in, then simply goes), Slide in (the same with a fade), Push (the new line pushes the old one out), Zoom through (grows past you), Rise (floats up with a fade), Pop (springs up) and Flip (turns over). It reads Custom when Show advanced has set a different Enter and Exit.',
+        'When one line leaves as the next one comes in, both are on screen for a moment, each at its own intensity.',
+        'Show advanced lets you pick Enter and Exit separately, and set Duration (how long a motion takes), Overlap (the exit starts that much before the line ends), Lead-in (the line comes in that much before it starts), Easing (how the motion speeds up and slows down) and Direction (the side Move in, Slide in and Push come from).',
+        'Sway sets how much the text gently wobbles: 100% is the look it always had, 0% holds it still.',
+        'Reset puts every motion setting back to its default (Dissolve, half a second). Every change is one undo step.',
+      ] },
+    ],
+  },
+  {
     id: 'background', tab: 'background', title: 'Background tab',
     blocks: [
       { kind: 'p', text: 'Your own pictures and video clips behind the text. They stay on this computer.' },
