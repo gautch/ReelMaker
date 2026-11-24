@@ -308,6 +308,18 @@ export function Timeline() {
             <canvas ref={wave} />
           </div>
 
+          {showStemLanes && stemRows.length > 0 && (
+            <div className="tl-lane-row" style={{ display: 'contents' }}>
+              <div className="tl-group">STEMS</div>
+              {stemRows.map((l) => (
+                <div className="tl-lane-row" key={l.id} style={{ display: 'contents' }}>
+                  <div className="tl-lab">{l.label}</div>
+                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={lm.stem} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="tl-lab">SECTIONS</div>
           <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawSections} deps={[analysis, tempo, vp, audio]} /></div>
 
@@ -340,18 +352,6 @@ export function Timeline() {
           <div className="tl-lane-row" style={{ display: 'contents' }}>
             <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />
           </div>
-
-          {showStemLanes && stemRows.length > 0 && (
-            <div className="tl-lane-row" style={{ display: 'contents' }}>
-              <div className="tl-group">STEMS</div>
-              {stemRows.map((l) => (
-                <div className="tl-lane-row" key={l.id} style={{ display: 'contents' }}>
-                  <div className="tl-lab">{l.label}</div>
-                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={lm.stem} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
-                </div>
-              ))}
-            </div>
-          )}
 
           <div className="tl-over">
             <div ref={clipEl} className="tl-clip">

@@ -39,7 +39,7 @@ export const COMMON_LANES: LaneCounts = { lanes: 5, stems: 0 };
 
 /** Natural height of the loaded timeline section (border included) for the given lanes. */
 export function timelineContentHeight(m: LaneMetrics, c: LaneCounts): number {
-  // body rows: wave, the lanes, Markers toolbar, Markers lane, inspector, then the stem group
+  // body rows: wave, the stem group (right under the wave), the lanes, Markers toolbar, Markers lane, inspector
   const rows = [m.wave, ...Array<number>(c.lanes).fill(m.lane), TL_BAR_H, MARKER_LANE_H, TL_BAR_H];
   if (c.lyrics) rows.push(LYRICS_LANE_H, INTENSITY_LANE_H, TL_BAR_H);
   if (c.stems > 0) rows.push(TL_GROUP_H, ...Array<number>(c.stems).fill(m.stem));
