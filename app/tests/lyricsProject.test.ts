@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { defaultProject, defaultLayoutFor, type Project } from '../src/model/types';
 import { defaultIntensity, defaultStyle } from '../src/model/lyrics';
+import { defaultMotion } from '../src/lyrics/motion';
 import { PRESETS } from '../src/lyrics/presets';
 import { defaultLabel } from '../src/state/history';
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
@@ -25,6 +26,7 @@ describe('lyrics project data', () => {
         titlePlacement: 'top',
         style: defaultStyle,
         intensity: defaultIntensity,
+        motion: defaultMotion,
         lines: [
           { id: 'l1', start: 1, end: 3, text: 'Hello world', words: [{ start: 1, end: 2, text: 'Hello', source: 'enhanced' }, { start: 2, end: 3, text: 'world', source: 'estimated' }] },
           { id: 'l2', start: 3, end: 5, text: 'Next' },
@@ -36,7 +38,7 @@ describe('lyrics project data', () => {
   it('a file with no kind or lyrics loads as an empty Reel project', () => {
     const p = sanitizeProject({ ...defaultProject, kind: undefined, lyrics: undefined }, new Set());
     expect(p.kind).toBe('reel');
-    expect(p.lyrics).toEqual({ lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity });
+    expect(p.lyrics).toEqual({ lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity, motion: defaultMotion });
   });
   it('replaces a layout id of the other kind with the default for the project kind', () => {
     expect(sane({ kind: 'lyrics', layoutId: 'poster' }).layoutId).toBe('lyrics-plain');
@@ -158,5 +160,35 @@ describe('lyrics intensity block', () => {
     expect(new Set(r.map((x) => x.id)).size).toBe(3);
     const many = Array.from({ length: 501 }, (_, i) => rng({ id: `n${i}`, start: i, end: i + 0.5 }));
     expect(load({ ranges: many }).ranges).toHaveLength(500);
+  });
+});
+
+describe('lyrics motion block', () => {
+  const load = (motion: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], motion } }).lyrics.motion;
+  it('round trips a full motion block', () => {
+    const p: Project = {
+      ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain',
+      lyrics: { ...defaultProject.lyrics, motion: { enter: 'move-in', exit: 'zoom-through', duration: 1.5, easing: 'ease-out', direction: 'up', overlap: 0.4, leadIn: 0.8, sway: 0.3 } },
+    };
+    expect(roundTrip(p).lyrics.motion).toEqual(p.lyrics.motion);
+  });
+  it('loads the defaults when the block is missing, a string or has prototype keys', () => {
+    expect(sane({ lyrics: { lines: [] } }).lyrics.motion).toEqual(defaultMotion);
+    expect(load('x')).toEqual(defaultMotion);
+    expect(load(JSON.parse('{"__proto__":{"duration":2}}'))).toEqual(defaultMotion);
+    expect(sanitizeProject({ ...defaultProject, lyrics: undefined }, new Set()).lyrics.motion).toEqual(defaultMotion);
+  });
+  it('falls back for unknown ids, easings and directions', () => {
+    expect(load({ enter: 'wobble', exit: 5, easing: 'bounce', direction: 'diagonal' })).toEqual(defaultMotion);
+  });
+  it('clamps numbers and gives the default for non-numbers', () => {
+    expect(load({ duration: 9 }).duration).toBe(3);
+    expect(load({ duration: -1 }).duration).toBe(0);
+    expect(load({ duration: NaN }).duration).toBe(0.5);
+    expect(load({ duration: 'long' }).duration).toBe(0.5);
+    expect(load({ overlap: 99, leadIn: -5 })).toMatchObject({ overlap: 3, leadIn: 0 });
+    expect(load({ sway: 4 }).sway).toBe(1);
+    expect(load({ sway: -4 }).sway).toBe(0);
+    expect(load({ sway: Infinity }).sway).toBe(1);
   });
 });

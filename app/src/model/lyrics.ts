@@ -1,5 +1,6 @@
 import type { FontId, Preset } from '../lyrics/blend';
 import type { PresetId } from '../lyrics/presets';
+import { defaultMotion, type MotionSettings } from '../lyrics/motion';
 
 export type WordSource = 'lrc' | 'enhanced' | 'estimated';
 export interface LyricWord { start: number; end: number; text: string; source: WordSource }
@@ -12,11 +13,11 @@ export type IntensityCurve = 'linear' | 'ease-in' | 'ease-out' | 's-curve' | 'ha
 /** A stretch of the song that raises the intensity of the lyric lines in it: `level` 0 to 1, fades in seconds inside the range. */
 export interface IntensityRange { id: string; start: number; end: number; level: number; fadeIn: number; fadeOut: number; curve: IntensityCurve }
 export interface IntensityData { ranges: IntensityRange[]; fromDrops: boolean }
-export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle; intensity: IntensityData }
+export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle; intensity: IntensityData; motion: MotionSettings }
 
 export const defaultStyle: LyricsStyle = { presetId: 'gold', intensity: 0, preset: null, tweaks: {}, font: null };
 export const defaultIntensity: IntensityData = { ranges: [], fromDrops: false };
-export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity };
+export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity, motion: defaultMotion };
 
 export const MAX_RANGES = 500;
 export const DEFAULT_FADE = 0.5; // seconds
