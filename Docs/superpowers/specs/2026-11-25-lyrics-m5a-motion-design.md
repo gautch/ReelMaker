@@ -82,3 +82,7 @@ File layout, the exact distances and overshoot curves of each preset (match the 
 ## Open items carried on
 
 Motion of letters and words and stagger (M5b); green screen, glow on black and the additive layer (M6); Help and FAQ polish and the flag removal (M7); the deferred minors of earlier milestones.
+
+## Results (filled in by the builder)
+
+Built on branch `lyrics-m5a`. `tsc`, `vite build` and the suite pass (the count is in the final message). Calls beyond the design, all in the ledger: Move in and Slide in only animate the way in and Move out and Slide out only the way out (the dropdown pairs them), so a one-way motion takes no time on its other side; the older host tests keep their old meaning through an Instant default in the test helper; the renderer's extras pass runs through the same bloom composer as before and only clears when a look has no sparkles or streak. The gallery is `#lyrics-motion`. Not done: anything in a browser (the Chrome extension was not connected), so the WebGL drawing of the per-line passes, the fixed-camera look, every transition on every look and the preview against export are for the user's check with the gallery and the checklist.

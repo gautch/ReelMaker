@@ -285,3 +285,15 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Play it through: the preview may stutter briefly when the 3D shape moves to the next of its ten levels, mostly where the intensity is changing. Note how often and how long. Playing through the same part a second time should be smoother.
 - [ ] Edit a range while the preview plays: the look changes at once (a short hitch is expected).
 - [ ] Export 9:16 and 16:9: the eased frames match the preview at the same time.
+
+## Lyrics M5a (line motion and transitions)
+- [ ] Open the app with `#lyrics-motion` on the address. For each of the four looks, in both ratios, scrub the Time slider across the crossover at 3 s and try each Transition: Instant, Dissolve, Move in, Slide in, Push, Zoom through, Rise, Pop, Flip. The leaving line goes out and the entering line comes in as the Help describes; nothing flickers or pops, and the sparkles and streak stay still while the lines move.
+- [ ] Direction changes the side for Move in, Slide in and Push (and does nothing for the others). Duration changes how long it takes. Instant has no motion at all.
+- [ ] In a Lyrics project, open the Motion tab: the default is Dissolve; choosing a Transition changes both Enter and Exit; Show advanced lets you pick them separately and the Transition reads Custom for a mixed pair; Reset restores the defaults; each change is one undo step.
+- [ ] Easing: Linear, Ease in, Ease out and Ease in and out each feel different. Overlap makes the exit start earlier (the leaving line goes before the next one starts), Lead-in makes a line come in before its time.
+- [ ] Sway: 100% looks like the wobble the text always had, 0% holds the text still, in between is gentler. Check it with the preview playing.
+- [ ] The crossover of two lines at different Intensity lane levels: each line keeps its own level while they overlap (set a range over one line only).
+- [ ] A very short line (a second or less) with a long Duration does not pop or flicker.
+- [ ] A Blank marker fades both lines of a crossover.
+- [ ] Seek the playhead into the middle of a transition in the real preview: the picture is right at once. Export 9:16 and 16:9 and compare a frame at the same time as the preview.
+- [ ] Choosing Instant with Lead-in and Overlap at 0 shows the lines exactly when they used to appear and disappear. A Reel project is unchanged and has no Motion tab.
