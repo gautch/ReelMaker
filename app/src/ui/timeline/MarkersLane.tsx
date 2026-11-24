@@ -11,6 +11,7 @@ import { historyButton } from '../historyLabels';
 import { isTextEntry, markerShortcut } from '../shortcuts';
 import { runJump } from '../preview/transportJump';
 import { drawMarkerLane } from './drawMarkers';
+import { claimSelection, markerDeleteAllowed, selectionOwner } from './selectionOwner';
 import { LaneCanvas } from './LaneCanvas';
 import { canAddMarker, draftFor, editOpts, markerHit, rangeStartingAt, timeCommit, MARKER_LANE_H } from './markerLane';
 import { MARKER_TYPES, POINT_LABEL, RANGE_LABEL, typeLabel, type MarkerTypeId } from './markerLabels';
@@ -107,6 +108,7 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (exporting || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    claimSelection('marker');
     const { x, y } = local(e);
     const hit = markerHit(markers, vp, width, duration, x, y);
     const key = newGestureKey();
@@ -173,7 +175,7 @@ export function MarkersLane({ width, vp, clipStart, clipEnd, duration }: Props) 
         const j = runJump(action, useStore.getState(), transport); // the same helper as the transport buttons
         if (j?.marker) setSelected(j.marker.id);
       } else if (action === 'delete') {
-        if (selId) remove(selId);
+        if (selId && markerDeleteAllowed(selectionOwner())) remove(selId);
       } else setSelected(null);
     };
     window.addEventListener('keydown', onKey);

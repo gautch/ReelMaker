@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { IntensityCurve } from '../../model/lyrics';
 import { newGestureKey, onGestureInterrupt } from '../../state/history';
 import { useStore } from '../../state/store';
+import { useProjectFlow } from '../projectActions';
 import { runLyricsDrag } from '../panels/lyricsActions';
 import { isTextEntry } from '../shortcuts';
 import {
   addIntensityRange, moveIntensityRange, removeIntensityRange, resizeIntensityRange, setFromDrops, setIntensityRangeSpan, updateIntensityRange,
 } from './intensityActions';
-import { DRAW_MIN_PX, INTENSITY_LANE_H, baseY, rangeHit, rangeShapes, snapTime } from './intensityLane';
+import { DRAW_MIN_PX, INTENSITY_LANE_H, baseY, moveSnap, rangeHit, rangeShapes, snapTime } from './intensityLane';
 import { LaneCanvas } from './LaneCanvas';
+import { claimSelection, intensityKeyAction, selectionOwner } from './selectionOwner';
 import { xToTime, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -33,15 +35,22 @@ export function IntensityTrack({ width, vp, duration }: { width: number; vp: Vie
   // An undo during a drag ends the drag first (the store calls this before it undoes).
   useEffect(() => onGestureInterrupt(() => { drag.current = null; }), []);
   useEffect(() => { if (selected && !ranges.some((r) => r.id === selected)) setSelected(null); }, [ranges, selected]);
+  // Nothing selected here: give the keys back to the markers.
+  useEffect(() => { if (selected === null && selectionOwner() === 'range') claimSelection(null); }, [selected]);
 
   const remove = (id: string) => { updateProject((p) => removeIntensityRange(p, id), { label: 'Deleted range', key: newGestureKey() }); setSelected(null); };
 
-  // Delete removes the selected range, unless a text field has the keys.
+  // Delete or Backspace removes the selected range and Escape deselects it, unless a text field or a marker has the keys.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!selected || (e.key !== 'Delete' && e.key !== 'Backspace') || isTextEntry(e.target as HTMLElement | null) || useStore.getState().exporting) return;
+      const action = intensityKeyAction(e, {
+        selected: selected !== null, textEntry: isTextEntry(e.target as HTMLElement | null), exporting: useStore.getState().exporting,
+        relink: useProjectFlow.getState().relink !== null, owner: selectionOwner(),
+      });
+      if (!action || !selected) return;
       e.preventDefault();
-      remove(selected);
+      if (action === 'delete') remove(selected);
+      else setSelected(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -80,6 +89,7 @@ export function IntensityTrack({ width, vp, duration }: { width: number; vp: Vie
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (exporting || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    claimSelection('range');
     const x = local(e);
     const hit = rangeHit(rangeShapes(ranges, vp, width, INTENSITY_LANE_H), x);
     const key = newGestureKey();
@@ -100,10 +110,7 @@ export function IntensityTrack({ width, vp, duration }: { width: number; vp: Vie
     d.moved = true;
     const t = xToTime(x, vp, width);
     if (d.mode === 'move') {
-      // snap whichever end ends up nearest a line boundary
-      const s = d.start + (t - d.grabT), end = s + d.length;
-      const s1 = snap(s, e.altKey), e1 = snap(end, e.altKey);
-      const start = Math.abs(s1 - s) <= Math.abs(e1 - end) && s1 !== s ? s1 : e1 !== end ? e1 - d.length : s;
+      const start = moveSnap(d.start + (t - d.grabT), d.length, lines, vp, width, e.altKey); // snaps the start or the end, whichever is nearer a line
       updateProject((p) => moveIntensityRange(p, d.id, start, duration), { label: 'Moved range', key: d.key });
     } else if (d.mode === 'resize') {
       updateProject((p) => resizeIntensityRange(p, d.id, d.edge, snap(t, e.altKey), duration), { label: 'Resized range', key: d.key });

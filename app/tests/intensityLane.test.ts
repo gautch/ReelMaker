@@ -3,7 +3,7 @@ import { useStore } from '../src/state/store';
 import { defaultProject, type Project } from '../src/model/types';
 import { defaultStyle, type IntensityRange } from '../src/model/lyrics';
 import { EMPTY_HISTORY, newGestureKey } from '../src/state/history';
-import { INTENSITY_LANE_H as H, SNAP_PX, EDGE_PX, baseY, rangeHit, rangeShapes, snapTime } from '../src/ui/timeline/intensityLane';
+import { INTENSITY_LANE_H as H, SNAP_PX, EDGE_PX, baseY, moveSnap, rangeHit, rangeShapes, snapTime } from '../src/ui/timeline/intensityLane';
 import { addIntensityRange, moveIntensityRange, removeIntensityRange, resizeIntensityRange, setFromDrops, updateIntensityRange } from '../src/ui/timeline/intensityActions';
 import { COMMON_LANES, ROOMY, timelineContentHeight } from '../src/ui/timeline/timelineFit';
 
@@ -133,5 +133,24 @@ describe('timeline height', () => {
     const reel = timelineContentHeight(ROOMY, COMMON_LANES);
     const lyrics = timelineContentHeight(ROOMY, { ...COMMON_LANES, lyrics: true });
     expect(lyrics).toBeGreaterThan(reel + 40 + 44);
+  });
+});
+
+describe('moveSnap', () => {
+  const lines = [{ start: 10, end: 14 }];
+  const view = { start: 0, span: 30 }; // 30 s over 1000 px: 33 px per second
+  it('snaps the start of a moved range onto a line boundary even when its end is nowhere near one', () => {
+    expect(moveSnap(10.1, 3, lines, view, 1000, false)).toBe(10);
+  });
+  it('snaps the end onto a boundary and keeps the length', () => {
+    expect(moveSnap(11.05, 3, lines, view, 1000, false)).toBeCloseTo(11); // the end 14.05 snaps to 14
+  });
+  it('takes the nearer of the two when both ends are close to a boundary', () => {
+    expect(moveSnap(9.96, 4.1, lines, view, 1000, false)).toBeCloseTo(10); // start is off by 0.04, the end (14.06) by 0.06: the start is nearer
+    expect(moveSnap(10.2, 3.85, lines, view, 1000, false)).toBeCloseTo(10.15); // end 14.05 is nearer (0.05) than the start (0.2)
+  });
+  it('does not snap beyond the distance or with Alt', () => {
+    expect(moveSnap(10.5, 2, lines, view, 1000, false)).toBe(10.5);
+    expect(moveSnap(10.1, 3, lines, view, 1000, true)).toBe(10.1);
   });
 });

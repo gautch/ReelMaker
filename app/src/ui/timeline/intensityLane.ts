@@ -58,3 +58,16 @@ export function snapTime(t: number, lines: readonly { start: number; end: number
 
 /** The y of the base level line across the lane. */
 export const baseY = (base: number, laneH: number): number => valueY(base, laneH);
+
+/**
+ * Where a moved range starts: the start or the end snaps to a lyric line boundary, whichever is nearer one (the length is kept).
+ * The earlier version compared the start's distance with an end that was not near anything (distance 0) and so never snapped the start.
+ */
+export function moveSnap(start: number, length: number, lines: readonly { start: number; end: number }[], vp: Viewport, width: number, alt: boolean): number {
+  const end = start + length;
+  const s1 = snapTime(start, lines, vp, width, alt), e1 = snapTime(end, lines, vp, width, alt);
+  const dS = Math.abs(s1 - start), dE = Math.abs(e1 - end);
+  if (dS > 0 && (dE === 0 || dS <= dE)) return s1;
+  if (dE > 0) return e1 - length;
+  return start;
+}
