@@ -6,6 +6,7 @@ import { defaultProject, type Project } from '../src/model/types';
 import { defaultStyle, type IntensityData, type IntensityRange, type LyricLine, type LyricsStyle } from '../src/model/lyrics';
 import type { Marker } from '../src/model/markers';
 import { ROW_CHARS } from '../src/lyrics/wrap';
+import { REST } from '../src/lyrics/motion';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
 const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics', extra: { intensity?: IntensityData; markers?: Marker[] } = {}): Project => ({
@@ -32,7 +33,7 @@ describe('activeRows', () => {
 });
 
 function fakes() {
-  const renderers: { draw: ReturnType<typeof vi.fn>; configure: ReturnType<typeof vi.fn>; prebuild: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[] = [];
+  const renderers: { drawLine: ReturnType<typeof vi.fn>; drawExtras: ReturnType<typeof vi.fn>; configure: ReturnType<typeof vi.fn>; prebuild: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[] = [];
   let failCreate = false;
   const loads: string[] = [];
   const errors: string[] = [];
@@ -48,7 +49,7 @@ function fakes() {
     },
     createRenderer: () => {
       if (failCreate) throw new Error('no webgl');
-      const r = { draw: vi.fn(), configure: vi.fn(), prebuild: vi.fn(), dispose: vi.fn(), canvas: { tag: 'canvas' } };
+      const r = { drawLine: vi.fn(), drawExtras: vi.fn(), configure: vi.fn(), prebuild: vi.fn(), dispose: vi.fn(), canvas: { tag: 'canvas' } };
       renderers.push(r);
       return r as unknown as TextRenderer;
     },
@@ -88,8 +89,8 @@ describe('createLyricsLayer', () => {
     await s.layer.prepare();
     s.draw();
     expect(s.f.renderers).toHaveLength(1);
-    expect(s.f.renderers[0].draw).toHaveBeenCalledWith(['Hello world'], 0.4, 3);
-    expect(s.ctx.drawImage).toHaveBeenCalledTimes(1);
+    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, REST, 1);
+    expect(s.ctx.drawImage).toHaveBeenCalledTimes(2); // the line, then the extras
     expect(s.ctx.drawImage.mock.calls[0].slice(-2)).toEqual([720, 1280]);
   });
 
@@ -97,14 +98,14 @@ describe('createLyricsLayer', () => {
     const s = setup(project(lines));
     await s.layer.prepare();
     s.draw();
-    expect(s.ctx.drawImage).toHaveBeenCalledTimes(1);
+    expect(s.ctx.drawImage).toHaveBeenCalledTimes(2); // the line, then the extras
     s.setTime(7);
     s.draw();
     s.setProject(project([ln('a', 2, 5, 'Hello world'), ln('b', 6, 9, 'Next')]));
     s.setTime(5.5);
     s.draw();
-    expect(s.ctx.drawImage).toHaveBeenCalledTimes(1);
-    expect(s.f.renderers[0].draw.mock.calls.every((c) => c[0].length > 0)).toBe(true);
+    expect(s.ctx.drawImage).toHaveBeenCalledTimes(2); // the line, then the extras
+    expect(s.f.renderers[0].drawLine.mock.calls.every((c) => c[0].length > 0)).toBe(true);
   });
 
   it('does nothing for a Reel project', async () => {
@@ -245,7 +246,7 @@ describe('createLyricsLayer: building ahead and failures', () => {
 describe('createLyricsLayer: intensity follows the lane in time', () => {
   const hard = (id: string, start: number, end: number, level: number): IntensityRange => ({ id, start, end, level, fadeIn: 0, fadeOut: 0, curve: 'hard' });
   const two = [ln('a', 2, 5.5, 'Hello world'), ln('b', 6, 9, 'Next line here')];
-  const drawn = (s: ReturnType<typeof setup>) => s.f.renderers[0].draw.mock.calls.map((c) => c[1] as number);
+  const drawn = (s: ReturnType<typeof setup>) => s.f.renderers[0].drawLine.mock.calls.map((c) => c[1] as number);
 
   it('eases through a fade-in inside one line instead of jumping to its peak', async () => {
     const fade: IntensityRange = { id: 'r1', start: 0, end: 10, level: 1, fadeIn: 10, fadeOut: 0, curve: 'linear' };

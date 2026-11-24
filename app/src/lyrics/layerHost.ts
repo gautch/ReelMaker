@@ -8,6 +8,7 @@ import { drawTextLayer } from './composite';
 import { loadFont } from './fonts';
 import { intensityAt, upcomingLevels } from './intensity';
 import { effectivePreset } from './look';
+import { REST } from './motion';
 import { createTextRenderer, type TextRenderer } from './text3d';
 import { ROW_CHARS, wrapRows } from './wrap';
 
@@ -116,7 +117,10 @@ export function createLyricsLayer(opts: {
       const rows = line ? wrapRows(line.text, ROW_CHARS[opts.ratio]) : [];
       if (!line || !rows.length) return;
       // The look follows the Intensity lane at this moment (a fade eases inside a line); preview and export both ask for it by time.
-      renderer.draw(rows, intensityAt(t, p.lyrics.style.intensity, p.lyrics.intensity, p.markers), t);
+      const intensity = intensityAt(t, p.lyrics.style.intensity, p.lyrics.intensity, p.markers);
+      renderer.drawLine(rows, intensity, t, REST, 1);
+      drawTextLayer(ctx, renderer.canvas, w, h);
+      renderer.drawExtras(intensity, t);
       drawTextLayer(ctx, renderer.canvas, w, h);
     },
     async prepare() {
