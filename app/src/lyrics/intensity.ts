@@ -1,4 +1,5 @@
-import type { IntensityCurve, IntensityData, IntensityRange } from '../model/lyrics';
+import type { IntensityCurve, IntensityData, IntensityRange, LyricLine } from '../model/lyrics';
+import { quantizeIntensity } from './blend';
 import type { Marker } from '../model/markers';
 
 // Intensity of the lyrics over time, as pure maths. A range is a plateau of `level` with a fade at each end, inside [start, end).
@@ -70,4 +71,31 @@ export function lineIntensity(line: { start: number; end: number }, base: number
   }
   if (data.fromDrops && markers.some((m) => isDrop(m) && m.t < b && m.end > a)) v = 1;
   return clamp01(v);
+}
+
+const SAMPLE = 0.1; // seconds between the points where upcomingLevels looks at the intensity
+
+/**
+ * The shape levels the lyrics will pass through in the next `ahead` seconds, line by line in start order and, within a line, in the
+ * order they are first needed, each (line, level) once. The renderer builds these ahead so that a level is ready when it is reached.
+ */
+export function upcomingLevels(
+  lines: readonly LyricLine[], from: number, ahead: number, base: number, data: IntensityData, markers: readonly Marker[],
+): { line: LyricLine; level: number }[] {
+  if (!Number.isFinite(from) || !Number.isFinite(ahead) || ahead <= 0) return [];
+  const to = from + ahead;
+  const out: { line: LyricLine; level: number }[] = [];
+  for (const line of lines) {
+    if (!Number.isFinite(line.start) || !Number.isFinite(line.end) || line.end <= from || line.start >= to) continue;
+    const lo = Math.max(line.start, from), hi = Math.min(line.end, to);
+    const seen = new Set<number>();
+    const times: number[] = [];
+    for (let t = lo; t < hi; t += SAMPLE) times.push(t);
+    times.push(hi - 1e-6); // the value just before the window or the line ends
+    for (const t of times) {
+      const level = quantizeIntensity(intensityAt(t, base, data, markers));
+      if (!seen.has(level)) { seen.add(level); out.push({ line, level }); }
+    }
+  }
+  return out;
 }

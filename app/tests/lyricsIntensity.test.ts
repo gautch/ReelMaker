@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { intensityAt, lineIntensity, rangeValue } from '../src/lyrics/intensity';
+import { intensityAt, lineIntensity, rangeValue, upcomingLevels } from '../src/lyrics/intensity';
 import type { IntensityCurve, IntensityData, IntensityRange } from '../src/model/lyrics';
 import type { Marker } from '../src/model/markers';
 
@@ -129,6 +129,47 @@ describe('lineIntensity', () => {
       for (let t = a; t < b; t += 0.001) best = Math.max(best, intensityAt(t, 0, d, NONE));
       expect(lineIntensity(line(a, b), 0, d, NONE)).toBeGreaterThanOrEqual(best - 1e-9);
       expect(lineIntensity(line(a, b), 0, d, NONE)).toBeLessThanOrEqual(best + 0.01);
+    }
+  });
+});
+
+describe('upcomingLevels', () => {
+  const L = (id: string, start: number, end: number) => ({ id, start, end, text: id });
+  it('gives one level for a line on a plateau or with nothing on it', () => {
+    expect(upcomingLevels([L('a', 0, 10)], 0, 4, 0.34, data(), NONE)).toEqual([{ line: L('a', 0, 10), level: 0.3 }]);
+    const d = data([range({ start: 0, end: 30, level: 0.8 })]);
+    expect(upcomingLevels([L('a', 0, 10)], 0, 4, 0, d, NONE).map((x) => x.level)).toEqual([0.8]);
+  });
+  it('lists the rising levels of a fade in order, each once', () => {
+    const d = data([range({ start: 0, end: 10, fadeIn: 10 })]);
+    expect(upcomingLevels([L('a', 0, 10)], 0, 4, 0, d, NONE).map((x) => x.level)).toEqual([0, 0.1, 0.2, 0.3, 0.4]);
+  });
+  it('lists falling levels for a fade-out and both for a range that rises then falls', () => {
+    const out = data([range({ start: 0, end: 10, fadeOut: 10 })]);
+    expect(upcomingLevels([L('a', 0, 10)], 0, 4, 0, out, NONE).map((x) => x.level)).toEqual([1, 0.9, 0.8, 0.7, 0.6]);
+    const both = data([range({ start: 0, end: 4, fadeIn: 2, fadeOut: 2 })]);
+    expect(upcomingLevels([L('a', 0, 4)], 0, 4, 0, both, NONE).map((x) => x.level)).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+  });
+  it('goes line by line in start order and skips lines outside the window', () => {
+    const out = upcomingLevels([L('a', 0, 2), L('b', 3, 5), L('c', 9, 12)], 1, 4, 0.5, data(), NONE);
+    expect(out.map((x) => x.line.id)).toEqual(['a', 'b']);
+    expect(upcomingLevels([L('c', 9, 12)], 0, 4, 0.5, data(), NONE)).toEqual([]);
+    expect(upcomingLevels([L('a', 0, 2)], 5, 4, 0.5, data(), NONE)).toEqual([]);
+  });
+  it('only looks at the part of a line inside the window', () => {
+    const d = data([range({ start: 0, end: 20, fadeIn: 20 })]);
+    const levels = upcomingLevels([L('a', 0, 20)], 10, 2, 0, d, NONE).map((x) => x.level);
+    expect(levels[0]).toBe(0.5);
+    expect(Math.max(...levels)).toBeLessThanOrEqual(0.6);
+  });
+  it('follows drop markers when Drive from drops is on', () => {
+    const out = upcomingLevels([L('a', 0, 10)], 0, 4, 0, data([], true), [drop(2, 3)]).map((x) => x.level);
+    expect(out).toEqual([0, 1]);
+  });
+  it('gives finite levels in 0..1 for hostile ranges and windows', () => {
+    const bad = data([range({ start: NaN }), range({ level: Infinity }), range({ fadeIn: -3, end: 5 })], true);
+    for (const o of [upcomingLevels([L('a', 0, 10)], 0, 4, NaN, bad, [drop(NaN, 2)]), upcomingLevels([L('a', 0, 10)], NaN, 4, 0, bad, NONE), upcomingLevels([L('a', 0, 10)], 0, Infinity, 0, bad, NONE)]) {
+      for (const x of o) { expect(Number.isFinite(x.level)).toBe(true); expect(x.level).toBeGreaterThanOrEqual(0); expect(x.level).toBeLessThanOrEqual(1); }
     }
   });
 });
