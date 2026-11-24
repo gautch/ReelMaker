@@ -1,5 +1,5 @@
 import './panels.css';
-import { layouts } from '../../layouts/registry';
+import { layoutsFor } from '../../layouts/registry';
 import type { LayoutId, WaveformStyle } from '../../model/types';
 import { useStore } from '../../state/store';
 
@@ -11,6 +11,7 @@ const WAVES: { id: WaveformStyle; label: string }[] = [
 export function LayoutPanel() {
   const project = useStore((s) => s.project);
   const update = useStore((s) => s.updateProject);
+  const layouts = layoutsFor(project.kind);
   const pick = (id: LayoutId) => {
     const def = layouts.find((l) => l.id === id)!;
     update((p) => ({ ...p, layoutId: id, dials: { ...p.dials, position: def.defaultPosition } }));

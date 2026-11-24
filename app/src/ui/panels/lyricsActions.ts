@@ -1,0 +1,37 @@
+import { addLine, mergeLine, removeLine, setLineText, splitLine, type LyricLine, type TitlePlacement } from '../../model/lyrics';
+import { defaultLayoutFor, type Project, type ProjectKind } from '../../model/types';
+import { newGestureKey } from '../../state/history';
+import { useStore } from '../../state/store';
+
+const withLines = (p: Project, lines: LyricLine[]): Project => (lines === p.lyrics.lines ? p : { ...p, lyrics: { ...p.lyrics, lines } });
+
+/** Switching kind resets the layout to that kind's default; the lyrics are kept. */
+export function setKind(p: Project, kind: ProjectKind): Project {
+  return p.kind === kind ? p : { ...p, kind, layoutId: defaultLayoutFor(kind) };
+}
+export const importLines = (p: Project, lines: LyricLine[]): Project => ({ ...p, lyrics: { ...p.lyrics, lines } });
+export const setPlacement = (p: Project, v: TitlePlacement): Project => (p.lyrics.titlePlacement === v ? p : { ...p, lyrics: { ...p.lyrics, titlePlacement: v } });
+export const editLyricText = (p: Project, id: string, text: string): Project => withLines(p, setLineText(p.lyrics.lines, id, text));
+export const splitLyricLine = (p: Project, id: string, at: number): Project => withLines(p, splitLine(p.lyrics.lines, id, at));
+export const mergeLyricLine = (p: Project, id: string): Project => withLines(p, mergeLine(p.lyrics.lines, id));
+export const deleteLyricLine = (p: Project, id: string): Project => withLines(p, removeLine(p.lyrics.lines, id));
+export const addLyricLine = (p: Project, t: number): Project => withLines(p, addLine(p.lyrics.lines, t).lines);
+
+export function formatClock(t: number): string {
+  const cs = Math.max(0, Math.round(t * 100));
+  const m = Math.floor(cs / 6000), s = Math.floor((cs % 6000) / 100), c = cs % 100;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+}
+
+/** "mm:ss.xx", "m:ss" or plain seconds; null when it is not a time. */
+export function parseClock(text: string): number | null {
+  const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(text);
+  if (!m) return null;
+  const t = (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]);
+  return Number.isFinite(t) ? t : null;
+}
+
+/** One labelled undo step per call (a fresh gesture key stops quick edits from merging into one step). */
+export function runLyricsEdit(fn: (p: Project) => Project, label: string): void {
+  useStore.getState().updateProject(fn, { label, key: newGestureKey() });
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
+import { runLyricsEdit, setKind } from './panels/lyricsActions';
 import { openFromPicker, saveProject, useProjectFlow } from './projectActions';
 
 const MAX_NAME = 100;
@@ -9,6 +10,7 @@ export function ProjectBar() {
   const setName = useStore((s) => s.setProjectName);
   const dirty = useStore((s) => s.dirty);
   const exporting = useStore((s) => s.exporting);
+  const kind = useStore((s) => s.project.kind);
   const hasAudio = useStore((s) => s.audio !== null);
   const busy = useProjectFlow((s) => s.busy);
   const relinking = useProjectFlow((s) => s.relink !== null);
@@ -54,6 +56,11 @@ export function ProjectBar() {
           }}
         />
       </label>
+      <span className="chips" role="group" aria-label="Project type">
+        {(['reel', 'lyrics'] as const).map((k) => (
+          <button key={k} className="chip" aria-pressed={kind === k} disabled={exporting} onClick={() => runLyricsEdit((p) => setKind(p, k), 'Changed project type')}>{k === 'reel' ? 'Reel' : 'Lyrics'}</button>
+        ))}
+      </span>
       <i className={`projbar-dot ${dirty ? 'on' : ''}`} role="img" aria-label={dirty ? 'Unsaved changes' : 'No unsaved changes'} title={dirty ? 'Unsaved changes' : 'Saved'} />
       {showConfirm ? (
         <span className="projbar-confirm" role="group" aria-label="Open another project">

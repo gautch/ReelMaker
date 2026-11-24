@@ -1,0 +1,77 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { useStore } from '../src/state/store';
+import { defaultProject, type Project } from '../src/model/types';
+import { EMPTY_HISTORY } from '../src/state/history';
+import { addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine } from '../src/ui/panels/lyricsActions';
+import type { LyricLine } from '../src/model/lyrics';
+
+const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
+const withLines = (lines: LyricLine[]): Project => ({ ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, lines } });
+
+describe('setKind', () => {
+  it('Reel to Lyrics sets the Lyrics layout and keeps the lines', () => {
+    const p = { ...withLines([ln('a', 0, 2, 'x')]), kind: 'reel' as const, layoutId: 'poster' as const };
+    const q = setKind(p, 'lyrics');
+    expect(q.kind).toBe('lyrics');
+    expect(q.layoutId).toBe('lyrics-plain');
+    expect(q.lyrics.lines).toHaveLength(1);
+  });
+  it('Lyrics to Reel sets the default Reel layout and keeps the lines', () => {
+    const q = setKind(withLines([ln('a', 0, 2, 'x')]), 'reel');
+    expect(q.kind).toBe('reel');
+    expect(q.layoutId).toBe('spec-sheet');
+    expect(q.lyrics.lines).toHaveLength(1);
+  });
+  it('the same kind returns the same object', () => {
+    const p = withLines([]);
+    expect(setKind(p, 'lyrics')).toBe(p);
+  });
+});
+
+describe('line actions', () => {
+  const p = withLines([ln('a', 0, 4, 'hello world'), ln('b', 4, 8, 'next')]);
+  it('import replaces every line', () => expect(importLines(p, [ln('z', 1, 2, 'new')]).lyrics.lines.map((l) => l.id)).toEqual(['z']));
+  it('edit text, split at the cursor, merge, add and delete', () => {
+    expect(editLyricText(p, 'a', 'changed').lyrics.lines[0].text).toBe('changed');
+    expect(splitLyricLine(p, 'a', 5).lyrics.lines.map((l) => l.text)).toEqual(['hello', 'world', 'next']);
+    expect(mergeLyricLine(p, 'a').lyrics.lines.map((l) => l.text)).toEqual(['hello world next']);
+    expect(addLyricLine(p, 20).lyrics.lines).toHaveLength(3);
+    expect(deleteLyricLine(p, 'b').lyrics.lines.map((l) => l.id)).toEqual(['a']);
+    expect(setPlacement(p, 'none').lyrics.titlePlacement).toBe('none');
+  });
+  it('adding inside a line puts the new line after it', () => {
+    expect(addLyricLine(p, 5).lyrics.lines[2].start).toBe(8);
+  });
+  it('actions that change nothing return the same project', () => {
+    expect(editLyricText(p, 'a', 'hello world')).toBe(p);
+    expect(mergeLyricLine(p, 'b')).toBe(p);
+    expect(splitLyricLine(p, 'a', 0)).toBe(p);
+  });
+});
+
+describe('clock text', () => {
+  it('formats and parses mm:ss.xx and plain seconds', () => {
+    expect(formatClock(62.25)).toBe('01:02.25');
+    expect(parseClock('01:02.25')).toBeCloseTo(62.25);
+    expect(parseClock('75')).toBe(75);
+    expect(parseClock('1:05')).toBe(65);
+    expect(parseClock('abc')).toBeNull();
+    expect(parseClock('-3')).toBeNull();
+  });
+});
+
+describe('undo steps', () => {
+  beforeEach(() => {
+    const p = withLines([ln('a', 0, 4, 'hello world'), ln('b', 4, 8, 'next')]);
+    useStore.setState({ project: p, cleanProject: p, history: EMPTY_HISTORY });
+  });
+  it('each action is its own step, even in quick succession, and undo restores the lyrics', () => {
+    const before = useStore.getState().project.lyrics;
+    runLyricsEdit((p) => splitLyricLine(p, 'a', 5), 'Split lyric');
+    runLyricsEdit((p) => mergeLyricLine(p, 'a'), 'Merged lyrics');
+    expect(useStore.getState().history.past).toHaveLength(2);
+    useStore.getState().undo();
+    useStore.getState().undo();
+    expect(useStore.getState().project.lyrics).toEqual(before);
+  });
+});

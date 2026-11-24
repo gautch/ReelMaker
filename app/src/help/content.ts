@@ -68,6 +68,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'lyrics', tab: 'lyrics', title: 'Lyrics tab',
+    blocks: [
+      { kind: 'p', text: 'This tab only appears when Project type (next to the project name) is set to Lyrics. A Lyrics project shows the lyrics line by line, with the title and artist in a small block.' },
+      { kind: 'bullets', items: [
+        'Import LRC reads a standard .lrc file (enhanced word times are kept). It replaces the current lines and asks first if there are any. Export LRC saves the lines back to a .lrc file.',
+        'Each row is one line: its start time, its text, and Split (at the cursor), Merge (with the next line) and Delete. Add line at playhead puts an empty line where the playhead is.',
+        'Drag a block on the Lyrics lane of the timeline to move a line, or drag its edges to change when it starts and ends.',
+        'Title and artist places that block bottom left, bottom centre, at the top, or hides it.',
+        'Every change is one undo step.',
+      ] },
+    ],
+  },
+  {
     id: 'background', tab: 'background', title: 'Background tab',
     blocks: [
       { kind: 'p', text: 'Your own pictures and video clips behind the text. They stay on this computer.' },
