@@ -1,10 +1,15 @@
-import type { LayoutId, TypefaceId, WaveformStyle, Position, ClipLength, CutEvery, CutTrigger, DialId, SignalSource, Curve, ReactionPreset, TextSwapMode, Ratio } from '../model/types';
+import type { ReelLayoutId, LyricsLayoutId, ProjectKind, TypefaceId, WaveformStyle, Position, ClipLength, CutEvery, CutTrigger, DialId, SignalSource, Curve, ReactionPreset, TextSwapMode, Ratio } from '../model/types';
+import type { TitlePlacement } from '../model/lyrics';
 import type { StemId } from '../model/stems';
 import { MARKER_KINDS, POINT_ACTIONS, RANGE_STATES, type MarkerKind, type PointAction, type RangeState } from '../model/markers';
 import type { GridMode, LaneName } from '../state/store';
 
 export { MARKER_KINDS, POINT_ACTIONS, RANGE_STATES };
-export const LAYOUT_IDS = ['poster', 'headline', 'minimal', 'vinyl', 'editorial', 'spec-sheet', 'caption-box', 'plain-caption', 'letterbox', 'waveform-card'] as const satisfies readonly LayoutId[];
+export const LAYOUT_IDS = ['poster', 'headline', 'minimal', 'vinyl', 'editorial', 'spec-sheet', 'caption-box', 'plain-caption', 'letterbox', 'waveform-card'] as const satisfies readonly ReelLayoutId[];
+export const LYRICS_LAYOUT_IDS = ['lyrics-plain', 'lyrics-rule'] as const satisfies readonly LyricsLayoutId[];
+export const PROJECT_KINDS = ['reel', 'lyrics'] as const satisfies readonly ProjectKind[];
+export const TITLE_PLACEMENTS = ['bottom-left', 'bottom-centre', 'top', 'none'] as const satisfies readonly TitlePlacement[];
+export const WORD_SOURCES = ['lrc', 'enhanced', 'estimated'] as const satisfies readonly ('lrc' | 'enhanced' | 'estimated')[];
 export const TYPEFACE_IDS = ['grotesk', 'condensed', 'serif', 'mono', 'clean', 'tiktok'] as const satisfies readonly TypefaceId[];
 export const WAVEFORM_STYLES = ['none', 'bars', 'mirror', 'oscilloscope', 'dots', 'radial'] as const satisfies readonly WaveformStyle[];
 export const POSITIONS = ['top', 'center', 'bottom'] as const satisfies readonly Position[];
@@ -28,7 +33,8 @@ export const MEDIA_KINDS = ['image', 'video'] as const satisfies readonly ('imag
 // Compile-time exhaustiveness: tsc fails here when a union gains a member that a list above lacks.
 type Exhaustive<U, L extends readonly unknown[]> = [Exclude<U, L[number]>] extends [never] ? true : never;
 export const ENUMS_EXHAUSTIVE: [
-  Exhaustive<LayoutId, typeof LAYOUT_IDS>, Exhaustive<TypefaceId, typeof TYPEFACE_IDS>,
+  Exhaustive<ReelLayoutId, typeof LAYOUT_IDS>, Exhaustive<LyricsLayoutId, typeof LYRICS_LAYOUT_IDS>, Exhaustive<ProjectKind, typeof PROJECT_KINDS>,
+  Exhaustive<TitlePlacement, typeof TITLE_PLACEMENTS>, Exhaustive<TypefaceId, typeof TYPEFACE_IDS>,
   Exhaustive<WaveformStyle, typeof WAVEFORM_STYLES>, Exhaustive<Position, typeof POSITIONS>,
   Exhaustive<ClipLength, typeof CLIP_LENGTHS>, Exhaustive<CutEvery, typeof CUT_EVERY>, Exhaustive<CutTrigger, typeof CUT_TRIGGERS>,
   Exhaustive<DialId, typeof DIAL_IDS>, Exhaustive<SignalSource, typeof SIGNAL_SOURCES>,
@@ -39,4 +45,4 @@ export const ENUMS_EXHAUSTIVE: [
   Exhaustive<'image' | 'video', typeof MEDIA_KINDS>,
   Exhaustive<StemId, typeof STEM_ID_LIST>, Exhaustive<'mix' | StemId, typeof WAVEFORM_SOURCES>,
   Exhaustive<PointAction, typeof POINT_ACTIONS>, Exhaustive<RangeState, typeof RANGE_STATES>, Exhaustive<MarkerKind, typeof MARKER_KINDS>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

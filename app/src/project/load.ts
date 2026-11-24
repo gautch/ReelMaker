@@ -1,4 +1,4 @@
-import { defaultProject } from '../model/types';
+import { defaultLayoutFor, defaultProject } from '../model/types';
 import type { Project, Mapping, Focus, Position, Dials, RatioOverride, Tempo } from '../model/types';
 import { reseedMappingIds } from '../model/reactionPresets';
 import { normalizeOffset } from '../analysis/tempoMath';
@@ -6,10 +6,11 @@ import { validSourceGrid } from '../media/sourceFps';
 import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
-  LAYOUT_IDS, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
+  LAYOUT_IDS, LYRICS_LAYOUT_IDS, PROJECT_KINDS, TITLE_PLACEMENTS, WORD_SOURCES, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
   REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES, STEM_ID_LIST,
   MARKER_KINDS, POINT_ACTIONS, RANGE_STATES,
 } from './enums';
+import { reseedLineIds, type LyricLine, type LyricWord, type LyricsData } from '../model/lyrics';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -165,6 +166,43 @@ function markers(v: unknown): Marker[] {
   return sortMarkers(out);
 }
 
+const MAX_LINES = 2000;
+const MAX_WORDS = 200;
+
+function lyricWords(v: unknown): LyricWord[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: LyricWord[] = [];
+  for (const e of v.slice(0, MAX_WORDS)) {
+    const start = get(e, 'start'), end = get(e, 'end'), text = get(e, 'text');
+    if (typeof start !== 'number' || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end) || end < start || start < 0 || typeof text !== 'string') continue;
+    out.push({ start: Math.min(start, MAX_T), end: Math.min(end, MAX_T), text: text.slice(0, 100), source: oneOf(get(e, 'source'), WORD_SOURCES, 'estimated') });
+  }
+  return out.length ? out : undefined;
+}
+
+function lyrics(v: unknown): LyricsData {
+  const d = defaultProject.lyrics;
+  const list = get(v, 'lines');
+  const taken = new Set(Array.isArray(list) ? list.filter(isObj).map((e) => get(e, 'id')).filter(validId) : []);
+  const seen = new Set<string>();
+  let n = 0;
+  const fresh = () => { let id: string; do { id = `l${++n}`; } while (seen.has(id) || taken.has(id)); return id; };
+  const lines: LyricLine[] = [];
+  for (const e of Array.isArray(list) ? list : []) {
+    if (lines.length >= MAX_LINES) break;
+    const start = get(e, 'start'), end = get(e, 'end'), text = get(e, 'text');
+    if (typeof start !== 'number' || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || typeof text !== 'string') continue;
+    const rawId = get(e, 'id');
+    const id = validId(rawId) && !seen.has(rawId) ? rawId : fresh();
+    seen.add(id);
+    const words = lyricWords(get(e, 'words'));
+    lines.push({ id, start: Math.min(start, MAX_T), end: Math.min(end, MAX_T), text: text.slice(0, 500), ...(words ? { words } : {}) });
+  }
+  lines.sort((a, b) => a.start - b.start);
+  reseedLineIds(lines);
+  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement) };
+}
+
 export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
   const d = defaultProject;
   const text = get(raw, 'text');
@@ -183,7 +221,10 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
     if (peak > 1) { peak = 1; rest = peak - 0.1; }
   }
 
+  const kind = oneOf(get(raw, 'kind'), PROJECT_KINDS, d.kind);
   const project: Project = {
+    kind,
+    lyrics: lyrics(get(raw, 'lyrics')),
     text: {
       smallCaps: str(get(text, 'smallCaps'), 200, d.text.smallCaps),
       title: str(get(text, 'title'), 200, d.text.title),
@@ -193,7 +234,7 @@ export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {
       showTempo: bool(get(text, 'showTempo'), d.text.showTempo),
       tempoAuto: bool(get(text, 'tempoAuto'), d.text.tempoAuto),
     },
-    layoutId: oneOf(get(raw, 'layoutId'), LAYOUT_IDS, d.layoutId),
+    layoutId: kind === 'lyrics' ? oneOf(get(raw, 'layoutId'), LYRICS_LAYOUT_IDS, defaultLayoutFor(kind)) : oneOf(get(raw, 'layoutId'), LAYOUT_IDS, defaultLayoutFor(kind)),
     typefaceId: oneOf(get(raw, 'typefaceId'), TYPEFACE_IDS, d.typefaceId),
     waveformStyle: oneOf(get(raw, 'waveformStyle'), WAVEFORM_STYLES, d.waveformStyle),
     waveformSource: oneOf(get(raw, 'waveformSource'), WAVEFORM_SOURCES, d.waveformSource),
