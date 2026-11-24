@@ -32,6 +32,13 @@ describe('parseLrc standard', () => {
   });
 });
 
+describe('parseLrc same stamp', () => {
+  it('joins lines that share a timestamp (original and translation) so none overlap or hide', () => {
+    const { lines } = parseLrc('[00:01.00]A\n[00:01.00]B\n[00:05.00]C');
+    expect(lines.map((l) => [l.start, l.end, l.text])).toEqual([[1, 5, 'A / B'], [5, 11, 'C']]);
+  });
+});
+
 describe('parseLrc enhanced', () => {
   it('reads word stamps as enhanced words ending at the next stamp or the line end', () => {
     const { lines } = parseLrc('[00:10.00]<00:10.00>Hello <00:11.00>world\n[00:13.00]x');
@@ -55,9 +62,9 @@ describe('parseLrc bad input', () => {
     expect(parseLrc('')).toEqual({ lines: [], warnings: [] });
     expect(parseLrc('[ar:A]\n\n[ti:B]\n')).toEqual({ lines: [], warnings: [] });
   });
-  it('sorts unsorted input, keeps ties in order and gives unique ids', () => {
-    const { lines } = parseLrc('[00:20.00]c\n[00:10.00]a\n[00:10.00]b');
-    expect(lines.map((l) => l.text)).toEqual(['a', 'b', 'c']);
+  it('sorts unsorted input, joins ties in input order and gives unique ids', () => {
+    const { lines } = parseLrc('[00:20.00]c\n[00:10.00]a\n[00:10.00]b\n[00:05.00]z');
+    expect(lines.map((l) => l.text)).toEqual(['z', 'a / b', 'c']);
     expect(new Set(lines.map((l) => l.id)).size).toBe(3);
   });
 });

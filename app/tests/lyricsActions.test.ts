@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from '../src/state/store';
 import { defaultProject, type Project } from '../src/model/types';
 import { EMPTY_HISTORY } from '../src/state/history';
-import { addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine } from '../src/ui/panels/lyricsActions';
+import { addLyricLine, startTimeCommit, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine } from '../src/ui/panels/lyricsActions';
 import type { LyricLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
@@ -57,6 +57,17 @@ describe('clock text', () => {
     expect(parseClock('1:05')).toBe(65);
     expect(parseClock('abc')).toBeNull();
     expect(parseClock('-3')).toBeNull();
+  });
+});
+
+describe('start time field', () => {
+  it('commits nothing when the text was not changed, even if the start has more than 2 decimals', () => {
+    expect(startTimeCommit(formatClock(12.3456), 12.3456)).toBeNull();
+  });
+  it('commits a typed time, and nothing for unparsable or equal input', () => {
+    expect(startTimeCommit('00:13.00', 12.3456)).toBe(13);
+    expect(startTimeCommit('nope', 12)).toBeNull();
+    expect(startTimeCommit('00:12.00', 12)).toBeNull();
   });
 });
 

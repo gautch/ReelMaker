@@ -46,6 +46,11 @@ export function parseLrc(input: string): { lines: LyricLine[]; warnings: string[
     for (const t of times as number[]) entries.push({ t: Math.max(0, t - offset), text: plain, words, order: entries.length });
   });
   entries.sort((a, b) => a.t - b.t || a.order - b.order);
+  // Lines sharing a timestamp (an original and its translation) become one line, so none overlaps or hides another.
+  for (let k = entries.length - 1; k > 0; k--) {
+    const a = entries[k - 1], b = entries[k];
+    if (a.t === b.t && a.text && b.text) { entries.splice(k - 1, 2, { t: a.t, text: `${a.text} / ${b.text}`, order: a.order }); }
+  }
   const lines: LyricLine[] = [];
   entries.forEach((e, i) => {
     if (!e.text) return;

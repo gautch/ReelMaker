@@ -22,11 +22,13 @@ describe('activeLine', () => {
 describe('retimeLine', () => {
   it('stops an edge drag at the neighbour and at MIN_LINE', () => {
     const r = retimeLine([A, B, C], 'a', { end: 99 }, 'edge');
-    expect(r.find((l) => l.id === 'a')!.end).toBeCloseTo(4); // lines may touch their neighbour
+    expect(r.find((l) => l.id === 'a')!.end).toBeCloseTo(8 - MIN_LINE); // B is touching and keeps MIN_LINE
     const s = retimeLine([A, B, C], 'b', { start: 7.99 }, 'edge');
     expect(s.find((l) => l.id === 'b')!.start).toBeCloseTo(8 - MIN_LINE);
     const p = retimeLine([A, B, C], 'b', { start: -5 }, 'edge');
-    expect(p.find((l) => l.id === 'b')!.start).toBeGreaterThanOrEqual(A.end);
+    expect(p.find((l) => l.id === 'b')!.start).toBeCloseTo(A.start + MIN_LINE);
+    const c = retimeLine([A, B, C], 'c', { start: 5 }, 'edge'); // C is not touching B: it stops at B's end
+    expect(c.find((l) => l.id === 'c')!.start).toBeCloseTo(8);
   });
   it('moves a line keeping its length and stops at neighbours', () => {
     const r = retimeLine([A, B, C], 'b', { start: 5 }, 'move');
@@ -34,9 +36,31 @@ describe('retimeLine', () => {
     expect(b.end - b.start).toBeCloseTo(4);
     expect(b.end).toBeLessThanOrEqual(C.start);
   });
-  it('never reorders lines', () => {
-    const r = retimeLine([A, B, C], 'a', { start: 50 }, 'move');
-    expect(r.map((l) => l.id)).toEqual(['a', 'b', 'c']);
+  it('never reorders or inverts lines', () => {
+    for (const mode of ['move', 'edge'] as const) for (const v of [-50, 50]) for (const id of ['a', 'b', 'c']) {
+      const r = retimeLine([A, B, C], id, { start: v, end: v + 2 }, mode);
+      expect(r.map((l) => l.id)).toEqual(['a', 'b', 'c']);
+      r.forEach((l, i) => { expect(l.end - l.start).toBeGreaterThanOrEqual(MIN_LINE - 1e-9); if (i) expect(l.start).toBeGreaterThanOrEqual(r[i - 1].start); });
+    }
+  });
+  it('dragging the shared edge of touching lines moves the boundary for both', () => {
+    const r = retimeLine([L('a', 1, 3), L('b', 3, 5)], 'b', { start: 2.5 }, 'edge');
+    expect(r.map((l) => [l.start, l.end])).toEqual([[1, 2.5], [2.5, 5]]);
+    const q = retimeLine([L('a', 1, 3), L('b', 3, 5)], 'a', { end: 3.5 }, 'edge');
+    expect(q.map((l) => [l.start, l.end])).toEqual([[1, 3.5], [3.5, 5]]);
+  });
+  it('a body move of a line between touching neighbours pulls both boundaries along', () => {
+    const r = retimeLine([L('a', 1, 3), L('b', 3, 5), L('c', 5, 11)], 'b', { start: 2.5 }, 'move');
+    expect(r.map((l) => [l.start, l.end])).toEqual([[1, 2.5], [2.5, 4.5], [4.5, 11]]);
+  });
+  it('keeps word times inside the line after a retime', () => {
+    const w = [{ start: 1, end: 1.5, text: 'Hi', source: 'enhanced' as const }, { start: 1.5, end: 3, text: 'there', source: 'enhanced' as const }];
+    for (const [mode, patch] of [['move', { start: 4 }], ['edge', { end: 6 }], ['edge', { start: 2 }]] as const) {
+      const r = retimeLine([{ ...L('a', 1, 3, 'Hi there'), words: w }], 'a', patch, mode)[0];
+      for (const x of r.words!) { expect(x.start).toBeGreaterThanOrEqual(r.start - 1e-9); expect(x.end).toBeLessThanOrEqual(r.end + 1e-9); }
+    }
+    const moved = retimeLine([{ ...L('a', 1, 3, 'Hi there'), words: w }], 'a', { start: 4 }, 'move')[0];
+    expect(moved.words![0].start).toBeCloseTo(4);
   });
   it('returns the same array when nothing changes', () => {
     const lines = [A, B, C];

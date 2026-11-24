@@ -6,17 +6,17 @@ import { retimeLine, type LyricLine, type TitlePlacement } from '../../model/lyr
 import { openLrcFile, saveLrcFile } from '../../project/files';
 import { useStore } from '../../state/store';
 import {
-  addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setPlacement, splitLyricLine,
+  addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, runLyricsEdit, setPlacement, splitLyricLine, startTimeCommit,
 } from './lyricsActions';
 
 const PLACEMENTS: { id: TitlePlacement; label: string }[] = [
   { id: 'bottom-left', label: 'Bottom left' }, { id: 'bottom-centre', label: 'Bottom centre' }, { id: 'top', label: 'Top' }, { id: 'none', label: 'None' },
 ];
 
-/** Enter commits, Escape drops the draft; both blur the field. */
-const endKeys = (cancel: () => void) => (e: React.KeyboardEvent<HTMLInputElement>) => {
+/** Enter commits, Escape drops the draft; both blur the field. The ref is set before the blur because blur commits synchronously. */
+const endKeys = (cancelled: { current: boolean }) => (e: React.KeyboardEvent<HTMLInputElement>) => {
   if (e.key === 'Enter') e.currentTarget.blur();
-  else if (e.key === 'Escape') { cancel(); e.currentTarget.blur(); }
+  else if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur(); }
 };
 
 function Row({ id }: { id: string }) {
@@ -25,22 +25,27 @@ function Row({ id }: { id: string }) {
   const [text, setText] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const cancelled = useRef(false);
   if (!line) return null;
   const commitText = () => {
-    if (text !== null && text !== line.text) runLyricsEdit((p) => editLyricText(p, id, text), 'Edited lyric');
+    const dropped = cancelled.current;
+    cancelled.current = false;
+    if (!dropped && text !== null && text !== line.text) runLyricsEdit((p) => editLyricText(p, id, text), 'Edited lyric');
     setText(null);
   };
   const commitTime = () => {
-    const t = time === null ? null : parseClock(time);
-    if (t !== null && t !== line.start) runLyricsEdit((p) => ({ ...p, lyrics: { ...p.lyrics, lines: retimeLine(p.lyrics.lines, id, { start: t }, 'edge') } }), 'Retimed lyric');
+    const dropped = cancelled.current;
+    cancelled.current = false;
+    const t = dropped || time === null ? null : startTimeCommit(time, line.start);
+    if (t !== null) runLyricsEdit((p) => ({ ...p, lyrics: { ...p.lyrics, lines: retimeLine(p.lyrics.lines, id, { start: t }, 'edge') } }), 'Retimed lyric');
     setTime(null);
   };
   return (
     <div className="lyric-row" style={{ display: 'grid', gridTemplateColumns: '84px 1fr', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
       <input type="text" aria-label="Start time" value={time ?? formatClock(line.start)} onFocus={() => setTime(formatClock(line.start))}
-        onChange={(e) => setTime(e.target.value)} onBlur={commitTime} onKeyDown={endKeys(() => setTime(null))} />
+        onChange={(e) => setTime(e.target.value)} onBlur={commitTime} onKeyDown={endKeys(cancelled)} />
       <input ref={field} type="text" aria-label="Lyric text" value={text ?? line.text} onFocus={() => setText(line.text)}
-        onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={endKeys(() => setText(null))} />
+        onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={endKeys(cancelled)} />
       <span />
       <span className="chips">
         <button className="chip" onClick={() => runLyricsEdit((p) => splitLyricLine(p, id, field.current?.selectionStart ?? 0), 'Split lyric')}>Split</button>

@@ -43,13 +43,28 @@ export function activeLine(lines: readonly LyricLine[], t: number): LyricLine | 
   return null;
 }
 
-/** Drags a line's edge(s) ('edge') or the whole line ('move'), kept between its neighbours and at least MIN_LINE long. Never reorders. */
+const TOUCH = 0.005; // lines closer than this share a boundary
+
+/** The line moved to [start, end], its word times scaled with it. */
+function rescale(l: LyricLine, start: number, end: number): LyricLine {
+  if (start === l.start && end === l.end) return l;
+  const k = l.end > l.start ? (end - start) / (l.end - l.start) : 1;
+  const moved: LyricLine = { ...l, start, end };
+  if (l.words) moved.words = l.words.map((w) => ({ ...w, start: start + (w.start - l.start) * k, end: start + (w.end - l.start) * k }));
+  return moved;
+}
+
+/**
+ * Drags a line's edge(s) ('edge') or the whole line ('move'). A neighbour that touches the line shares the boundary and follows it
+ * (and keeps MIN_LINE); a neighbour with a gap stops the drag at its edge. Never reorders. Word times move with their line.
+ */
 export function retimeLine(lines: LyricLine[], id: string, patch: { start?: number; end?: number }, mode: 'edge' | 'move'): LyricLine[] {
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0) return lines;
-  const l = lines[i];
-  const lo = i > 0 ? lines[i - 1].end : 0;
-  const hi = i < lines.length - 1 ? lines[i + 1].start : Infinity;
+  const l = lines[i], prev = lines[i - 1], next = lines[i + 1];
+  const pTouch = !!prev && l.start - prev.end <= TOUCH, nTouch = !!next && next.start - l.end <= TOUCH;
+  const lo = prev ? (pTouch ? prev.start + MIN_LINE : prev.end) : 0;
+  const hi = next ? (nTouch ? next.end - MIN_LINE : next.start) : Infinity;
   let start = l.start, end = l.end;
   if (mode === 'move') {
     const len = l.end - l.start;
@@ -59,7 +74,12 @@ export function retimeLine(lines: LyricLine[], id: string, patch: { start?: numb
     if (patch.end !== undefined) end = Math.max(Math.min(patch.end, hi), start + MIN_LINE);
   }
   if (start === l.start && end === l.end) return lines;
-  return lines.map((x, k) => (k === i ? { ...x, start, end } : x));
+  return lines.map((x, k) => {
+    if (k === i) return rescale(x, start, end);
+    if (k === i - 1 && pTouch) return rescale(x, x.start, start);
+    if (k === i + 1 && nTouch) return rescale(x, end, x.end);
+    return x;
+  });
 }
 
 export function setLineText(lines: LyricLine[], id: string, text: string): LyricLine[] {

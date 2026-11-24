@@ -31,6 +31,13 @@ export function parseClock(text: string): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
+/** The new start for a start-time field, or null when the text is unchanged, unparsable or the same time (so focus and blur alone record nothing). */
+export function startTimeCommit(draft: string, start: number): number | null {
+  if (draft === formatClock(start)) return null;
+  const t = parseClock(draft);
+  return t === null || t === start ? null : t;
+}
+
 /** One labelled undo step per call (a fresh gesture key stops quick edits from merging into one step). */
 export function runLyricsEdit(fn: (p: Project) => Project, label: string): void {
   useStore.getState().updateProject(fn, { label, key: newGestureKey() });
