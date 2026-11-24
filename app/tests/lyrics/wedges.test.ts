@@ -87,3 +87,16 @@ describe('faceShift', () => {
     }
   });
 });
+
+describe('position in the string does not change a letter', () => {
+  // earcut on near-degenerate font points can triangulate a shifted copy differently, which showed as a ragged L at the end of FGML
+  it('triangle count of a string is the sum of its letters, per layer', () => {
+    for (const q of [0.5, 1]) {
+      const layers = blendPreset(gold, q).layers;
+      const count = (t: string) => textLayers(font, t, layers).map((g) => g.attributes.position.count);
+      const parts = [...'FGML'].map(count);
+      const whole = count('FGML');
+      whole.forEach((n, i) => expect(n).toBe(parts.reduce((a, p) => a + p[i], 0)));
+    }
+  });
+});
