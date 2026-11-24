@@ -67,7 +67,7 @@ describe('lyrics style block', () => {
   it('round trips a full style through save and load', () => {
     const p: Project = {
       ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain',
-      lyrics: { ...defaultProject.lyrics, style: { presetId: 'candy', intensity: 0.6, preset: PRESETS.candy, tweaks: { depth: 1.2, glow: 0.8 }, font: 'anton' } },
+      lyrics: { ...defaultProject.lyrics, style: { presetId: 'candy', intensity: 0.6, preset: PRESETS.candy, tweaks: { depth: 1.2, glow: 0.8 }, font: 'bungee' } },
     };
     expect(roundTrip(p).lyrics.style).toEqual(p.lyrics.style);
   });
@@ -93,5 +93,12 @@ describe('lyrics style block', () => {
     const tweaks = JSON.parse('{"depth": 99, "evil": 1, "glow": "x", "light": 0.1, "__proto__": {"bevel": 1.4}}');
     expect(styleOf({ tweaks }).tweaks).toEqual({ depth: 1.5, light: 0.5 });
     expect(styleOf({ tweaks: [1, 2] }).tweaks).toEqual({});
+  });
+});
+
+describe('a saved font that the look cannot use', () => {
+  it('loads as the look default', () => {
+    expect(sane({ kind: 'lyrics', lyrics: { lines: [], style: { presetId: 'gold', font: 'anton' } } }).lyrics.style.font).toBeNull();
+    expect(sane({ kind: 'lyrics', lyrics: { lines: [], style: { presetId: 'fire', font: 'anton' } } }).lyrics.style.font).toBe('anton');
   });
 });

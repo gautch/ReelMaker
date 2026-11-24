@@ -31,7 +31,8 @@ describe('activeRows', () => {
 });
 
 function fakes() {
-  const renderers: { draw: ReturnType<typeof vi.fn>; configure: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[] = [];
+  const renderers: { draw: ReturnType<typeof vi.fn>; configure: ReturnType<typeof vi.fn>; prebuild: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[] = [];
+  let failCreate = false;
   const loads: string[] = [];
   const errors: string[] = [];
   let failNext = false;
@@ -45,7 +46,8 @@ function fakes() {
       return { id } as unknown as Font;
     },
     createRenderer: () => {
-      const r = { draw: vi.fn(), configure: vi.fn(), dispose: vi.fn(), canvas: { tag: 'canvas' } };
+      if (failCreate) throw new Error('no webgl');
+      const r = { draw: vi.fn(), configure: vi.fn(), prebuild: vi.fn(), dispose: vi.fn(), canvas: { tag: 'canvas' } };
       renderers.push(r);
       return r as unknown as TextRenderer;
     },
@@ -56,6 +58,7 @@ function fakes() {
     holdFonts: () => { gate = new Promise<void>((r) => { release = r; }); },
     releaseFonts: () => { release?.(); gate = null; },
     failNextFont: () => { failNext = true; },
+    failCreate: () => { failCreate = true; },
   };
 }
 
@@ -168,6 +171,53 @@ describe('createLyricsLayer', () => {
     s.f.failNextFont();
     await s.layer.prepare();
     expect(() => { s.draw(); s.draw(); }).not.toThrow();
+    expect(s.f.errors).toHaveLength(1);
+    expect(s.ctx.drawImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('createLyricsLayer: building ahead and failures', () => {
+  const two = [ln('a', 2, 5, 'Hello world'), ln('b', 6, 9, 'Next line here')];
+
+  it('builds the next line ahead of its start, once, and not when it is far away', async () => {
+    const s = setup(project(two, { intensity: 0.4 }));
+    await s.layer.prepare();
+    s.setTime(3); // line b starts in 3 s: too far
+    s.draw();
+    expect(s.f.renderers[0].prebuild).not.toHaveBeenCalled();
+    s.setTime(5.2); // 0.8 s before b
+    s.draw();
+    s.draw();
+    expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(1);
+    expect(s.f.renderers[0].prebuild).toHaveBeenCalledWith(['Next line here'], 0.4);
+  });
+
+  it('builds again for the following line and after the look changes, never for a Reel project or past the last line', async () => {
+    const s = setup(project(two));
+    await s.layer.prepare();
+    s.setTime(5.5);
+    s.draw();
+    s.setTime(8.9);
+    s.draw(); // inside b, no next line
+    expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(1);
+    s.setProject(project(two, { presetId: 'fire' }));
+    await s.layer.prepare();
+    s.setTime(5.5);
+    s.draw();
+    expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(2);
+    const reel = setup(project(two, {}, 'reel'));
+    await reel.layer.prepare();
+    reel.setTime(5.5);
+    reel.draw();
+    expect(reel.f.renderers).toHaveLength(0);
+  });
+
+  it('a renderer that cannot be created is reported once and not retried every frame', async () => {
+    const s = setup(project(lines));
+    s.f.failCreate();
+    await s.layer.prepare();
+    for (let i = 0; i < 10; i++) s.draw();
+    await new Promise((r) => setTimeout(r, 0));
     expect(s.f.errors).toHaveLength(1);
     expect(s.ctx.drawImage).not.toHaveBeenCalled();
   });

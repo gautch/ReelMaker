@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import './panels.css';
-import { FONT_IDS, FONT_LABELS } from '../../lyrics/fonts';
+import { FONT_LABELS } from '../../lyrics/fonts';
 import { isDefaultLook, roleColour, type Role } from '../../lyrics/look';
-import { PRESETS, PRESET_IDS } from '../../lyrics/presets';
+import { PRESETS, PRESET_IDS, fontsFor } from '../../lyrics/presets';
 import type { TweakId } from '../../model/lyrics';
 import { useStore } from '../../state/store';
 import { RailSlider } from '../controls/RailSlider';
@@ -40,7 +40,7 @@ export function TextStylePanel() {
         <label className="field">Font
           <select value={style.font ?? ''} onChange={(e) => runLyricsEdit((p) => setFont(p, (e.target.value || null) as never), 'Changed font')}>
             <option value="">Preset default</option>
-            {FONT_IDS.map((f) => <option key={f} value={f}>{FONT_LABELS[f]}</option>)}
+            {fontsFor(style.presetId).map((f) => <option key={f} value={f}>{FONT_LABELS[f]}</option>)}
           </select>
         </label>
       </div>

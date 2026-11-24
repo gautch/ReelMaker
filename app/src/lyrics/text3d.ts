@@ -13,6 +13,8 @@ export interface TextRenderer {
   canvas: OffscreenCanvas;
   /** Draws the rows (see wrapRows) at an intensity from 0 to 1; no rows clears the canvas. */
   draw(rows: string[], intensity: number, t: number): void;
+  /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
+  prebuild(rows: string[], intensity: number): void;
   /** Switches the font and look without creating a new WebGL context. */
   configure(font: Font, preset: Preset): void;
   dispose(): void;
@@ -135,13 +137,18 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     return s;
   };
 
-  function rebuild(rows: string[], q: number) {
+  function geometryFor(rows: string[], q: number): { cacheKey: string; geos: THREE.BufferGeometry[] } {
     const cacheKey = `${fontVersion}|${q}|${sigFor(q)}|${rows.join('\n')}`;
     let geos = geoCache.get(cacheKey);
     if (!geos) {
       geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew);
       geoCache.set(cacheKey, geos, [cacheKey, lastKey]); // the geometry on screen is never evicted
     }
+    return { cacheKey, geos };
+  }
+
+  function rebuild(rows: string[], q: number) {
+    const { cacheKey, geos } = geometryFor(rows, q);
     if (cacheKey !== lastKey) {
       lastKey = cacheKey;
       meshes.forEach((m) => group.remove(m));
@@ -161,6 +168,9 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
 
   return {
     canvas,
+    prebuild(rows, intensity) {
+      if (rows.length) geometryFor(rows, quantizeIntensity(intensity));
+    },
     configure(f, p) {
       if (f !== font) { font = f; fontVersion++; }
       preset = p;

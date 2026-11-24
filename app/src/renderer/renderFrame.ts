@@ -28,6 +28,10 @@ export function renderFrame(ctx: Ctx2D, width: number, height: number, fs: Frame
     ctx.fillRect(0, 0, width, height);
   }
   ctx.globalAlpha = 1;
-  lyricLayer?.draw(ctx, width, height);
+  if (lyricLayer) {
+    ctx.globalAlpha = 1 - Math.min(1, Math.max(0, fs.blank ?? 0)); // a Blank marker hides the lyrics like the rest of the layout
+    lyricLayer.draw(ctx, width, height);
+    ctx.globalAlpha = 1;
+  }
   executeCommands(ctx, layoutCmds);
 }

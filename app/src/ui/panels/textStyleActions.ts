@@ -1,6 +1,6 @@
 import type { FontId } from '../../lyrics/blend';
-import { setRoleColour, TWEAK_RANGE, type Role } from '../../lyrics/look';
-import { PRESETS, type PresetId } from '../../lyrics/presets';
+import { ROLE_LAYERS, setRoleColour, TWEAK_RANGE, type Role } from '../../lyrics/look';
+import { BLOCKED_FONTS, PRESETS, type PresetId } from '../../lyrics/presets';
 import type { LyricsStyle, TweakId } from '../../model/lyrics';
 import { defaultStyle } from '../../model/lyrics';
 import type { Project } from '../../model/types';
@@ -21,14 +21,20 @@ export function setIntensity(p: Project, v: number): Project {
 }
 
 export function setFont(p: Project, font: FontId | null): Project {
-  return font === p.lyrics.style.font ? p : withStyle(p, { ...p.lyrics.style, font });
+  if (font === p.lyrics.style.font || (font && BLOCKED_FONTS[p.lyrics.style.presetId]?.includes(font))) return p;
+  return withStyle(p, { ...p.lyrics.style, font });
 }
 
 /** Recolours a role. The first edit copies the shipped look into the project (so later changes to the shipped look never alter this project). */
 export function setRole(p: Project, role: Role, hex: string): Project {
   const s = p.lyrics.style;
-  const base = s.preset ?? PRESETS[s.presetId];
-  const next = setRoleColour(base, role, hex);
+  const shipped = PRESETS[s.presetId];
+  const base = s.preset ?? shipped;
+  // The role's layers are always derived from the shipped look, never from the previous edit: lightness steps are clamped, so
+  // chaining picks (a drag through black or white) would flatten the gradient for good.
+  const fresh = setRoleColour(shipped, role, hex);
+  const take = (from: typeof base.simple, to: typeof base.simple) => ({ ...to, layers: to.layers.map((l, i) => (ROLE_LAYERS[role].includes(i) ? from.layers[i] : l)) });
+  const next = { ...base, simple: take(fresh.simple, base.simple), extreme: take(fresh.extreme, base.extreme) };
   return JSON.stringify(next) === JSON.stringify(base) ? p : withStyle(p, { ...s, preset: next });
 }
 

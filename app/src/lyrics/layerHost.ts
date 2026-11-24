@@ -29,6 +29,9 @@ export interface LyricsLayer extends LyricLayer {
   dispose(): void;
 }
 
+/** How long before a line starts the host builds its geometry, so the build happens while the previous line is still showing. */
+const PREBUILD_AHEAD = 1;
+
 const realDeps: LyricsLayerDeps = { loadFont, createRenderer: createTextRenderer };
 
 /**
@@ -41,6 +44,8 @@ export function createLyricsLayer(opts: {
   const deps: LyricsLayerDeps = { ...realDeps, ...opts.deps };
   let renderer: TextRenderer | null = null;
   let appliedKey = '';
+  let looks = 0; // counts applied looks, so a new look builds the next line again
+  let prebuilt = '';
   let failedKey = '';
   let pending: Promise<void> | null = null;
   let disposed = false;
@@ -61,17 +66,20 @@ export function createLyricsLayer(opts: {
     if (disposed || pending) return;
     const { key, preset } = wanted(p);
     if (key === appliedKey || key === failedKey) return;
+    const fail = (message: string) => { failedKey = key; deps.onError?.(message); };
     pending = deps.loadFont(preset.font).then(
       (font) => {
         if (disposed) return;
-        if (renderer) renderer.configure(font, preset);
-        else renderer = deps.createRenderer({ width: opts.size.width, height: opts.size.height, font, preset });
-        appliedKey = key;
+        try {
+          if (renderer) renderer.configure(font, preset);
+          else renderer = deps.createRenderer({ width: opts.size.width, height: opts.size.height, font, preset });
+          appliedKey = key;
+          looks++;
+        } catch {
+          fail('Could not start the 3D lyric text.'); // reported once; not retried every frame
+        }
       },
-      () => {
-        failedKey = key;
-        deps.onError?.('Could not load the lyric font.');
-      },
+      () => fail('Could not load the lyric font.'),
     ).finally(() => { pending = null; });
   };
 
@@ -81,9 +89,20 @@ export function createLyricsLayer(opts: {
       if (disposed || p.kind !== 'lyrics') return;
       sync(p);
       if (!renderer) return;
-      const rows = activeRows(p, opts.getTime(), opts.ratio);
+      const t = opts.getTime();
+      // Build the next line's geometry while the current one is still showing, so a line change does not freeze the preview.
+      const next = p.lyrics.lines.find((l) => l.start > t);
+      if (next && next.start - t <= PREBUILD_AHEAD) {
+        const mark = `${next.id}|${looks}|${p.lyrics.style.intensity}`;
+        if (mark !== prebuilt) {
+          prebuilt = mark;
+          const nextRows = wrapRows(next.text, ROW_CHARS[opts.ratio]);
+          if (nextRows.length) renderer.prebuild(nextRows, p.lyrics.style.intensity);
+        }
+      }
+      const rows = activeRows(p, t, opts.ratio);
       if (!rows.length) return;
-      renderer.draw(rows, p.lyrics.style.intensity, opts.getTime());
+      renderer.draw(rows, p.lyrics.style.intensity, t);
       drawTextLayer(ctx, renderer.canvas, w, h);
     },
     async prepare() {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useStore } from '../src/state/store';
 import { defaultProject, type Project } from '../src/model/types';
 import { defaultStyle, type LyricsStyle } from '../src/model/lyrics';
-import { PRESETS } from '../src/lyrics/presets';
+import { PRESETS, fontsFor } from '../src/lyrics/presets';
 import { setRoleColour } from '../src/lyrics/look';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { runLyricsDrag, runLyricsEdit } from '../src/ui/panels/lyricsActions';
@@ -123,5 +123,32 @@ describe('runLyricsDrag', () => {
       useStore.getState().undo();
       expect(useStore.getState().project.lyrics.style.intensity).toBe(0);
     } finally { spy.mockRestore(); }
+  });
+});
+
+describe('setRole through extreme colours', () => {
+  it('dragging a colour through black and white ends where a single pick would', () => {
+    for (const id of ['gold', 'candy'] as const) {
+      const direct = setRole(withStyle({ presetId: id }), 'face', '#f6c850');
+      let p = withStyle({ presetId: id });
+      for (const hex of ['#604020', '#000000', '#604020', '#ffffff', '#10a0ff', '#f6c850']) p = setRole(p, 'face', hex);
+      expect(styleOf(p).preset).toEqual(styleOf(direct).preset);
+    }
+  });
+  it('keeps the other roles as they were while one role is dragged', () => {
+    let p = setRole(withStyle(), 'body', '#0000ff');
+    const body = styleOf(p).preset!.simple.layers[3];
+    for (const hex of ['#000000', '#ffffff', '#ff00ff']) p = setRole(p, 'face', hex);
+    expect(styleOf(p).preset!.simple.layers[3]).toEqual(body);
+  });
+});
+
+describe('fonts a look cannot use', () => {
+  it('setFont refuses a blocked face and offers the rest', () => {
+    const p = withStyle({ presetId: 'gold' });
+    expect(setFont(p, 'anton')).toBe(p);
+    expect(styleOf(setFont(p, 'lilita')).font).toBe('lilita');
+    expect(fontsFor('gold')).toEqual(['bowlby', 'lilita', 'bungee']);
+    expect(fontsFor('fire')).toEqual(['bowlby', 'lilita', 'anton', 'bungee']);
   });
 });

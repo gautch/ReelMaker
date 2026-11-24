@@ -13,7 +13,7 @@ import {
 import { reseedLineIds, defaultStyle, type LyricLine, type LyricWord, type LyricsData, type LyricsStyle, type TweakId } from '../model/lyrics';
 import { FONT_IDS } from '../lyrics/fontIds';
 import { validatePreset } from '../lyrics/presetCheck';
-import { PRESET_IDS } from '../lyrics/presets';
+import { BLOCKED_FONTS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -190,12 +190,14 @@ function lyricsStyle(v: unknown): LyricsStyle {
     const t = get(rawTweaks, id);
     if (typeof t === 'number' && Number.isFinite(t)) tweaks[id] = Math.min(1.5, Math.max(0.5, t));
   }
+  const presetId = oneOf(get(v, 'presetId'), PRESET_IDS, defaultStyle.presetId);
+  const font = oneOf(get(v, 'font'), FONT_IDS, undefined) ?? null;
   return {
-    presetId: oneOf(get(v, 'presetId'), PRESET_IDS, defaultStyle.presetId),
+    presetId,
     intensity: num(get(v, 'intensity'), 0, 1, defaultStyle.intensity),
     preset: validatePreset(get(v, 'preset')),
     tweaks,
-    font: oneOf(get(v, 'font'), FONT_IDS, undefined) ?? null,
+    font: font && BLOCKED_FONTS[presetId]?.includes(font) ? null : font,
   };
 }
 

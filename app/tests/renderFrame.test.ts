@@ -38,3 +38,25 @@ describe('renderFrame lyric layer', () => {
     expect(layout).toBeGreaterThan(lyric);
   });
 });
+
+describe('renderFrame lyric layer and the Blank marker', () => {
+  const alphaAtLyric = (blank: number | undefined) => {
+    let alpha = -1;
+    const state = { alpha: 1 };
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (_t, k: string) => (k === 'globalAlpha' ? state.alpha : () => undefined),
+      set: (_t, k: string, v) => { if (k === 'globalAlpha') state.alpha = v as number; return true; },
+    }) as unknown as Ctx2D;
+    renderFrame(ctx, 100, 50, { ...fs, blank } as FrameState, [], cmds, { draw: () => { alpha = state.alpha; } });
+    return { alpha, after: state.alpha };
+  };
+  it('draws the layer at full opacity normally and fades it out with a Blank marker', () => {
+    expect(alphaAtLyric(0).alpha).toBe(1);
+    expect(alphaAtLyric(undefined).alpha).toBe(1);
+    expect(alphaAtLyric(1).alpha).toBe(0);
+    expect(alphaAtLyric(0.25).alpha).toBeCloseTo(0.75);
+  });
+  it('restores the opacity for the layout commands afterwards', () => {
+    expect(alphaAtLyric(1).after).toBe(1);
+  });
+});
