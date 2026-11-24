@@ -4,7 +4,7 @@ const L = (off: number, zf: number, d: number, bevT: number, bevS: number, mat: 
 
 // Ported from Docs/lyrics-prototype/main.js PRESETS.candy. Sparkle points are not drawn yet (later pass).
 export const candy: Preset = {
-  label: 'Candy', font: 'lilita', skew: 0, text: 'Unicorn', points: 'float', pointColor: '#ffffff',
+  label: 'Candy', font: 'lilita', skew: 0, text: 'Unicorn', points: 'float', pointColor: '#ffffff', streakColor: '#9ec1ff',
   bg: { inner: '#ff5bd0', outer: '#e3139a', speckle: false },
   simple: {
     fx: { bloom: 0.03, env: 0.3, streak: 0, points: 0.0, key: 1.2 },

@@ -49,3 +49,20 @@ describe('validatePreset', () => {
     expect(v.skew).toBe(0.5);
   });
 });
+
+describe('streakColor', () => {
+  it('is warm gold for Gold and pale blue for the rest', () => {
+    expect(PRESETS.gold.streakColor).toBe('#ffd98a');
+    for (const id of ['candy', 'fire', 'chrome'] as const) expect(PRESETS[id].streakColor).toBe('#9ec1ff');
+  });
+  it('validatePreset keeps it, fills a missing one from the default and rejects a bad one', () => {
+    expect(validatePreset(clone(PRESETS.fire))).toEqual(PRESETS.fire);
+    const missing = clone(PRESETS.gold) as unknown as Record<string, unknown>;
+    delete missing.streakColor;
+    expect(validatePreset(missing, { streakColor: '#123456' })!.streakColor).toBe('#123456');
+    expect(validatePreset(missing)!.streakColor).toBe('#9ec1ff');
+    const bad = clone(PRESETS.gold) as unknown as Record<string, unknown>;
+    bad.streakColor = 'blue';
+    expect(validatePreset(bad)).toBeNull();
+  });
+});

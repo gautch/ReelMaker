@@ -45,18 +45,20 @@ function params(v: unknown): PresetParams | null {
   return layers.every((l): l is Layer => l !== null) ? { fx: f, layers } : null;
 }
 
-export function validatePreset(v: unknown): Preset | null {
+export function validatePreset(v: unknown, defaults?: { streakColor?: string }): Preset | null {
   if (!isObj(v)) return null;
   const font = get(v, 'font'), label = get(v, 'label'), text = get(v, 'text');
   const skew = num(get(v, 'skew'), -0.5, 0.5);
   const points = get(v, 'points'), pointColor = hex(get(v, 'pointColor'));
+  const streakRaw = get(v, 'streakColor');
+  const streakColor = streakRaw === undefined ? (defaults?.streakColor ?? '#9ec1ff') : hex(streakRaw); // old saved copies have none
   const bg = get(v, 'bg');
   const inner = hex(get(bg, 'inner')), outer = hex(get(bg, 'outer')), speckle = get(bg, 'speckle');
   const simple = params(get(v, 'simple')), extreme = params(get(v, 'extreme'));
   if (!FONT_IDS.includes(font as never) || typeof label !== 'string' || typeof text !== 'string' || skew === null || !POINTS.includes(points as never)) return null;
-  if (!pointColor || !inner || !outer || typeof speckle !== 'boolean' || !simple || !extreme) return null;
+  if (!pointColor || !streakColor || !inner || !outer || typeof speckle !== 'boolean' || !simple || !extreme) return null;
   return {
-    label: label.slice(0, 40), font: font as Preset['font'], skew, text: text.slice(0, 60), points: points as Preset['points'], pointColor,
+    label: label.slice(0, 40), font: font as Preset['font'], skew, text: text.slice(0, 60), points: points as Preset['points'], pointColor, streakColor,
     bg: { inner, outer, speckle }, simple, extreme,
   };
 }

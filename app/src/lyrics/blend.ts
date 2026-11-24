@@ -43,6 +43,7 @@ export interface Preset {
   text: string;
   points: 'twinkle' | 'float' | 'rise' | 'streak';
   pointColor: string;
+  streakColor: string;
   bg: { inner: string; outer: string; speckle: boolean };
   simple: PresetParams;
   extreme: PresetParams;

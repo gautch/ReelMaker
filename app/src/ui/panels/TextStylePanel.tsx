@@ -9,7 +9,7 @@ import { RailSlider } from '../controls/RailSlider';
 import { runLyricsDrag, runLyricsEdit } from './lyricsActions';
 import { resetLook, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
 
-const ROLES: { id: Role; label: string }[] = [{ id: 'face', label: 'Face' }, { id: 'rim', label: 'Rim' }, { id: 'body', label: 'Body' }];
+const ROLES: { id: Role; label: string }[] = [{ id: 'face', label: 'Face' }, { id: 'rim', label: 'Rim' }, { id: 'body', label: 'Body' }, { id: 'glow', label: 'Glow' }];
 const TWEAKS: { id: TweakId; label: string }[] = [
   { id: 'depth', label: 'Depth' }, { id: 'bevel', label: 'Bevel' }, { id: 'glow', label: 'Glow' }, { id: 'light', label: 'Light' }, { id: 'gloss', label: 'Gloss' },
 ];

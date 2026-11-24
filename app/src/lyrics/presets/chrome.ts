@@ -4,7 +4,7 @@ const L = (off: number, zf: number, d: number, bevT: number, bevS: number, mat: 
 
 // Ported from Docs/lyrics-prototype/main.js PRESETS.chrome. Streaks and points are not drawn yet (later pass).
 export const chrome: Preset = {
-  label: 'Chrome', font: 'bungee', skew: 0.22, text: 'FURIOUS', points: 'streak', pointColor: '#ffae55',
+  label: 'Chrome', font: 'bungee', skew: 0.22, text: 'FURIOUS', points: 'streak', pointColor: '#ffae55', streakColor: '#9ec1ff',
   bg: { inner: '#1a1430', outer: '#020206', speckle: false },
   simple: {
     fx: { bloom: 0.06, env: 1.0, streak: 0.0, points: 0.0, key: 1.0 },

@@ -93,3 +93,28 @@ describe('isDefaultLook', () => {
     expect(isDefaultLook({ ...defaultStyle, preset: gold })).toBe(false);
   });
 });
+
+describe('Glow role and tweak', () => {
+  it('setRoleColour glow sets only the point and streak colours and does not mutate', () => {
+    const before = JSON.stringify(gold);
+    const p = setRoleColour(gold, 'glow', '#ff0000');
+    expect(p.pointColor).toBe('#ff0000');
+    expect(p.streakColor).toBe('#ff0000');
+    expect(p.simple).toEqual(gold.simple);
+    expect(p.extreme).toEqual(gold.extreme);
+    expect(JSON.stringify(gold)).toBe(before);
+    expect(roleColour(p, 'glow')).toBe('#ff0000');
+    expect(roleColour(gold, 'glow')).toBe(gold.pointColor);
+  });
+  it('the Glow tweak scales bloom and streak, and nothing else', () => {
+    const up = applyTweaks(gold, { glow: 1.5 });
+    for (const state of ['simple', 'extreme'] as const) {
+      expect(up[state].fx.bloom).toBeCloseTo(Math.min(1, gold[state].fx.bloom * 1.5));
+      expect(up[state].fx.streak).toBeCloseTo(Math.min(2, gold[state].fx.streak * 1.5));
+      expect(up[state].fx.points).toBe(gold[state].fx.points);
+      expect(up[state].layers).toEqual(gold[state].layers);
+    }
+    expect(applyTweaks(gold, { glow: 0.5 }).extreme.fx.streak).toBeCloseTo(gold.extreme.fx.streak * 0.5);
+    expect(applyTweaks(gold, { depth: 1.5 }).extreme.fx.streak).toBe(gold.extreme.fx.streak);
+  });
+});

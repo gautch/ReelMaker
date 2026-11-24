@@ -30,6 +30,10 @@ export function setRole(p: Project, role: Role, hex: string): Project {
   const s = p.lyrics.style;
   const shipped = PRESETS[s.presetId];
   const base = s.preset ?? shipped;
+  if (role === 'glow') {
+    const glow = setRoleColour(base, 'glow', hex);
+    return glow.pointColor === base.pointColor && glow.streakColor === base.streakColor ? p : withStyle(p, { ...s, preset: glow });
+  }
   // The role's layers are always derived from the shipped look, never from the previous edit: lightness steps are clamped, so
   // chaining picks (a drag through black or white) would flatten the gradient for good.
   const fresh = setRoleColour(shipped, role, hex);

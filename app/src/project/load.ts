@@ -13,7 +13,7 @@ import {
 import { reseedLineIds, defaultStyle, type LyricLine, type LyricWord, type LyricsData, type LyricsStyle, type TweakId } from '../model/lyrics';
 import { FONT_IDS } from '../lyrics/fontIds';
 import { validatePreset } from '../lyrics/presetCheck';
-import { BLOCKED_FONTS, PRESET_IDS } from '../lyrics/presets';
+import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -195,7 +195,7 @@ function lyricsStyle(v: unknown): LyricsStyle {
   return {
     presetId,
     intensity: num(get(v, 'intensity'), 0, 1, defaultStyle.intensity),
-    preset: validatePreset(get(v, 'preset')),
+    preset: validatePreset(get(v, 'preset'), { streakColor: PRESETS[presetId].streakColor }),
     tweaks,
     font: font && BLOCKED_FONTS[presetId]?.includes(font) ? null : font,
   };
