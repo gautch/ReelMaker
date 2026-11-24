@@ -5,6 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
+import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, pointSize } from './extras';
 import { fitDistance } from './fit';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
@@ -26,12 +27,14 @@ interface Uniforms {
   uBot: { value: THREE.Color };
   uYmin: { value: number };
   uYmax: { value: number };
+  uFire: { value: number };
+  uTime: { value: number };
 }
 
 type GradientMaterial = THREE.MeshPhysicalMaterial & { userData: { u: Uniforms } };
 
 // Physical material with a vertical three-stop colour gradient painted over the base colour.
-function makeMaterial(): GradientMaterial {
+function makeMaterial(uTime: { value: number }): GradientMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.3 }) as GradientMaterial;
   const u: Uniforms = {
     uTop: { value: new THREE.Color() },
@@ -39,6 +42,8 @@ function makeMaterial(): GradientMaterial {
     uBot: { value: new THREE.Color() },
     uYmin: { value: -0.5 },
     uYmax: { value: 0.5 },
+    uFire: { value: 0 },
+    uTime,
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
@@ -47,11 +52,26 @@ function makeMaterial(): GradientMaterial {
       .replace('#include <common>', '#include <common>\nvarying vec3 vP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax; uniform float uFire; uniform float uTime;
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+7.1; a*=.5; } return s; }`)
       .replace(
         '#include <color_fragment>',
         '#include <color_fragment>\nfloat gs = clamp((vP.y - uYmin) / (uYmax - uYmin), 0., 1.);\ndiffuseColor.rgb = gs < 0.5 ? mix(uBot, uMid, gs * 2.0) : mix(uMid, uTop, (gs - 0.5) * 2.0);',
-      );
+      )
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uFire > 0.001) {
+  float s = 1. - clamp((vP.y - uYmin) / (uYmax - uYmin), 0., 1.);
+  float n  = fbm(vP.xy * 2.4 + vec2(uTime * 0.12, -uTime * 0.7));
+  float n2 = fbm(vP.xy * 6.0 + vec2(-uTime * 0.2, -uTime * 1.5));
+  float hh = clamp(n * 0.8 + n2 * 0.4 + s * 0.3 - 0.32, 0., 1.);
+  vec3 r = mix(vec3(0.04,0.0,0.0), vec3(1.0,0.12,0.0), smoothstep(0.25,0.5,hh));
+  r = mix(r, vec3(1.0,0.6,0.04), smoothstep(0.5,0.72,hh));
+  r = mix(r, vec3(1.0,0.95,0.55), smoothstep(0.78,1.0,hh));
+  totalEmissiveRadiance += r * uFire;
+}`);
   };
   return m;
 }
@@ -85,6 +105,55 @@ function makeEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
     }
   });
   return tex;
+}
+
+
+// The prototype's sprite textures (starTexture, streakTexture), drawn on an OffscreenCanvas.
+function canvasTexture(w: number, h: number, paint: (g: OffscreenCanvasRenderingContext2D) => void): THREE.Texture {
+  const c = new OffscreenCanvas(w, h);
+  paint(c.getContext('2d') as OffscreenCanvasRenderingContext2D);
+  const t = new THREE.CanvasTexture(c as unknown as HTMLCanvasElement); // three accepts an OffscreenCanvas; its type does not say so
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function starTexture(): THREE.Texture {
+  return canvasTexture(128, 128, (g) => {
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(255,255,255,1)');
+    rg.addColorStop(0.15, 'rgba(255,255,255,.85)');
+    rg.addColorStop(0.4, 'rgba(255,255,255,.18)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 128, 128);
+    g.globalCompositeOperation = 'lighter';
+    for (const [w, h] of [[128, 5], [5, 128]]) {
+      const lg = g.createLinearGradient(0, 0, w > h ? 128 : 0, w > h ? 0 : 128);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.5, 'rgba(255,255,255,.95)');
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lg;
+      g.fillRect(64 - w / 2, 64 - h / 2, w, h);
+    }
+  });
+}
+
+function streakTexture(): THREE.Texture {
+  return canvasTexture(512, 64, (g) => {
+    const lg = g.createLinearGradient(0, 0, 512, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, 'rgba(255,255,255,1)');
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, 512, 64);
+    g.globalCompositeOperation = 'destination-in';
+    const vg = g.createLinearGradient(0, 0, 0, 64);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.5, 'rgba(0,0,0,1)');
+    vg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, 512, 64);
+  });
 }
 
 const MIN_CACHED = 4; // the geometry in use and a few neighbours; the rest is evicted oldest first
@@ -121,7 +190,26 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  const materials = preset.simple.layers.map(makeMaterial);
+  const timeU = { value: 0 }; // one clock for the Fire flame, shared by the four materials
+  const materials = preset.simple.layers.map(() => makeMaterial(timeU));
+
+  // Sparkle points and the light streak: additive sprites in the scene (not in the swaying text group), sized from the camera view.
+  const starMap = starTexture();
+  const streakMap = streakTexture();
+  const positions = new Float32Array(POINT_COUNT * 3);
+  const pointsGeo = new THREE.BufferGeometry();
+  pointsGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const pointsMat = new THREE.PointsMaterial({ map: starMap, size: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const points = new THREE.Points(pointsGeo, pointsMat);
+  points.frustumCulled = false;
+  points.visible = false;
+  scene.add(points);
+  const streakMat = new THREE.MeshBasicMaterial({ map: streakMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const streakGeo = new THREE.PlaneGeometry(1, 1);
+  const streak = new THREE.Mesh(streakGeo, streakMat);
+  streak.position.z = -0.35;
+  streak.visible = false;
+  scene.add(streak);
   const meshes: THREE.Mesh[] = [];
   const geoCache = new GeoCache<THREE.BufferGeometry[]>(MIN_CACHED, (geos) => geos.forEach((g) => g.dispose()));
   let lastKey = '';
@@ -196,6 +284,27 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         m.clearcoatRoughness = 0.05;
         m.envMapIntensity = cfg.fx.env;
       });
+      timeU.value = t;
+      cfg.layers.forEach((_, i) => { materials[i].userData.u.uFire.value = i === 0 ? cfg.fx.fire ?? 0 : 0; });
+      // The extras follow the camera's view of the text plane, not the current line, so they stay put when the line changes.
+      const viewH = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const layout = extrasLayout({ w: viewH * camera.aspect, h: viewH });
+      const n = pointCount(cfg.fx.points);
+      points.visible = n > 0;
+      if (n > 0) {
+        pointPositions(t, preset.points, n, layout.box, positions);
+        pointsGeo.setDrawRange(0, n);
+        pointsGeo.attributes.position.needsUpdate = true;
+        pointsMat.opacity = pointOpacity(cfg.fx.points);
+        pointsMat.size = pointSize(preset.points, t, layout.k);
+        pointsMat.color.set(preset.pointColor);
+      }
+      streak.visible = cfg.fx.streak > 0.001;
+      if (streak.visible) {
+        streak.scale.set(layout.streak.w, layout.streak.h, 1);
+        streakMat.opacity = Math.min(1, cfg.fx.streak);
+        streakMat.color.set(preset.streakColor);
+      }
       bloom.strength = cfg.fx.bloom;
       key.intensity = cfg.fx.key;
       // Sway is a pure function of t so the same frame always renders the same.
@@ -210,6 +319,12 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     dispose() {
       geoCache.clear();
       materials.forEach((m) => m.dispose());
+      starMap.dispose();
+      streakMap.dispose();
+      pointsGeo.dispose();
+      pointsMat.dispose();
+      streakGeo.dispose();
+      streakMat.dispose();
       (scene.environment as THREE.Texture).dispose();
       bloom.dispose(); // EffectComposer.dispose() does not dispose its passes
       composer.dispose();
