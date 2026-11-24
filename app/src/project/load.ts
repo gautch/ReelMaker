@@ -6,11 +6,11 @@ import { validSourceGrid } from '../media/sourceFps';
 import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
-  LAYOUT_IDS, LYRICS_LAYOUT_IDS, PROJECT_KINDS, TITLE_PLACEMENTS, TWEAK_IDS, WORD_SOURCES, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
+  INTENSITY_CURVES, LAYOUT_IDS, LYRICS_LAYOUT_IDS, PROJECT_KINDS, TITLE_PLACEMENTS, TWEAK_IDS, WORD_SOURCES, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
   REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES, STEM_ID_LIST,
   MARKER_KINDS, POINT_ACTIONS, RANGE_STATES,
 } from './enums';
-import { reseedLineIds, defaultStyle, type LyricLine, type LyricWord, type LyricsData, type LyricsStyle, type TweakId } from '../model/lyrics';
+import { reseedLineIds, reseedRangeIds, defaultStyle, DEFAULT_FADE, MAX_RANGES, type IntensityData, type IntensityRange, type LyricLine, type LyricWord, type LyricsData, type LyricsStyle, type TweakId } from '../model/lyrics';
 import { FONT_IDS } from '../lyrics/fontIds';
 import { validatePreset } from '../lyrics/presetCheck';
 import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../lyrics/presets';
@@ -201,6 +201,34 @@ function lyricsStyle(v: unknown): LyricsStyle {
   };
 }
 
+function lyricsIntensity(v: unknown): IntensityData {
+  const list = get(v, 'ranges');
+  const taken = new Set(Array.isArray(list) ? list.filter(isObj).map((e) => get(e, 'id')).filter(validId) : []);
+  const seen = new Set<string>();
+  let n = 0;
+  const fresh = () => { let id: string; do { id = `i${++n}`; } while (seen.has(id) || taken.has(id)); return id; };
+  const ranges: IntensityRange[] = [];
+  for (const e of Array.isArray(list) ? list : []) {
+    if (ranges.length >= MAX_RANGES) break;
+    const start = get(e, 'start'), end = get(e, 'end'), level = get(e, 'level');
+    if (typeof start !== 'number' || typeof end !== 'number' || typeof level !== 'number' || !Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(level)) continue;
+    if (start < 0 || end <= start) continue;
+    const s = Math.min(start, MAX_T), t = Math.min(end, MAX_T);
+    if (t <= s) continue;
+    const fade = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, x) : DEFAULT_FADE);
+    let fadeIn = fade(get(e, 'fadeIn')), fadeOut = fade(get(e, 'fadeOut'));
+    const room = t - s;
+    if (fadeIn + fadeOut > room) { const k = room / (fadeIn + fadeOut); fadeIn *= k; fadeOut *= k; }
+    const rawId = get(e, 'id');
+    const id = validId(rawId) && !seen.has(rawId) ? rawId : fresh();
+    seen.add(id);
+    ranges.push({ id, start: s, end: t, level: Math.min(1, Math.max(0, level)), fadeIn, fadeOut, curve: oneOf(get(e, 'curve'), INTENSITY_CURVES, 's-curve') });
+  }
+  ranges.sort((a, b) => a.start - b.start);
+  reseedRangeIds(ranges);
+  return { ranges, fromDrops: bool(get(v, 'fromDrops'), false) };
+}
+
 function lyrics(v: unknown): LyricsData {
   const d = defaultProject.lyrics;
   const list = get(v, 'lines');
@@ -221,7 +249,7 @@ function lyrics(v: unknown): LyricsData {
   }
   lines.sort((a, b) => a.start - b.start);
   reseedLineIds(lines);
-  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement), style: lyricsStyle(get(v, 'style')) };
+  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement), style: lyricsStyle(get(v, 'style')), intensity: lyricsIntensity(get(v, 'intensity')) };
 }
 
 export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {

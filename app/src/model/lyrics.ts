@@ -8,10 +8,18 @@ export type TitlePlacement = 'bottom-left' | 'bottom-centre' | 'top' | 'none';
 export type TweakId = 'depth' | 'bevel' | 'glow' | 'light' | 'gloss';
 /** The look of the 3D text. `preset` is the edited copy of the shipped look (null until a colour is edited); `tweaks` are multipliers over it. */
 export interface LyricsStyle { presetId: PresetId; intensity: number; preset: Preset | null; tweaks: Partial<Record<TweakId, number>>; font: FontId | null }
-export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle }
+export type IntensityCurve = 'linear' | 'ease-in' | 'ease-out' | 's-curve' | 'hard';
+/** A stretch of the song that raises the intensity of the lyric lines in it: `level` 0 to 1, fades in seconds inside the range. */
+export interface IntensityRange { id: string; start: number; end: number; level: number; fadeIn: number; fadeOut: number; curve: IntensityCurve }
+export interface IntensityData { ranges: IntensityRange[]; fromDrops: boolean }
+export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle; intensity: IntensityData }
 
 export const defaultStyle: LyricsStyle = { presetId: 'gold', intensity: 0, preset: null, tweaks: {}, font: null };
-export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle };
+export const defaultIntensity: IntensityData = { ranges: [], fromDrops: false };
+export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity };
+
+export const MAX_RANGES = 500;
+export const DEFAULT_FADE = 0.5; // seconds
 
 export const MAX_HOLD = 6; // longest a line stays up when the LRC gives no end
 export const MIN_GAP = 0.05; // room left before the next line by addLine
@@ -23,6 +31,17 @@ let counter = 0;
 export const newLineId = () => `l${++counter}`;
 
 /** After loading, make newLineId() exceed every loaded `l<N>` id (never lowers the counter). */
+let rangeCounter = 0;
+export const newRangeId = () => `i${++rangeCounter}`;
+
+/** After loading, make newRangeId() exceed every loaded `i<N>` id (never lowers the counter). */
+export function reseedRangeIds(ranges: readonly { id: string }[]): void {
+  for (const r of ranges) {
+    const hit = /^i(\d+)$/.exec(r.id);
+    if (hit && Number(hit[1]) <= 1e9) rangeCounter = Math.max(rangeCounter, Number(hit[1]));
+  }
+}
+
 export function reseedLineIds(lines: readonly { id: string }[]): void {
   for (const l of lines) {
     const hit = /^l(\d+)$/.exec(l.id);
