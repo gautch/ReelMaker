@@ -297,3 +297,4 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] A Blank marker fades both lines of a crossover.
 - [ ] Seek the playhead into the middle of a transition in the real preview: the picture is right at once. Export 9:16 and 16:9 and compare a frame at the same time as the preview.
 - [ ] Choosing Instant with Lead-in and Overlap at 0 shows the lines exactly when they used to appear and disappear. A Reel project is unchanged and has no Motion tab.
+- [ ] On a look with a streak (Gold at Extreme, Chrome): the streak now crosses over the letters instead of passing behind them, because the sparkles and streak are drawn in a pass of their own. Tell me whether you want it behind the text again.

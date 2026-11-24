@@ -4,6 +4,7 @@ import {
   transitionIdFor, visibleLines, type Direction, type LineTransform, type MotionId, type MotionSettings,
 } from '../src/lyrics/motion';
 import { activeLine } from '../src/model/lyrics';
+import { BOX } from '../src/lyrics/fit';
 
 const m = (o: Partial<MotionSettings> = {}): MotionSettings => ({ ...defaultMotion, ...o });
 const L = (id: string, start: number, end: number) => ({ id, start, end, text: id });
@@ -200,5 +201,26 @@ describe('intensityTime', () => {
     expect(intensityTime(line, 14.4)).toBeGreaterThan(13.99);
     expect(intensityTime({ start: 5, end: 5 }, 9)).toBe(5);
     expect(intensityTime({ start: 5, end: 3 }, 1)).toBe(5);
+  });
+});
+
+describe('motions without a fade travel clear of the frame', () => {
+  // A line is fitted to 84% x 50% of the frame, so to start or end fully outside it a line must be offset by half the frame plus half its box.
+  const needX = 0.5 + BOX.w / 2, needY = 0.5 + BOX.h / 2;
+  it('Move in and Push start outside the frame on the side they come from', () => {
+    for (const id of ['move-in', 'push'] as MotionId[]) {
+      expect(Math.abs(enterTransform(id, 0, 'left').x)).toBeGreaterThanOrEqual(needX);
+      expect(Math.abs(enterTransform(id, 0, 'right').x)).toBeGreaterThanOrEqual(needX);
+      expect(Math.abs(enterTransform(id, 0, 'up').y)).toBeGreaterThanOrEqual(needY);
+      expect(Math.abs(enterTransform(id, 0, 'down').y)).toBeGreaterThanOrEqual(needY);
+    }
+  });
+  it('Move out and Push end outside the frame on the opposite side', () => {
+    for (const id of ['move-out', 'push'] as MotionId[]) {
+      expect(Math.abs(exitTransform(id, 1, 'left').x)).toBeGreaterThanOrEqual(needX);
+      expect(Math.abs(exitTransform(id, 1, 'right').x)).toBeGreaterThanOrEqual(needX);
+      expect(Math.abs(exitTransform(id, 1, 'up').y)).toBeGreaterThanOrEqual(needY);
+      expect(Math.abs(exitTransform(id, 1, 'down').y)).toBeGreaterThanOrEqual(needY);
+    }
   });
 });

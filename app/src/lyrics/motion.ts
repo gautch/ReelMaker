@@ -1,6 +1,8 @@
 // Line motion as pure maths: which lyric lines are on screen at a time and where each one is. Nothing here reads a clock or a random
 // number, so preview, export and a seek agree. Offsets are fractions of the visible frame at the text plane.
 
+import { BOX } from './fit';
+
 export type MotionId = 'instant' | 'dissolve' | 'move-in' | 'move-out' | 'slide-in' | 'slide-out' | 'push' | 'zoom-through' | 'rise' | 'pop' | 'flip';
 export type Easing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
 export type Direction = 'left' | 'right' | 'up' | 'down';
@@ -57,7 +59,10 @@ export function ease(easing: Easing, x: number): number {
 }
 
 const SIDE: Record<Direction, [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] };
-const TRAVEL = 0.6; // how far a Move, Slide or Push starts from the middle, as a fraction of the frame
+// How far a Move, Slide or Push starts from (or ends at) the middle, per axis. A line fills the box (BOX.w by BOX.h of the frame), so to be
+// fully out of the frame it must travel half the frame plus half its box; a margin covers the sway and the perspective.
+const TRAVEL_X = 0.5 + BOX.w / 2 + 0.1;
+const TRAVEL_Y = 0.5 + BOX.h / 2 + 0.1;
 const tf = (o: Partial<LineTransform>): LineTransform => ({ ...REST, ...o });
 
 // easeOutBack: 0 at 0, a small overshoot above 1, exactly 1 at 1.
@@ -69,8 +74,8 @@ export function enterTransform(id: MotionId, progress: number, direction: Direct
   const p = clamp01(progress), q = 1 - p, [sx, sy] = SIDE[direction];
   switch (id) {
     case 'dissolve': return tf({ opacity: p });
-    case 'move-in': case 'push': return tf({ x: sx * TRAVEL * q, y: sy * TRAVEL * q });
-    case 'slide-in': return tf({ x: sx * TRAVEL * q, y: sy * TRAVEL * q, opacity: p });
+    case 'move-in': case 'push': return tf({ x: sx * TRAVEL_X * q, y: sy * TRAVEL_Y * q });
+    case 'slide-in': return tf({ x: sx * TRAVEL_X * q, y: sy * TRAVEL_Y * q, opacity: p });
     case 'zoom-through': return tf({ scale: 0.4 + 0.6 * p, z: -0.5 * q, opacity: p });
     case 'rise': return tf({ y: -0.25 * q, opacity: p });
     case 'pop': return tf({ scale: Math.max(0, back(p)), opacity: Math.min(1, p * 4) });
@@ -85,8 +90,8 @@ export function exitTransform(id: MotionId, progress: number, direction: Directi
   const p = clamp01(progress), q = 1 - p, [sx, sy] = SIDE[direction];
   switch (id) {
     case 'dissolve': return tf({ opacity: q });
-    case 'move-out': case 'push': return tf({ x: -sx * TRAVEL * p, y: -sy * TRAVEL * p });
-    case 'slide-out': return tf({ x: -sx * TRAVEL * p, y: -sy * TRAVEL * p, opacity: q });
+    case 'move-out': case 'push': return tf({ x: -sx * TRAVEL_X * p, y: -sy * TRAVEL_Y * p });
+    case 'slide-out': return tf({ x: -sx * TRAVEL_X * p, y: -sy * TRAVEL_Y * p, opacity: q });
     case 'zoom-through': return tf({ scale: 1 + 1.5 * p, z: 0.5 * p, opacity: q });
     case 'rise': return tf({ y: 0.25 * p, opacity: q });
     case 'pop': return tf({ scale: q, opacity: q });
