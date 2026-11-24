@@ -54,3 +54,17 @@ export function runLyricsDrag(fn: (p: Project) => Project, label: string): void 
   dragAt = now;
   useStore.getState().updateProject(fn, { label, key: dragKey });
 }
+
+/**
+ * Where Split cuts a line: at the cursor when it sits inside the text, otherwise at the word break nearest the middle (so the button
+ * still works when the field was never clicked). Null when the text has nothing to split at.
+ */
+export function splitIndexFor(text: string, cursor: number | null): number | null {
+  const cuts = (i: number) => text.slice(0, i).trim() !== '' && text.slice(i).trim() !== '';
+  if (cursor !== null && cursor > 0 && cursor < text.length && cuts(cursor)) return cursor;
+  let best: number | null = null;
+  for (let i = 1; i < text.length; i++) {
+    if (/\s/.test(text[i]) && cuts(i) && (best === null || Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2))) best = i;
+  }
+  return best;
+}

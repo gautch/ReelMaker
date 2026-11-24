@@ -6,7 +6,7 @@ import { retimeLine, type LyricLine, type TitlePlacement } from '../../model/lyr
 import { openLrcFile, saveLrcFile } from '../../project/files';
 import { useStore } from '../../state/store';
 import {
-  addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, runLyricsEdit, setPlacement, splitLyricLine, startTimeCommit,
+  addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, runLyricsEdit, setPlacement, splitIndexFor, splitLyricLine, startTimeCommit,
 } from './lyricsActions';
 
 const PLACEMENTS: { id: TitlePlacement; label: string }[] = [
@@ -40,6 +40,12 @@ function Row({ id }: { id: string }) {
     if (t !== null) runLyricsEdit((p) => ({ ...p, lyrics: { ...p.lyrics, lines: retimeLine(p.lyrics.lines, id, { start: t }, 'edge') } }), 'Retimed lyric');
     setTime(null);
   };
+  const doSplit = () => {
+    const current = useStore.getState().project.lyrics.lines.find((l) => l.id === id);
+    const at = current ? splitIndexFor(current.text, field.current?.selectionStart ?? null) : null;
+    if (at === null) { useStore.getState().setNotice('This line has nothing to split: click in the text where it should break.', 'warning'); return; }
+    runLyricsEdit((p) => splitLyricLine(p, id, at), 'Split lyric');
+  };
   return (
     <div className="lyric-row" style={{ display: 'grid', gridTemplateColumns: '84px 1fr', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
       <input type="text" aria-label="Start time" value={time ?? formatClock(line.start)} onFocus={() => setTime(formatClock(line.start))}
@@ -48,7 +54,7 @@ function Row({ id }: { id: string }) {
         onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={endKeys(cancelled)} />
       <span />
       <span className="chips">
-        <button className="chip" onClick={() => runLyricsEdit((p) => splitLyricLine(p, id, field.current?.selectionStart ?? 0), 'Split lyric')}>Split</button>
+        <button className="chip" onClick={doSplit}>Split</button>
         <button className="chip" disabled={isLast} onClick={() => runLyricsEdit((p) => mergeLyricLine(p, id), 'Merged lyrics')}>Merge</button>
         <button className="chip" onClick={() => runLyricsEdit((p) => deleteLyricLine(p, id), 'Deleted lyric')}>Delete</button>
       </span>

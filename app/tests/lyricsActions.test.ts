@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from '../src/state/store';
 import { defaultProject, type Project } from '../src/model/types';
 import { EMPTY_HISTORY } from '../src/state/history';
-import { addLyricLine, startTimeCommit, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine } from '../src/ui/panels/lyricsActions';
+import { addLyricLine, splitIndexFor, startTimeCommit, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine } from '../src/ui/panels/lyricsActions';
 import type { LyricLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
@@ -84,5 +84,29 @@ describe('undo steps', () => {
     useStore.getState().undo();
     useStore.getState().undo();
     expect(useStore.getState().project.lyrics).toEqual(before);
+  });
+});
+
+describe('splitIndexFor', () => {
+  it('uses the cursor when it is inside the text', () => {
+    expect(splitIndexFor('hello world', 5)).toBe(5);
+    expect(splitIndexFor('hello world', 3)).toBe(3);
+  });
+  it('splits at the word break nearest the middle when the cursor is at either end or unknown', () => {
+    expect(splitIndexFor('I just wanna dance all night', 0)).toBe(12); // the space after "wanna" is nearest the middle
+    expect(splitIndexFor('I just wanna dance all night', 28)).toBe(12);
+    expect(splitIndexFor('I just wanna dance all night', null)).toBe(12);
+    expect(splitIndexFor('one two', null)).toBe(3);
+  });
+  it('is null when there is nothing to split at', () => {
+    expect(splitIndexFor('hello', null)).toBeNull();
+    expect(splitIndexFor('hello', 0)).toBeNull();
+    expect(splitIndexFor('   ', null)).toBeNull();
+    expect(splitIndexFor('', null)).toBeNull();
+  });
+  it('the index it gives always splits the line in two', () => {
+    const p = withLines([ln('a', 0, 10, 'I just wanna dance all night')]);
+    const at = splitIndexFor('I just wanna dance all night', null)!;
+    expect(splitLyricLine(p, 'a', at).lyrics.lines.map((l) => l.text)).toEqual(['I just wanna', 'dance all night']);
   });
 });
