@@ -10,8 +10,6 @@ import { textLayers } from './geometry';
 export interface TextRenderer {
   canvas: OffscreenCanvas;
   draw(text: string, intensity: number, t: number): void;
-  // Spike-only switches for chasing rendering bugs.
-  debug: { layer: number; wireframe: boolean; noBloom: boolean; finish: boolean };
   dispose(): void;
 }
 
@@ -160,7 +158,6 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
 
   return {
     canvas,
-    debug: { layer: -1, wireframe: false, noBloom: false, finish: false },
     draw(text, intensity, t) {
       rebuild(text.trim() || ' ', quantizeIntensity(intensity));
       const cfg = blendPreset(preset, intensity);
@@ -188,13 +185,8 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       scene.environmentRotation.y = a;
       key.position.set(Math.cos(a) * 5, 3.5, Math.sin(a) * 5 + 4);
       camera.lookAt(0, 0, 0);
-      meshes.forEach((m, i) => {
-        m.visible = this.debug.layer < 0 || this.debug.layer === i;
-        materials[i].wireframe = this.debug.wireframe;
-      });
-      if (cfg.fx.bloom > 0 && !this.debug.noBloom) composer.render();
+      if (cfg.fx.bloom > 0) composer.render();
       else renderer.render(scene, camera);
-      if (this.debug.finish) renderer.getContext().finish(); // timing only: wait for the GPU
     },
     dispose() {
       geoCache.forEach((arr) => arr.forEach((g) => g.dispose()));

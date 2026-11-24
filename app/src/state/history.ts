@@ -40,7 +40,7 @@ const TOP_LABELS: Record<string, string> = {
   text: 'Edited text', dials: 'Changed dials', layoutId: 'Changed layout', typefaceId: 'Changed typeface', waveformStyle: 'Changed waveform',
   waveformSource: 'Changed waveform source', accent: 'Changed accent', textColor: 'Changed text colour', overrides: 'Changed ratio settings', clip: 'Changed clip',
   background: 'Changed background', tempo: 'Changed tempo', reaction: 'Changed reactions', textAlternates: 'Edited alternate lines',
-  waveRange: 'Changed waveform range', cuts: 'Changed cuts', direction: 'Changed direction', markers: 'Edited markers',
+  waveRange: 'Changed waveform range', cuts: 'Changed cuts', direction: 'Changed direction', markers: 'Edited markers', kind: 'Changed project type', lyrics: 'Edited lyrics',
 };
 const own = (o: Record<string, string>, k: string) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 

@@ -1,13 +1,18 @@
 import { presetReaction } from './reactionPresets';
 import type { StemId } from './stems';
 import type { Marker } from './markers';
+import { defaultLyrics, type LyricsData } from './lyrics';
 
 export type Ratio = '9:16' | '16:9';
 export type Position = 'top' | 'center' | 'bottom';
 export type ClipLength = 15 | 30 | 60 | 'full';
-export type LayoutId =
+export type ProjectKind = 'reel' | 'lyrics';
+export type ReelLayoutId =
   | 'poster' | 'headline' | 'minimal' | 'vinyl' | 'editorial'
   | 'spec-sheet' | 'caption-box' | 'plain-caption' | 'letterbox' | 'waveform-card';
+export type LyricsLayoutId = 'lyrics-plain' | 'lyrics-rule';
+export type LayoutId = ReelLayoutId | LyricsLayoutId;
+export const defaultLayoutFor = (kind: ProjectKind): LayoutId => (kind === 'lyrics' ? 'lyrics-plain' : 'spec-sheet');
 export type TypefaceId = 'grotesk' | 'condensed' | 'serif' | 'mono' | 'clean' | 'tiktok';
 export type WaveformStyle = 'none' | 'bars' | 'mirror' | 'oscilloscope' | 'dots' | 'radial';
 
@@ -39,6 +44,8 @@ export interface Cuts {
 export interface Direction { enabled: boolean; every: CutEvery; minGap: number }
 
 export interface Project {
+  kind: ProjectKind;
+  lyrics: LyricsData; // always present; only used when kind is 'lyrics'
   text: TextFields;
   layoutId: LayoutId;
   typefaceId: TypefaceId;
@@ -60,6 +67,8 @@ export interface Project {
 }
 
 export const defaultProject: Project = {
+  kind: 'reel',
+  lyrics: defaultLyrics,
   text: { smallCaps: 'NEW RELEASE', title: 'Your Track', artist: 'Artist Name', tempo: '128 BPM', key: 'A MINOR', showTempo: true, tempoAuto: true },
   layoutId: 'spec-sheet',
   typefaceId: 'grotesk',

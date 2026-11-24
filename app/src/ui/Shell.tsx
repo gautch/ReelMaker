@@ -11,7 +11,9 @@ export function Shell({ center, timeline }: { center: React.ReactNode; timeline:
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
   const openHelp = useStore((s) => s.openHelp);
-  const active = TABS.find((t) => t.id === tab) ?? TABS[0];
+  const kind = useStore((s) => s.project.kind);
+  const tabs = TABS.filter((t) => t.id !== 'lyrics' || kind === 'lyrics');
+  const active = tabs.find((t) => t.id === tab) ?? tabs[0];
   const Active = active.Panel;
   const helpLabel = `Help for the ${active.label} tab`;
   return (
@@ -24,7 +26,7 @@ export function Shell({ center, timeline }: { center: React.ReactNode; timeline:
       <aside className="side">
         <div className="tabbar">
           <div className="tabs" role="tablist">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <button key={t.id} role="tab" className="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
             ))}
           </div>

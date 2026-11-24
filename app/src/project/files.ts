@@ -276,11 +276,11 @@ async function withTypeRetry<T>(run: (types: FilePickerAcceptType[]) => Promise<
   }
 }
 
-function inputFallback(): Promise<{ text: string; name: string } | null> {
+function inputFallback(accept = '.json,.mvproj.json', tooLarge = TOO_LARGE): Promise<{ text: string; name: string } | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,.mvproj.json';
+    input.accept = accept;
     input.style.display = 'none';
     let settled = false;
     const onFocus = () => {
@@ -297,7 +297,7 @@ function inputFallback(): Promise<{ text: string; name: string } | null> {
     input.addEventListener('change', () => {
       const f = input.files?.[0];
       if (!f) { done(null); return; }
-      if (f.size > MAX_FILE_BYTES) { useStore.getState().setNotice(TOO_LARGE, 'error'); done(null); return; }
+      if (f.size > MAX_FILE_BYTES) { useStore.getState().setNotice(tooLarge, 'error'); done(null); return; }
       f.text().then((text) => done({ text, name: f.name }), () => done(null));
     });
     input.addEventListener('cancel', () => done(null));
@@ -327,8 +327,8 @@ export async function openProjectFile(): Promise<{ text: string; handle?: FileSy
   }
 }
 
-function downloadBlob(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+function downloadBlob(name: string, text: string, mime = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -383,5 +383,47 @@ export async function saveProjectFile(
   } catch {
     useStore.getState().setNotice("Couldn't save the project.", 'error');
     return null;
+  }
+}
+
+// ---- LRC lyric files (standalone, never part of the project file) ----
+
+const LRC_TYPES: FilePickerAcceptType[] = [{ description: 'Lyrics (LRC)', accept: { 'text/plain': ['.lrc', '.txt'] } }];
+
+/** Lets the user pick an LRC file. `null` = cancelled or unreadable (unreadable sets a notice). Never throws. */
+export async function openLrcFile(): Promise<{ text: string; name: string } | null> {
+  try {
+    const w = fsWindow();
+    if (w && typeof w.showOpenFilePicker === 'function') {
+      let handles: FileSystemFileHandle[];
+      try { handles = await w.showOpenFilePicker({ types: LRC_TYPES, multiple: false }); } catch (e) { if (isAbort(e)) return null; throw e; }
+      const file = await handles[0]?.getFile();
+      if (!file) return null;
+      if (file.size > MAX_FILE_BYTES) { useStore.getState().setNotice('This file is too large to be a lyrics file.', 'error'); return null; }
+      return { text: await file.text(), name: file.name };
+    }
+    return await inputFallback('.lrc,.txt', 'This file is too large to be a lyrics file.');
+  } catch {
+    useStore.getState().setNotice("Couldn't open that lyrics file.", 'error');
+    return null;
+  }
+}
+
+/** Saves LRC text (save picker, or a download when the API is absent). false = cancelled or failed (failures set a notice). */
+export async function saveLrcFile(stem: string, text: string): Promise<boolean> {
+  const suggestedName = `${safeFileStem(stem)}.lrc`;
+  try {
+    const w = fsWindow();
+    if (w && typeof w.showSaveFilePicker === 'function') {
+      let handle: FileSystemFileHandle;
+      try { handle = await w.showSaveFilePicker({ suggestedName, types: LRC_TYPES }); } catch (e) { if (isAbort(e)) return false; throw e; }
+      await writeTo(handle, text);
+      return true;
+    }
+    downloadBlob(suggestedName, text, 'text/plain');
+    return true;
+  } catch {
+    useStore.getState().setNotice("Couldn't save the lyrics file.", 'error');
+    return false;
   }
 }

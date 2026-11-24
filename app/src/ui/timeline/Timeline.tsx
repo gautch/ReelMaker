@@ -11,6 +11,7 @@ import { newGestureKey } from '../../state/history';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
+import { LyricsLane } from './LyricsTrack';
 import { MarkersLane } from './MarkersLane';
 import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
 import { laneMetrics } from './timelineFit';
@@ -37,6 +38,7 @@ export function Timeline() {
   const updateProject = useStore((s) => s.updateProject);
   const cuts = useStore((s) => s.project.cuts);
   const markers = useStore((s) => s.project.markers);
+  const kind = useStore((s) => s.project.kind);
   const direction = useStore((s) => s.project.direction);
   const hasVideo = useStore((s) => s.media.some((m) => m.kind === 'video'));
   const showFlips = direction.enabled && hasVideo;
@@ -331,6 +333,8 @@ export function Timeline() {
               <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawTicks(l.name, l.color)} deps={[analysis, muted[l.name], vp]} /></div>
             </div>
           ))}
+
+          {kind === 'lyrics' && <div className="tl-lane-row" style={{ display: 'contents' }}><LyricsLane width={width} vp={vp} /></div>}
 
           <div className="tl-lane-row" style={{ display: 'contents' }}>
             <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />

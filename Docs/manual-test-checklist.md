@@ -230,3 +230,14 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [x] README quick start from a fresh clone: git clone, then in app run npm install and npm run dev; the app opens in Chrome or Edge.
 - [x] The player readout counts from the clip start, while marker times count from the song start. Help explains this. Check that a marker at 5.000 s can read 00:04 in the player when the clip starts on the first bar line, and that the Help wording makes that understandable.
 - [x] Export both shapes and cancel during the second: the notice names the shape that finished and says its file stays in the folder; the cancelled shape leaves no partial file.
+
+## Lyrics M2 (lyrics data, LRC, lyric lane)
+- [x] Project bar: Reel | Lyrics switch. Switching to Lyrics shows a Lyrics tab, a Lyrics lane on the timeline, and only the Plain and Accent rule layouts. Switching back hides them and restores the Reel layouts (layout resets to Spec sheet).
+- [x] Lyrics tab > Import LRC with a real .lrc file: lines appear in the list and as blocks on the lane. A file with unreadable lines shows a notice with the count.
+- [x] Import again with lines present: a Replace / Cancel prompt appears; Replace is one undo step.
+- [x] The preview shows the current line as plain text in the middle, and the title and artist block where Title and artist says (Bottom left, Bottom centre, Top, None).
+- [x] Edit a line's text, change its start time (mm:ss.xx), Split at the cursor, Merge with next, Delete, Add line at playhead. Each is one Ctrl+Z.
+- [x] Drag a block on the lane to move it, drag its left and right edges to retime; it never crosses a neighbour. One drag is one Ctrl+Z. Click a block: the playhead jumps to it.
+- [x] Save, reopen: the lines, placement and project type are the same.
+- [x] Export LRC, then Import it again: start and end times match (to 0.01 s).
+- [x] A Reel project is unchanged: no Lyrics tab or lane, the same ten layouts, the same export.
