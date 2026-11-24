@@ -207,7 +207,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   const streakMat = new THREE.MeshBasicMaterial({ map: streakMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const streakGeo = new THREE.PlaneGeometry(1, 1);
   const streak = new THREE.Mesh(streakGeo, streakMat);
-  streak.position.z = -0.35;
+  streak.position.z = -0.35; // set from the view on every draw
   streak.visible = false;
   scene.add(streak);
   const meshes: THREE.Mesh[] = [];
@@ -302,6 +302,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       streak.visible = cfg.fx.streak > 0.001;
       if (streak.visible) {
         streak.scale.set(layout.streak.w, layout.streak.h, 1);
+        streak.position.z = layout.streak.z;
         streakMat.opacity = Math.min(1, cfg.fx.streak);
         streakMat.color.set(preset.streakColor);
       }

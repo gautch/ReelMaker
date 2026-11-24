@@ -50,8 +50,9 @@ export function pointSize(kind: PointKind, t: number, k: number): number {
  * Sizes of the effects for a camera that sees `view.w` by `view.h` at the text plane. They follow the frame, not the current line, so the
  * sparkles stay put when a line changes. `k` maps the prototype's world units (a frame about 2.3 high for one row) to this view.
  */
-export function extrasLayout(view: { w: number; h: number }): { box: { w: number; h: number }; k: number; streak: { w: number; h: number } } {
-  return { box: { w: view.w * 0.9, h: view.h * 0.55 }, k: view.h / 2.3, streak: { w: view.w * 2, h: view.h * 0.24 } };
+export function extrasLayout(view: { w: number; h: number }): { box: { w: number; h: number }; k: number; streak: { w: number; h: number; z: number } } {
+  // Depth scales with the view too: the camera distance changes with every line, and a fixed depth would shift the extras on screen.
+  return { box: { w: view.w * 0.9, h: view.h * 0.55 }, k: view.h / 2.3, streak: { w: view.w * 2, h: view.h * 0.24, z: -0.35 * (view.h / 2.3) } };
 }
 
 const wrap = (v: number) => ((v % 1) + 1) % 1;
@@ -66,7 +67,7 @@ export function pointPositions(t: number, kind: PointKind, count: number, box: {
   for (let i = 0; i < n; i++) {
     const sx = POINT_SEEDS.x[i], sy = POINT_SEEDS.y[i], s = POINT_SEEDS.s[i], p = POINT_SEEDS.p[i];
     let x = (sx - 0.5) * box.w, y = (sy - 0.5) * box.h;
-    const z = 0.1 + POINT_SEEDS.z[i] * 0.9;
+    const z = (0.1 + POINT_SEEDS.z[i] * 0.9) * kp;
     if (kind === 'rise') {
       y = wrap(sy + t * 0.08 * s) * box.h - box.h / 2 - box.h * 0.15;
       x += Math.sin(t * 0.9 + p) * 0.15 * kp;

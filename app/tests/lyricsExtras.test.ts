@@ -81,8 +81,9 @@ describe('pointPositions', () => {
         expect(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)).toBe(true);
         expect(Math.abs(x)).toBeLessThanOrEqual(box.w / 2 + 0.2 * box.h + 1e-4);
         expect(Math.abs(y)).toBeLessThanOrEqual(box.h * 0.7 + 1e-4);
-        expect(z).toBeGreaterThanOrEqual(0.1 - 1e-6);
-        expect(z).toBeLessThanOrEqual(1.0 + 1e-6);
+        const kp = box.h / 1.7; // depth scales with the frame like the drift does
+        expect(z).toBeGreaterThanOrEqual(0.1 * kp - 1e-6);
+        expect(z).toBeLessThanOrEqual(1.0 * kp + 1e-6);
       }
     }
   });
@@ -136,6 +137,32 @@ describe('no randomness or clocks in the lyric code', () => {
     for (const f of files('src/lyrics')) {
       const src = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '');
       expect(src, f).not.toMatch(/Math\.random|Date\.now|performance\.now/);
+    }
+  });
+});
+
+describe('the extras keep their place on screen when the camera distance changes', () => {
+  // The camera is further away for a long wrapped line than for a short word; sparkles and streak must not shift between them.
+  const FOV = 32;
+  const TAN_HALF = Math.tan((FOV * Math.PI) / 360); // screen position = offset / distance / tan(half the field of view)
+  const camFor = (viewH: number) => viewH / (2 * Math.tan((FOV * Math.PI) / 360));
+  const project = (view: { w: number; h: number }, kind: PointKind) => {
+    const layout = extrasLayout(view);
+    const camZ = camFor(view.h);
+    const pos = pointPositions(3.7, kind, POINT_COUNT, layout.box, new Float32Array(POINT_COUNT * 3));
+    const pts: number[] = [];
+    for (let i = 0; i < POINT_COUNT; i++) {
+      const d = camZ - pos[i * 3 + 2];
+      pts.push(pos[i * 3] / d / TAN_HALF, pos[i * 3 + 1] / d / TAN_HALF);
+    }
+    const sd = camZ - layout.streak.z;
+    return { pts, streak: [layout.streak.w / sd / TAN_HALF, layout.streak.h / sd / TAN_HALF] };
+  };
+  it('projects every point and the streak to the same screen position for a near and a far camera', () => {
+    for (const kind of KINDS) {
+      const near = project({ w: 2.3 * (16 / 9), h: 2.3 }, kind), far = project({ w: 6 * (16 / 9), h: 6 }, kind);
+      near.pts.forEach((v, i) => expect(far.pts[i], `${kind} point value ${i}`).toBeCloseTo(v, 4));
+      near.streak.forEach((v, i) => expect(far.streak[i]).toBeCloseTo(v, 4));
     }
   });
 });
