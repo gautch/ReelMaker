@@ -123,6 +123,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     const g = new THREE.ShapeGeometry(font.generateShapes(text, 1));
     g.computeBoundingBox();
     const b = g.boundingBox!;
+    if (!isFinite(b.min.x)) { g.dispose(); return { cx: 0, cy: 0, w: 0, h: 0 }; } // blank text
     g.dispose();
     return { cx: (b.min.x + b.max.x) / 2, cy: (b.min.y + b.max.y) / 2, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
   }

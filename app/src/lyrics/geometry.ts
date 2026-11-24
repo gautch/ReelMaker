@@ -43,7 +43,7 @@ export function layerGeometry(font: Font, text: string, l: Layer): THREE.BufferG
     g.translate(ox, oy, 0);
     return g;
   });
-  const g = mergeGeometries(parts, false);
+  const g = parts.length ? mergeGeometries(parts, false) : new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)); // blank text has no outlines
   parts.forEach((p) => p.dispose());
   g.translate(0, 0, l.zf - l.d - bt);
   return g;

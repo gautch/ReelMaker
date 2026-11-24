@@ -100,3 +100,10 @@ describe('position in the string does not change a letter', () => {
     }
   });
 });
+
+describe('blank text', () => {
+  it('gives empty geometry instead of throwing', () => {
+    const layers = blendPreset(gold, 0.5).layers;
+    for (const t of [' ', '   ']) textLayers(font, t, layers).forEach((g) => expect(g.attributes.position.count).toBe(0));
+  });
+});
