@@ -54,3 +54,34 @@ export function textLayers(font: Font, text: string, layers: Layer[]): THREE.Buf
   const shift = faceShift(layers);
   return layers.map((l) => layerGeometry(font, text, { ...l, off: l.off + shift }));
 }
+
+/** Bounding box centre and size of one row of text at 1 em, from the outlines (zeros for blank text). */
+export function measureRow(font: Font, text: string): { cx: number; cy: number; w: number; h: number } {
+  const g = new THREE.ShapeGeometry(font.generateShapes(text, 1));
+  g.computeBoundingBox();
+  const b = g.boundingBox!;
+  g.dispose();
+  if (!isFinite(b.min.x)) return { cx: 0, cy: 0, w: 0, h: 0 }; // blank text
+  return { cx: (b.min.x + b.max.x) / 2, cy: (b.min.y + b.max.y) / 2, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
+}
+
+/**
+ * Several rows of text as one geometry per layer: each row centred on its own width, rows `lineGap` ems apart, the whole block centred on
+ * the origin, then sheared by `skew` (x += skew * y). No rows (or only blank ones) gives empty geometry per layer.
+ */
+export function rowsLayers(font: Font, rows: string[], layers: Layer[], skew: number, lineGap = 1.15): THREE.BufferGeometry[] {
+  const shown = rows.filter((r) => r.trim() !== '');
+  if (!shown.length) return layers.map(() => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)));
+  const m = shown.map((r) => measureRow(font, r));
+  const base = shown.map((_, i) => ((shown.length - 1) / 2 - i) * lineGap);
+  const top = Math.max(...m.map((r, i) => base[i] + r.cy + r.h / 2));
+  const bottom = Math.min(...m.map((r, i) => base[i] + r.cy - r.h / 2));
+  const mid = (top + bottom) / 2;
+  const perRow = shown.map((r, i) => textLayers(font, r, layers).map((g) => g.translate(-m[i].cx, base[i] - mid, 0)));
+  return layers.map((_, li) => {
+    const g = mergeGeometries(perRow.map((row) => row[li]), false);
+    perRow.forEach((row) => row[li].dispose());
+    if (skew) g.applyMatrix4(new THREE.Matrix4().set(1, skew, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1));
+    return g;
+  });
+}
