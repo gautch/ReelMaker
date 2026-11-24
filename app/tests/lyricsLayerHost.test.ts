@@ -6,12 +6,15 @@ import { defaultProject, type Project } from '../src/model/types';
 import { defaultStyle, type IntensityData, type IntensityRange, type LyricLine, type LyricsStyle } from '../src/model/lyrics';
 import type { Marker } from '../src/model/markers';
 import { ROW_CHARS } from '../src/lyrics/wrap';
-import { REST } from '../src/lyrics/motion';
+import { REST, defaultMotion, type MotionSettings } from '../src/lyrics/motion';
+import { activeLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
-const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics', extra: { intensity?: IntensityData; markers?: Marker[] } = {}): Project => ({
+// The older tests assume a line shows exactly from its start to its end, so the helper defaults to the Instant motion.
+const INSTANT: MotionSettings = { ...defaultMotion, enter: 'instant', exit: 'instant' };
+const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics', extra: { intensity?: IntensityData; markers?: Marker[]; motion?: Partial<MotionSettings> } = {}): Project => ({
   ...defaultProject, kind, layoutId: kind === 'lyrics' ? 'lyrics-plain' : 'spec-sheet', markers: extra.markers ?? [],
-  lyrics: { ...defaultProject.lyrics, lines, style: { ...defaultStyle, ...style }, intensity: extra.intensity ?? defaultProject.lyrics.intensity },
+  lyrics: { ...defaultProject.lyrics, lines, style: { ...defaultStyle, ...style }, intensity: extra.intensity ?? defaultProject.lyrics.intensity, motion: { ...INSTANT, ...extra.motion } },
 });
 
 describe('activeRows', () => {
@@ -69,9 +72,17 @@ function setup(initial: Project, extra: Partial<Parameters<typeof createLyricsLa
   let proj = initial;
   let time = 3;
   const layer = createLyricsLayer({ getProject: () => proj, getTime: () => time, ratio: '9:16', size: { width: 720, height: 1280 }, deps: f.deps, ...extra });
-  const ctx = { drawImage: vi.fn(), save: vi.fn(), restore: vi.fn() };
+  // A context with a save stack for globalAlpha that records the alpha of every drawImage.
+  const stack: number[] = [];
+  const alphas: number[] = [];
+  const ctx = {
+    globalAlpha: 1, globalCompositeOperation: 'source-over',
+    save() { stack.push(this.globalAlpha); },
+    restore() { this.globalAlpha = stack.pop() ?? this.globalAlpha; },
+    drawImage: vi.fn(function (this: { globalAlpha: number }) { alphas.push(this.globalAlpha); }),
+  };
   const draw = () => layer.draw(ctx as never, 720, 1280);
-  return { f, layer, ctx, draw, setProject: (p: Project) => { proj = p; }, setTime: (t: number) => { time = t; } };
+  return { f, layer, ctx, alphas, draw, setProject: (p: Project) => { proj = p; }, setTime: (t: number) => { time = t; } };
 }
 
 const lines = [ln('a', 2, 5, 'Hello world')];
@@ -308,5 +319,115 @@ describe('createLyricsLayer: intensity follows the lane in time', () => {
     expect(v[0]).toBeCloseTo(0.1);
     expect(v[1]).toBe(1);
     expect(v[2]).toBeCloseTo(0.1);
+  });
+});
+
+describe('createLyricsLayer: motion', () => {
+  const ab = [ln('a', 0, 5, 'Hello world'), ln('b', 5, 10, 'Next line here')];
+  const rowsDrawn = (s: ReturnType<typeof setup>) => s.f.renderers[0].drawLine.mock.calls.map((c) => (c[0] as string[]).join(' '));
+
+  it('with Instant, lead-in 0, overlap 0 and sway 1 it draws the line the old rule drew, once, at every time', async () => {
+    const list = [ln('a', 2, 5.5, 'Hello world'), ln('b', 6, 9, 'Next line here')];
+    const s = setup(project(list));
+    await s.layer.prepare();
+    for (let t = 0; t < 12; t += 0.25) {
+      const before = s.f.renderers[0].drawLine.mock.calls.length;
+      s.setTime(t);
+      s.draw();
+      const made = s.f.renderers[0].drawLine.mock.calls.length - before;
+      const want = activeLine(list, t);
+      expect(made, `t=${t}`).toBe(want ? 1 : 0);
+      if (want) expect((s.f.renderers[0].drawLine.mock.calls.at(-1)![0] as string[]).join(' ')).toBe(want.text);
+    }
+    const last = s.f.renderers[0].drawLine.mock.calls.at(-1)!;
+    expect(last[3]).toEqual(REST);
+    expect(last[4]).toBe(1);
+  });
+
+  it('draws both touching lines in a crossover, oldest first, each composited at its own opacity, then the extras at the larger', async () => {
+    const s = setup(project(ab, {}, 'lyrics', { motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear' } }));
+    await s.layer.prepare();
+    s.setTime(5.25);
+    s.draw();
+    expect(rowsDrawn(s)).toEqual(['Hello world', 'Next line here']);
+    expect(s.alphas).toHaveLength(3);
+    expect(s.alphas[0]).toBeCloseTo(0.5); // leaving line a
+    expect(s.alphas[1]).toBeCloseTo(0.5); // entering line b
+    expect(s.alphas[2]).toBeCloseTo(0.5); // the extras follow the most visible line
+    expect(s.f.renderers[0].drawExtras).toHaveBeenCalledTimes(1);
+  });
+
+  it('a leaving line holds its last intensity and an entering line starts at its first', async () => {
+    const hardRange: IntensityRange = { id: 'r', start: 0, end: 5, level: 0.8, fadeIn: 0, fadeOut: 0, curve: 'hard' };
+    const s = setup(project(ab, { intensity: 0.1 }, 'lyrics', { intensity: { fromDrops: false, ranges: [hardRange] }, motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear' } }));
+    await s.layer.prepare();
+    s.setTime(5.25);
+    s.draw();
+    const v = s.f.renderers[0].drawLine.mock.calls.map((c) => c[1] as number);
+    expect(v[0]).toBeCloseTo(0.8); // a keeps the range's last value
+    expect(v[1]).toBeCloseTo(0.1); // b starts at the base
+  });
+
+  it('passes the transform and the sway to the renderer', async () => {
+    const s = setup(project(ab, {}, 'lyrics', { motion: { enter: 'move-in', exit: 'move-out', direction: 'left', sway: 0.3, duration: 0.5, easing: 'linear' } }));
+    await s.layer.prepare();
+    s.setTime(0.25);
+    s.draw();
+    const call = s.f.renderers[0].drawLine.mock.calls[0];
+    expect(call[3].x).toBeLessThan(0); // still moving in from the left
+    expect(call[3].opacity).toBe(1); // Move in does not fade
+    expect(call[4]).toBeCloseTo(0.3);
+  });
+
+  it('multiplies a Blank-marker style alpha with every opacity and leaves the alpha as it found it', async () => {
+    const s = setup(project(ab, {}, 'lyrics', { motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear' } }));
+    await s.layer.prepare();
+    s.ctx.globalAlpha = 0.5;
+    s.setTime(5.25);
+    s.draw();
+    for (const a of s.alphas) expect(a).toBeCloseTo(0.25);
+    expect(s.ctx.globalAlpha).toBe(0.5);
+  });
+
+  it('skips only the line that has no rows, and draws nothing for a gap or a Reel project', async () => {
+    const blank = [ln('a', 0, 5, 'Hello world'), ln('b', 5, 10, '   ')];
+    const s = setup(project(blank, {}, 'lyrics', { motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear' } }));
+    await s.layer.prepare();
+    s.setTime(5.25);
+    s.draw();
+    expect(rowsDrawn(s)).toEqual(['Hello world']);
+    const gap = setup(project([ln('a', 0, 2, 'Hi')]));
+    await gap.layer.prepare();
+    gap.setTime(7);
+    gap.draw();
+    expect(gap.f.renderers[0].drawLine).not.toHaveBeenCalled();
+    expect(gap.f.renderers[0].drawExtras).not.toHaveBeenCalled();
+    expect(gap.ctx.drawImage).not.toHaveBeenCalled();
+    const reel = setup(project(ab, {}, 'reel'));
+    await reel.layer.prepare();
+    reel.draw();
+    expect(reel.f.renderers).toHaveLength(0);
+  });
+
+  it('an edited motion takes effect on the next frame without a new renderer', async () => {
+    const s = setup(project(ab));
+    await s.layer.prepare();
+    s.setTime(5.2); // Instant: line a is gone, line b shows
+    s.draw();
+    expect(rowsDrawn(s)).toEqual(['Next line here']);
+    s.setProject(project(ab, {}, 'lyrics', { motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear' } }));
+    s.draw();
+    expect(rowsDrawn(s)).toEqual(['Next line here', 'Hello world', 'Next line here']);
+    expect(s.f.renderers).toHaveLength(1);
+    expect(s.f.renderers[0].configure).not.toHaveBeenCalled();
+  });
+
+  it('draws at most three lines when more would overlap', async () => {
+    const many = [ln('a', 0, 20, 'one'), ln('b', 1, 20, 'two'), ln('c', 2, 20, 'three'), ln('d', 3, 20, 'four')];
+    const s = setup(project(many));
+    await s.layer.prepare();
+    s.setTime(5);
+    s.draw();
+    expect(rowsDrawn(s)).toEqual(['two', 'three', 'four']);
   });
 });
