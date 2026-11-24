@@ -1,5 +1,7 @@
 // Pure preset maths: no WebGL, so it runs under vitest's node environment.
 
+export type FontId = 'bowlby' | 'lilita' | 'anton' | 'bungee';
+
 export interface LayerMat {
   color: string;
   colorB: string;
@@ -36,7 +38,7 @@ export interface PresetParams {
 
 export interface Preset {
   label: string;
-  font: string;
+  font: FontId;
   skew: number;
   text: string;
   points: 'twinkle' | 'float' | 'rise' | 'streak';

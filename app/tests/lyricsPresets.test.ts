@@ -1,0 +1,51 @@
+import { describe, it, expect } from 'vitest';
+import { blendPreset } from '../src/lyrics/blend';
+import { PRESETS, PRESET_IDS } from '../src/lyrics/presets';
+import { validatePreset } from '../src/lyrics/presetCheck';
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+const HEX = /^#[0-9a-f]{6}$/i;
+const numbers = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : []);
+const colours = (v: unknown): string[] => (typeof v === 'string' && v.startsWith('#') ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(colours) : []);
+
+describe('presets', () => {
+  it('has the four looks with their labels and fonts', () => {
+    expect([...PRESET_IDS]).toEqual(['gold', 'candy', 'fire', 'chrome']);
+    expect(Object.keys(PRESETS).sort()).toEqual(['candy', 'chrome', 'fire', 'gold']);
+    expect(PRESET_IDS.map((id) => PRESETS[id].label)).toEqual(['Gold Award', 'Candy', 'Fire', 'Chrome']);
+    expect(PRESET_IDS.map((id) => PRESETS[id].font)).toEqual(['bowlby', 'lilita', 'anton', 'bungee']);
+    expect(PRESETS.chrome.skew).toBe(0.22);
+  });
+  it.each(['gold', 'candy', 'fire', 'chrome'] as const)('%s has 4 layers per state and exact blend endpoints', (id) => {
+    const p = PRESETS[id];
+    expect(p.simple.layers).toHaveLength(4);
+    expect(p.extreme.layers).toHaveLength(4);
+    expect(blendPreset(p, 0)).toEqual(p.simple);
+    expect(blendPreset(p, 1)).toEqual(p.extreme);
+    const mid = blendPreset(p, 0.5);
+    expect(numbers(mid).every(Number.isFinite)).toBe(true);
+    expect(colours(mid).every((c) => HEX.test(c))).toBe(true);
+  });
+});
+
+describe('validatePreset', () => {
+  it.each(['gold', 'candy', 'fire', 'chrome'] as const)('keeps %s unchanged', (id) => expect(validatePreset(clone(PRESETS[id]))).toEqual(PRESETS[id]));
+  it('rejects the wrong shape', () => {
+    const bad = (f: (p: ReturnType<typeof clone<typeof PRESETS.gold>>) => void) => { const p = clone(PRESETS.gold); f(p); return validatePreset(p); };
+    expect(bad((p) => p.simple.layers.pop())).toBeNull();
+    expect(bad((p) => { p.extreme.layers[1].d = NaN; })).toBeNull();
+    expect(bad((p) => { p.simple.layers[0].mat.color = 'red'; })).toBeNull();
+    expect(bad((p) => { (p as { font: string }).font = 'comic'; })).toBeNull();
+    for (const v of [null, undefined, 5, 'x', [], JSON.parse('{"__proto__":{"x":1}}')]) expect(validatePreset(v)).toBeNull();
+  });
+  it('clamps out-of-range numbers', () => {
+    const p = clone(PRESETS.gold);
+    p.extreme.layers[0].bevS = 99;
+    p.simple.fx.bloom = -3;
+    p.skew = 9;
+    const v = validatePreset(p)!;
+    expect(v.extreme.layers[0].bevS).toBe(0.15);
+    expect(v.simple.fx.bloom).toBe(0);
+    expect(v.skew).toBe(0.5);
+  });
+});
