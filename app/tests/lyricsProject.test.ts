@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { defaultProject, defaultLayoutFor, type Project } from '../src/model/types';
+import { defaultStyle } from '../src/model/lyrics';
+import { PRESETS } from '../src/lyrics/presets';
 import { defaultLabel } from '../src/state/history';
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
 import { loadProject, sanitizeProject } from '../src/project/load';
@@ -21,6 +23,7 @@ describe('lyrics project data', () => {
       ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-rule',
       lyrics: {
         titlePlacement: 'top',
+        style: defaultStyle,
         lines: [
           { id: 'l1', start: 1, end: 3, text: 'Hello world', words: [{ start: 1, end: 2, text: 'Hello', source: 'enhanced' }, { start: 2, end: 3, text: 'world', source: 'estimated' }] },
           { id: 'l2', start: 3, end: 5, text: 'Next' },
@@ -32,7 +35,7 @@ describe('lyrics project data', () => {
   it('a file with no kind or lyrics loads as an empty Reel project', () => {
     const p = sanitizeProject({ ...defaultProject, kind: undefined, lyrics: undefined }, new Set());
     expect(p.kind).toBe('reel');
-    expect(p.lyrics).toEqual({ lines: [], titlePlacement: 'bottom-left' });
+    expect(p.lyrics).toEqual({ lines: [], titlePlacement: 'bottom-left', style: defaultStyle });
   });
   it('replaces a layout id of the other kind with the default for the project kind', () => {
     expect(sane({ kind: 'lyrics', layoutId: 'poster' }).layoutId).toBe('lyrics-plain');
@@ -56,5 +59,39 @@ describe('lyrics project data', () => {
   it('labels lyrics edits in the history', () => {
     expect(defaultLabel('lyrics')).toBe('Edited lyrics');
     expect(defaultLabel('kind')).toBe('Changed project type');
+  });
+});
+
+describe('lyrics style block', () => {
+  const styleOf = (style: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], titlePlacement: 'top', style } }).lyrics.style;
+  it('round trips a full style through save and load', () => {
+    const p: Project = {
+      ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain',
+      lyrics: { ...defaultProject.lyrics, style: { presetId: 'candy', intensity: 0.6, preset: PRESETS.candy, tweaks: { depth: 1.2, glow: 0.8 }, font: 'anton' } },
+    };
+    expect(roundTrip(p).lyrics.style).toEqual(p.lyrics.style);
+  });
+  it('loads the defaults when the block is missing', () => {
+    expect(sane({ lyrics: { lines: [] } }).lyrics.style).toEqual(defaultStyle);
+    expect(sanitizeProject({ ...defaultProject, lyrics: undefined }, new Set()).lyrics.style).toEqual(defaultStyle);
+  });
+  it('falls back for an unknown preset or font and clamps intensity', () => {
+    expect(styleOf({ presetId: 'comic' }).presetId).toBe('gold');
+    expect(styleOf({ font: 'comic' }).font).toBeNull();
+    expect(styleOf({ intensity: 7 }).intensity).toBe(1);
+    expect(styleOf({ intensity: NaN }).intensity).toBe(0);
+    expect(styleOf({ intensity: 'loud' }).intensity).toBe(0);
+  });
+  it('drops a preset that is not valid', () => {
+    const bad = JSON.parse(JSON.stringify(PRESETS.gold));
+    bad.simple.layers.pop();
+    expect(styleOf({ preset: bad }).preset).toBeNull();
+    expect(styleOf({ preset: 'x' }).preset).toBeNull();
+    expect(styleOf({ preset: PRESETS.fire }).preset).toEqual(PRESETS.fire);
+  });
+  it('keeps known tweaks clamped and drops everything else', () => {
+    const tweaks = JSON.parse('{"depth": 99, "evil": 1, "glow": "x", "light": 0.1, "__proto__": {"bevel": 1.4}}');
+    expect(styleOf({ tweaks }).tweaks).toEqual({ depth: 1.5, light: 0.5 });
+    expect(styleOf({ tweaks: [1, 2] }).tweaks).toEqual({});
   });
 });

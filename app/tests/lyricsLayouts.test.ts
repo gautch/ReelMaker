@@ -68,7 +68,7 @@ describe('registry', () => {
 describe('buildLayoutCommands on a Lyrics project', () => {
   const p: Project = {
     ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', clip: { start: 10, length: 30 },
-    lyrics: { titlePlacement: 'bottom-left', lines: [{ id: 'a', start: 12, end: 15, text: 'First line' }] },
+    lyrics: { ...defaultProject.lyrics, titlePlacement: 'bottom-left', lines: [{ id: 'a', start: 12, end: 15, text: 'First line' }] },
   };
   const cmdsAt = (t: number, proj = p) => buildLayoutCommands(proj, '9:16', 540, 960, frameState(t, proj, '9:16', 200), new Float32Array(WAVE_COLUMNS));
   it('shows the line inside its time and not before it', () => {
