@@ -101,6 +101,18 @@ describe('position in the string does not change a letter', () => {
   });
 });
 
+describe('merging close points does not depend on position either', () => {
+  // edges of exactly MIN_SEGMENT (A B F Y a g ; -) flip across the threshold through float noise unless coordinates are rounded first
+  it('a letter after a prefix has the same vertex count as alone', () => {
+    const layers = blendPreset(gold, 0.5).layers;
+    const count = (t: string) => textLayers(font, t, layers).map((g) => g.attributes.position.count);
+    for (const pre of ['I', 'MM', 'AWARD ']) for (const c of 'ABFYag') {
+      const a = count(pre), b = count(c);
+      count(pre + c).forEach((n, i) => expect(n, pre + c).toBe(a[i] + b[i]));
+    }
+  });
+});
+
 describe('blank text', () => {
   it('gives empty geometry instead of throwing', () => {
     const layers = blendPreset(gold, 0.5).layers;

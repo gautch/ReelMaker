@@ -201,8 +201,10 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       geoCache.clear();
       materials.forEach((m) => m.dispose());
       (scene.environment as THREE.Texture).dispose();
+      bloom.dispose(); // EffectComposer.dispose() does not dispose its passes
       composer.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // dispose() alone leaves the WebGL context alive
     },
   };
 }

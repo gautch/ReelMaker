@@ -36,7 +36,7 @@ export function layerGeometry(font: Font, text: string, l: Layer): THREE.BufferG
     const e = s.extractPoints(7);
     const ox = Math.min(...e.shape.map((p) => p.x));
     const oy = Math.min(...e.shape.map((p) => p.y));
-    const local = (pts: THREE.Vector2[]) => thin(pts).map((p) => new THREE.Vector2(snap(p.x - ox), snap(p.y - oy)));
+    const local = (pts: THREE.Vector2[]) => thin(pts.map((p) => new THREE.Vector2(snap(p.x - ox), snap(p.y - oy))));
     const out = new THREE.Shape(local(e.shape));
     out.holes = e.holes.map((h) => new THREE.Path(local(h)));
     const g = new THREE.ExtrudeGeometry(out, opts);
