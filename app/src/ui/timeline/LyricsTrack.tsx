@@ -16,6 +16,9 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
   const lines = useStore((s) => s.project.lyrics.lines);
   const exporting = useStore((s) => s.exporting);
   const updateProject = useStore((s) => s.updateProject);
+  const base = useStore((s) => s.project.lyrics.style.intensity);
+  const intensity = useStore((s) => s.project.lyrics.intensity);
+  const markers = useStore((s) => s.project.markers);
   const drag = useRef<Drag | null>(null);
 
   // An undo during a drag ends the drag first (the store calls this before it undoes).
@@ -24,7 +27,7 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
   const draw = (c: CanvasRenderingContext2D, w: number, h: number) => {
     c.font = `400 12px ${cssVar('--font-body') || 'sans-serif'}`;
     c.textBaseline = 'middle';
-    for (const b of laneBlocks(lines, vp, width)) {
+    for (const b of laneBlocks(lines, vp, width, { base, data: intensity, markers })) {
       const x0 = Math.max(0, b.x0), x1 = Math.min(w, b.x1);
       c.fillStyle = cssVar('--color-blue') || '#2f5bff';
       c.fillRect(x0, 4, Math.max(1, x1 - x0), h - 8);
@@ -34,8 +37,13 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
       c.save();
       c.beginPath(); c.rect(x0 + 2, 4, Math.max(0, x1 - x0 - 4), h - 8); c.clip();
       c.fillStyle = cssVar('--color-white') || '#fff';
-      c.fillText(b.text, x0 + 6, h / 2);
+      c.fillText(b.text, x0 + 6, h / 2 - 3);
       c.restore();
+      // the intensity the line is drawn at: a bar along the bottom of the block, taller is stronger
+      c.fillStyle = cssVar('--color-white') || '#fff';
+      c.globalAlpha = 0.9;
+      c.fillRect(x0 + 1, h - 5 - b.intensity * 10, Math.max(1, x1 - x0 - 2), 2 + b.intensity * 10);
+      c.globalAlpha = 1;
     }
   };
 
@@ -78,7 +86,7 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
         onPointerCancel={() => { drag.current = null; }} onLostPointerCapture={() => { drag.current = null; }}
       >
-        <LaneCanvas width={width} height={LYRICS_LANE_H} draw={draw} deps={[lines, vp]} />
+        <LaneCanvas width={width} height={LYRICS_LANE_H} draw={draw} deps={[lines, vp, base, intensity, markers]} />
       </div>
     </>
   );

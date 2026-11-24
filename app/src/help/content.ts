@@ -76,6 +76,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         'Each row is one line: its start time, its text, and Split (at the cursor), Merge (with the next line) and Delete. Add line at playhead puts an empty line where the playhead is.',
         'Drag a block on the Lyrics lane of the timeline to move a line, or drag its edges to change when it starts and ends.',
         'Title and artist places that block bottom left, bottom centre, at the top, or hides it.',
+        'The Intensity lane under the Lyrics lane marks where the lyrics get more intense. Drag on the lane to add a range; its edges snap to lyric lines (hold Alt to place freely). Select a range to set its Level, Fade in, Fade out and Curve, or press Delete. Each lyric line is drawn at the highest intensity a range reaches while it shows, and a bar on its block in the Lyrics lane shows the result. A range cannot go below the Base intensity (the dashed line). To give one phrase its own intensity, split the line and put a range over it.',
+        'Drive from drops raises the lines under a drop marker range to the strongest look. It is off until you tick it.',
         'Every change is one undo step.',
       ] },
     ],
@@ -86,7 +88,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how the lyrics look: 3D text in one of four looks, with a Simple state and an Extreme state.' },
       { kind: 'bullets', items: [
         'Look picks Gold Award, Candy, Fire or Chrome. Changing the look starts that look fresh and drops your colour and Advanced changes.',
-        'Intensity blends from the Simple look (0%) to the Extreme look (100%). One value is used for the whole song for now. At the Extreme end the looks also add sparkles, a light streak and, for Fire, a flame across the letters.',
+        'Base intensity blends from the Simple look (0%) to the Extreme look (100%) and is the level every lyric line starts from. Towards Extreme the looks also add sparkles, a light streak (Gold and Chrome) and a stronger flame (Fire). The Intensity lane on the timeline raises it for the lines it covers.',
         'Font changes the typeface of the look. Preset default uses the one the look was made with.',
         'Face, Rim and Body are colour swatches; each recolours every layer of that part, in both Simple and Extreme. Glow recolours the sparkles and the light streak. Reset look returns to the shipped colours and settings.',
         'Show advanced reveals Depth, Bevel, Glow, Light and Gloss. Each scales that setting between 50% and 150% of the look.',

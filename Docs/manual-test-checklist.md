@@ -264,3 +264,15 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Export 9:16 and 16:9: pause the preview at a time, then compare that frame with the same time in the export file: the sparkles are in the same places.
 - [ ] Text style tab: the Glow swatch recolours the sparkles and the streak; the Glow slider (Advanced) changes the streak and the bloom but not the sparkles; Reset look restores them.
 - [ ] A Reel project is unchanged.
+
+## Lyrics M4 (intensity lane)
+- [ ] In a Lyrics project there is an INTENSITY lane under the LYRICS lane, with a row under it (Drive from drops and the hint). The lane is not clipped and the whole timeline still fits.
+- [ ] Drag on the empty lane to draw a range over a chorus: its edges snap to the lyric lines (hold Alt to place freely). The lines inside it are drawn more intense in the preview (shape, colour, sparkles, streak, flame), and each affected lyric block shows a taller bar along its bottom.
+- [ ] Select the range and change Level, Fade in, Fade out and Curve: the result changes as described in Help. A fade across a verse builds up line by line. Hard edge jumps straight to the level.
+- [ ] A range lower than the Base intensity (the dashed line on the lane, set on the Text style tab) does nothing, and the lane shows why.
+- [ ] Move a range by its body, resize it by an edge, delete it with Delete or the button: each is one undo step (Ctrl+Z, Ctrl+Y), and one drag is one step.
+- [ ] Split a line (Lyrics tab) and put a range over only one half: only that half is more intense.
+- [ ] Tick Drive from drops with a drop marker range on the timeline: the lines under it jump to the strongest look; with the box unticked they do not (it is off by default).
+- [ ] Play a song with several ranges: the preview plays through the line changes without a freeze; edit a range while a line is on screen and the line changes at once.
+- [ ] Export 9:16 and 16:9 and compare a frame with the preview at the same time: same intensity, same sparkles.
+- [ ] Save and reopen: ranges, their fades and curves and the Drive from drops box are the same. A Reel project has no Intensity lane and is unchanged.
