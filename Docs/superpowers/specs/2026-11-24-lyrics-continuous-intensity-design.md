@@ -54,3 +54,7 @@ Unit (node, fake renderer): a line starting inside a fade-in is drawn at the val
 ## Known limit
 
 The preview can still stutter when a line needs a shape level that was not built ahead, for example right after you edit a range or seek into the middle of a fade. A worker would remove it.
+
+## Results (filled in by the builder)
+
+Built on branch `lyrics-m4`. `tsc`, `vite build` and the suite pass (the count is in the final message). The geometry now has ten levels instead of twenty and the cache holds 16 entries. The host draws at the live intensity and builds the levels of the coming four seconds ahead, one per frame, for the line on screen as well as the next ones (the design said "a line starting within 4 s"; including the current line is what lets a fade inside it be ready). The lyric-block bars still show each line's peak. Not done: any look in a browser, and the stutter is unmeasured; the checklist asks the user to note how often it happens.

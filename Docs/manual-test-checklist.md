@@ -276,3 +276,12 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Play a song with several ranges: the preview plays through the line changes without a freeze; edit a range while a line is on screen and the line changes at once.
 - [ ] Export 9:16 and 16:9 and compare a frame with the preview at the same time: same intensity, same sparkles.
 - [ ] Save and reopen: ranges, their fades and curves and the Drive from drops box are the same. A Reel project has no Intensity lane and is unchanged.
+
+## Lyrics intensity easing inside a line
+- [ ] Draw a range over a long line with a Fade in of 2 s and an Ease in curve: while that line shows, the look eases up (the shape gets deeper and bolder, the colours, glow, sparkles and flame build) instead of being full strength from the first moment.
+- [ ] Try each curve (Linear, Ease in, Ease out, S-curve, Hard edge) on the same fade: each looks different; Hard edge jumps.
+- [ ] A Fade out eases the look back down at the end of a range, also inside a line.
+- [ ] A fade of 10 s across several lines builds up smoothly across them.
+- [ ] Play it through: the preview may stutter briefly when the 3D shape moves to the next of its ten levels, mostly where the intensity is changing. Note how often and how long. Playing through the same part a second time should be smoother.
+- [ ] Edit a range while the preview plays: the look changes at once (a short hitch is expected).
+- [ ] Export 9:16 and 16:9: the eased frames match the preview at the same time.

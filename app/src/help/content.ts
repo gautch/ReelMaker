@@ -76,7 +76,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         'Each row is one line: its start time, its text, and Split (at the cursor), Merge (with the next line) and Delete. Add line at playhead puts an empty line where the playhead is.',
         'Drag a block on the Lyrics lane of the timeline to move a line, or drag its edges to change when it starts and ends.',
         'Title and artist places that block bottom left, bottom centre, at the top, or hides it.',
-        'The Intensity lane under the Lyrics lane marks where the lyrics get more intense. Drag on the lane to add a range; its edges snap to lyric lines (hold Alt to place freely). Select a range to set its Level, Fade in, Fade out and Curve, or press Delete. Each lyric line is drawn at the highest intensity a range reaches while it shows, and a bar on its block in the Lyrics lane shows the result. A range cannot go below the Base intensity (the dashed line). To give one phrase its own intensity, split the line and put a range over it.',
+        'The Intensity lane under the Lyrics lane marks where the lyrics get more intense. Drag on the lane to add a range; its edges snap to lyric lines (hold Alt to place freely). Select a range to set its Level, Fade in, Fade out and Curve, or press Delete. The look follows the lane's curve while a line is on screen, so a fade eases in or out inside a line, and a bar on each block in the Lyrics lane shows the highest intensity the line reaches. A range cannot go below the Base intensity (the dashed line). To give one phrase its own intensity, split the line and put a range over it.',
         'Drive from drops raises the lines under a drop marker range to the strongest look. It is off until you tick it.',
         'Every change is one undo step.',
       ] },
