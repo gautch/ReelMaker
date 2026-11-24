@@ -1,4 +1,10 @@
-// The project has no @types/node; this is the one fs call the geometry test needs.
+// The project has no @types/node; these are the few fs and path calls the tests need.
 declare module 'node:fs' {
   export function readFileSync(path: string): { buffer: ArrayBuffer; byteOffset: number; byteLength: number };
+  export function readFileSync(path: string, encoding: 'utf8'): string;
+  export function readdirSync(path: string): string[];
+  export function statSync(path: string): { isDirectory(): boolean };
+}
+declare module 'node:path' {
+  export function join(...parts: string[]): string;
 }
