@@ -10,7 +10,9 @@ import { prefetchBackground, previewLayers } from '../../media/sources';
 import { createPlanner } from '../../cuts/plan';
 import { backgroundAt, upcomingBackground } from '../../cuts/schedule';
 import { createClockPlanner, directionAt } from '../../direction/clock';
+import { createLyricsLayer, type LyricsLayer } from '../../lyrics/layerHost';
 import { previewSize } from '../../model/ratio';
+import type { Ratio } from '../../model/types';
 import { resolveDials } from '../../model/resolve';
 import { renderFrame } from '../../renderer/renderFrame';
 import { buildLayoutCommands, WAVE_COLUMNS } from '../../renderer/scene';
@@ -32,6 +34,22 @@ export function Preview() {
     let raf = 0;
     const planner = createPlanner();
     const clockPlanner = createClockPlanner();
+    // The 3D lyric text: one layer for the ratio on screen, created when a Lyrics project first draws and disposed when it stops or the ratio changes.
+    let lyric: { ratio: Ratio; layer: LyricsLayer } | null = null;
+    let lyricTime = 0;
+    const lyricLayerFor = (r: Ratio): LyricsLayer => {
+      if (lyric && lyric.ratio !== r) { lyric.layer.dispose(); lyric = null; }
+      if (!lyric) {
+        lyric = {
+          ratio: r,
+          layer: createLyricsLayer({
+            getProject: () => useStore.getState().project, getTime: () => lyricTime, ratio: r, size: previewSize(r),
+            deps: { onError: (m) => useStore.getState().setNotice(m, 'error') },
+          }),
+        };
+      }
+      return lyric.layer;
+    };
     let cache: { source: string; peaks: Peaks; clipStart: number; clipDur: number; rest: number; peak: number; cols: Float32Array } | null = null;
     const loop = () => {
       try {
@@ -64,7 +82,10 @@ export function Preview() {
           const upItem = up ? media.find((m) => m.id === up.mediaId) : undefined;
           if (up && upItem && up.mediaId !== bg.mediaId) prefetchBackground(upItem, up.layerTime);
           const cmds = buildLayoutCommands(project, r, size.width, size.height, fs, cols);
-          renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds);
+          let lyricLayer: LyricsLayer | undefined;
+          if (project.kind === 'lyrics') { lyricTime = fs.t; lyricLayer = lyricLayerFor(r); }
+          else if (lyric) { lyric.layer.dispose(); lyric = null; }
+          renderFrame(canvas.getContext('2d')!, size.width, size.height, fs, layers, cmds, lyricLayer);
         }
       } catch (err) {
         console.error(err);
@@ -73,7 +94,7 @@ export function Preview() {
       }
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); lyric?.layer.dispose(); lyric = null; };
   }, []);
 
   const drag = useRef<{ x: number; y: number; focus: { x: number; y: number }; key: string } | null>(null);

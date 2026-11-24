@@ -10,6 +10,7 @@ import { ExportDecodeSession, type VideoDecodeMode } from '../media/exportDecode
 import type { ClipDecode } from '../media/fastDecode';
 import type { MediaItem } from '../media/mediaTypes';
 import { clearExportCache, exportLayers, resetPreviewHold } from '../media/sources';
+import { createLyricsLayer } from '../lyrics/layerHost';
 import { clipWindow } from '../model/clip';
 import { canvasSize } from '../model/ratio';
 import type { Project, Ratio } from '../model/types';
@@ -61,7 +62,13 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
       const handle = await req.dir.getFileHandle(name, { create: true });
       const stream = await handle.createWritable();
       const counted = countingStream(stream);
+      // The 3D lyric text for this ratio, at export size; it draws the same frames the preview does.
+      let lyricTime = 0;
+      const lyric = project.kind === 'lyrics'
+        ? createLyricsLayer({ getProject: () => project, getTime: () => lyricTime, ratio, size: { width, height }, deps: { onError: (m) => useStore.getState().setNotice(m, 'error') } })
+        : undefined;
       try {
+        await lyric?.prepare(); // the font is loaded before the first frame, so no frame is drawn without text
         await encodeClip({
           width, height, fps: req.fps, durationSec: dur,
           audio: { buffer: audio.buffer, startSec: clipStart, fadeOutSec: req.fadeOutSec },
@@ -70,10 +77,11 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
           onProgress: (fraction, frame, total) => req.onProgress({ ratioIndex, ratio, fraction, frame, total, bytes: counted.bytes }),
           drawFrame: async (ctx, tSec) => {
             const fs = frameState(clipStart + tSec, project, ratio, audio.duration, analysis);
+            lyricTime = fs.t;
             const bg = backgroundAt(plan, project.background.mediaId, project.cuts.playback, fs, clock);
             const item = req.media.find((m) => m.id === bg.mediaId) ?? null;
             const layers = await exportLayers(item, bg.layerTime, session);
-            renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns));
+            renderFrame(ctx, width, height, fs, layers, buildLayoutCommands(project, ratio, width, height, fs, columns), lyric);
           },
         });
         await stream.close();
@@ -83,6 +91,8 @@ export async function exportProject(req: ExportRequest): Promise<string[]> {
         await stream.abort().catch(() => undefined);
         if (!existed) await req.dir.removeEntry(name).catch(() => undefined);
         throw err;
+      } finally {
+        lyric?.dispose();
       }
     }
     return written;

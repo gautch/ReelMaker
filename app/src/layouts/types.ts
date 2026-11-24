@@ -11,7 +11,7 @@ export interface LayoutInput {
   nudge?: number; // text nudge: the positioned text block lifts by nudge * height (default 0)
   waveform: { style: WaveformStyle; columns: Float32Array; progress: number; thickness?: number };
   timeCurrent: string; timeTotal: string;
-  lyrics?: { line: string | null; placement: TitlePlacement }; // Lyrics projects only: the line showing now and where title and artist go
+  lyrics?: { placement: TitlePlacement }; // Lyrics projects only: where title and artist go
 }
 
 export interface LayoutDef {

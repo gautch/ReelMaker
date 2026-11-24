@@ -2,20 +2,12 @@ import type { DrawCmd } from '../renderer/commands';
 import type { LayoutDef, LayoutInput } from './types';
 import { T, contentBox, fitTitle, unit } from './helpers';
 
-// The middle of the frame is left to the lyrics (a plain text line for now, the 3D text from M3). Title and artist sit in a small block.
+// The middle of the frame is left to the 3D lyric text (drawn under these commands by the lyric layer). Title and artist sit in a small block.
 function render(i: LayoutInput, rule: boolean): DrawCmd[] {
   const { width: w, height: h } = i;
   const U = unit(w, h), s = i.textScale, B = contentBox(w, h);
   const cmds: DrawCmd[] = [];
   const placement = i.lyrics?.placement ?? 'bottom-left';
-  const line = i.lyrics?.line;
-
-  if (line) {
-    const f = fitTitle(line, 84 * U * s, B.w, i.typeface.charW, 4);
-    const lh = f.size * 1.1;
-    const y0 = h / 2 - (f.lines.length * lh) / 2;
-    f.lines.forEach((l, k) => cmds.push(T(i, l, w / 2, y0 + k * lh, f.size, { bold: true, align: 'center' })));
-  }
 
   if (placement !== 'none') {
     const centred = placement !== 'bottom-left';
