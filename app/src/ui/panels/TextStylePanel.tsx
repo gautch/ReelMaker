@@ -30,10 +30,10 @@ export function TextStylePanel() {
         </div>
       </div>
       <div className="group">
-        <h4>Intensity</h4>
-        <RailSlider label="Intensity" value={Math.round(style.intensity * 100)} min={0} max={100} step={1} format={(v) => `${v}%`}
+        <h4>Base intensity</h4>
+        <RailSlider label="Base intensity" value={Math.round(style.intensity * 100)} min={0} max={100} step={1} format={(v) => `${v}%`}
           onChange={(v) => runLyricsDrag((p) => setIntensity(p, v / 100), 'Changed intensity')} />
-        <p className="kv">0% is the Simple look, 100% is Extreme.</p>
+        <p className="kv">0% is the Simple look, 100% is Extreme. Ranges on the Intensity lane of the timeline raise it for the lines they cover.</p>
       </div>
       <div className="group">
         <h4>Font</h4>

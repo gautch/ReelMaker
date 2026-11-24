@@ -41,3 +41,18 @@ describe('dragPatch', () => {
     expect(dragPatch('body', 14, 15.5, line)).toEqual({ mode: 'move', patch: { start: 13.5 } });
   });
 });
+
+describe('laneBlocks intensity', () => {
+  const lines = [L('a', 12, 14), L('b', 16, 18)];
+  const data = { fromDrops: false, ranges: [{ id: 'i1', start: 15, end: 20, level: 0.7, fadeIn: 0, fadeOut: 0, curve: 'hard' as const }] };
+  it('gives each block the intensity of its line: the range raises only the lines it covers', () => {
+    const b = laneBlocks(lines, vp, 400, { base: 0.2, data, markers: [] });
+    expect(b[0].intensity).toBeCloseTo(0.2);
+    expect(b[1].intensity).toBeCloseTo(0.7);
+  });
+  it('is 0 without the extra argument and the blocks are otherwise unchanged', () => {
+    const b = laneBlocks(lines, vp, 400);
+    expect(b.map((x) => x.intensity)).toEqual([0, 0]);
+    expect(b[0]).toMatchObject({ id: 'a', text: 'a' });
+  });
+});

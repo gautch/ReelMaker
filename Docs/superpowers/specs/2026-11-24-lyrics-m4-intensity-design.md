@@ -94,3 +94,7 @@ File layout, how the lane draws its fades, the inspector's exact layout, colours
 ## Open items carried on
 
 The additive layer and bloom over bright backgrounds (M6); motion between lines and the text sway (M5); the extras pass minors; the M3 and M2 deferred minors.
+
+## Results (filled in by the builder)
+
+Built on branch `lyrics-m4` (from `lyrics-extras`). `tsc` and `vite build` are clean and the suite passes (the count is in the final message). Calls beyond the design, all in the ledger: a `setRangeSpan` edit (drawing a range by dragging left or right sets both ends at once); the host memoises a line's intensity in a map keyed by line id because it looks up two lines every frame; the new lane and the Lyrics lane get fixed heights that match their canvases (the clipped Lyrics lane from M2 is fixed too) and the timeline height counts both lanes and the control row; the lane's control row holds the Drive from drops box and, for a selected range, Level, Fade in, Fade out, Curve and Delete. Not done: a look in a browser (the Chrome extension was not connected earlier), so drawing, dragging, snapping and the inspector are for the user's check with the checklist.

@@ -11,10 +11,11 @@ import { newGestureKey } from '../../state/history';
 import { cutTimes } from '../../cuts/schedule';
 import { flipTimes, reverseSpans } from '../../direction/clock';
 import { LaneCanvas } from './LaneCanvas';
+import { IntensityTrack } from './IntensityTrack';
 import { LyricsLane } from './LyricsTrack';
 import { MarkersLane } from './MarkersLane';
 import { gridLines, sectionColorVar, sectionRects, stemLanes, visibleCutTicks, visibleSpans, visibleTicks } from './lanes';
-import { laneMetrics } from './timelineFit';
+import { laneMetrics, markersVisible } from './timelineFit';
 import { centerOn, fitViewport, niceStep, panViewport, timeToX, xToTime, zoomViewport, type Viewport } from './viewport';
 
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -45,6 +46,8 @@ export function Timeline() {
   const stems = useStore((s) => s.stems);
   const showStemLanes = useStore((s) => s.showStemLanes);
   const setShowStemLanes = useStore((s) => s.setShowStemLanes);
+  const markersSetting = useStore((s) => s.showMarkers);
+  const setShowMarkers = useStore((s) => s.setShowMarkers);
   const stemRows = useMemo(() => stemLanes(stems), [stems]);
   const area = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -57,7 +60,8 @@ export function Timeline() {
   const [height, setHeight] = useState(96);
   const [vp, setVp] = useState<Viewport>({ start: 0, span: 30 });
   const [viewH, setViewH] = useState(() => window.innerHeight);
-  const lm = laneMetrics(viewH);
+  const markersOn = markersVisible(markersSetting, kind);
+  const lm = laneMetrics(viewH, kind === 'lyrics', markersOn);
   const total = audio?.duration ?? 0;
   const zoomed = total > 0 && vp.span < total - 0.01;
 
@@ -288,6 +292,7 @@ export function Timeline() {
             <span>{tempo.bpm} BPM{' \u00b7 '}4/4{' \u00b7 '}{totalBars} bars</span>
           </>
         )}
+        <button className="chip" aria-pressed={markersOn} title="Show or hide the Markers rows (markers keep working while hidden)" onClick={(e) => { setShowMarkers(!markersOn); e.currentTarget.blur(); }}>Markers</button>
         {stemRows.length > 0 && (
           <button className="chip" aria-pressed={showStemLanes} onClick={(e) => { setShowStemLanes(!showStemLanes); e.currentTarget.blur(); }}>Stems</button>
         )}
@@ -306,6 +311,18 @@ export function Timeline() {
           >
             <canvas ref={wave} />
           </div>
+
+          {showStemLanes && stemRows.length > 0 && (
+            <div className="tl-lane-row" style={{ display: 'contents' }}>
+              <div className="tl-group">STEMS</div>
+              {stemRows.map((l) => (
+                <div className="tl-lane-row" key={l.id} style={{ display: 'contents' }}>
+                  <div className="tl-lab">{l.label}</div>
+                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={lm.stem} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="tl-lab">SECTIONS</div>
           <div className="tl-lane"><LaneCanvas width={width} height={lm.lane} draw={drawSections} deps={[analysis, tempo, vp, audio]} /></div>
@@ -334,21 +351,11 @@ export function Timeline() {
             </div>
           ))}
 
-          {kind === 'lyrics' && <div className="tl-lane-row" style={{ display: 'contents' }}><LyricsLane width={width} vp={vp} /></div>}
+          {kind === 'lyrics' && <div className="tl-lane-row" style={{ display: 'contents' }}><LyricsLane width={width} vp={vp} /><IntensityTrack width={width} vp={vp} duration={audio.duration} /></div>}
 
-          <div className="tl-lane-row" style={{ display: 'contents' }}>
-            <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />
-          </div>
-
-          {showStemLanes && stemRows.length > 0 && (
+          {markersOn && (
             <div className="tl-lane-row" style={{ display: 'contents' }}>
-              <div className="tl-group">STEMS</div>
-              {stemRows.map((l) => (
-                <div className="tl-lane-row" key={l.id} style={{ display: 'contents' }}>
-                  <div className="tl-lab">{l.label}</div>
-                  <div className="tl-lane tl-lane-stem"><LaneCanvas width={width} height={lm.stem} draw={drawStem(l.peaks)} deps={[l.peaks, vp, win.start, win.duration]} /></div>
-                </div>
-              ))}
+              <MarkersLane width={width} vp={vp} clipStart={win.start} clipEnd={win.start + win.duration} duration={audio.duration} />
             </div>
           )}
 

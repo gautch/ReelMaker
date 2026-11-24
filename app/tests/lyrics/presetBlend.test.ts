@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blendPreset, quantizeIntensity } from '../../src/lyrics/blend';
+import { SHAPE_STEPS, blendPreset, quantizeIntensity } from '../../src/lyrics/blend';
 import { gold } from '../../src/lyrics/presets/gold';
 
 // Same keys at every depth (arrays compared by length and element shape).
@@ -36,10 +36,12 @@ describe('blendPreset', () => {
 });
 
 describe('quantizeIntensity', () => {
-  it('snaps to 20 steps', () => {
+  it('snaps to ten steps', () => {
+    expect(SHAPE_STEPS).toBe(10);
     expect(quantizeIntensity(0.52)).toBe(0.5);
-    expect(quantizeIntensity(0.53)).toBe(0.55);
+    expect(quantizeIntensity(0.56)).toBe(0.6);
     expect(quantizeIntensity(0.5)).toBe(0.5);
+    expect(quantizeIntensity(0.04)).toBe(0);
   });
 
   it('clamps to 0..1', () => {

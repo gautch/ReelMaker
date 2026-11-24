@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { defaultProject, defaultLayoutFor, type Project } from '../src/model/types';
-import { defaultStyle } from '../src/model/lyrics';
+import { defaultIntensity, defaultStyle } from '../src/model/lyrics';
 import { PRESETS } from '../src/lyrics/presets';
 import { defaultLabel } from '../src/state/history';
 import { CURRENT_VERSION, serializeProject } from '../src/project/schema';
@@ -24,6 +24,7 @@ describe('lyrics project data', () => {
       lyrics: {
         titlePlacement: 'top',
         style: defaultStyle,
+        intensity: defaultIntensity,
         lines: [
           { id: 'l1', start: 1, end: 3, text: 'Hello world', words: [{ start: 1, end: 2, text: 'Hello', source: 'enhanced' }, { start: 2, end: 3, text: 'world', source: 'estimated' }] },
           { id: 'l2', start: 3, end: 5, text: 'Next' },
@@ -35,7 +36,7 @@ describe('lyrics project data', () => {
   it('a file with no kind or lyrics loads as an empty Reel project', () => {
     const p = sanitizeProject({ ...defaultProject, kind: undefined, lyrics: undefined }, new Set());
     expect(p.kind).toBe('reel');
-    expect(p.lyrics).toEqual({ lines: [], titlePlacement: 'bottom-left', style: defaultStyle });
+    expect(p.lyrics).toEqual({ lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity });
   });
   it('replaces a layout id of the other kind with the default for the project kind', () => {
     expect(sane({ kind: 'lyrics', layoutId: 'poster' }).layoutId).toBe('lyrics-plain');
@@ -117,5 +118,45 @@ describe('a saved look from before streakColor', () => {
     const bad = JSON.parse(JSON.stringify(PRESETS.gold));
     bad.streakColor = 'x';
     expect(sane({ kind: 'lyrics', lyrics: { lines: [], style: { preset: bad } } }).lyrics.style.preset).toBeNull();
+  });
+});
+
+describe('lyrics intensity block', () => {
+  const rng = (o: Record<string, unknown> = {}) => ({ id: 'i1', start: 1, end: 5, level: 0.8, fadeIn: 0.5, fadeOut: 0.5, curve: 'linear', ...o });
+  const load = (intensity: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], intensity } }).lyrics.intensity;
+  it('round trips ranges and the drops switch', () => {
+    const p: Project = {
+      ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain',
+      lyrics: { ...defaultProject.lyrics, intensity: { fromDrops: true, ranges: [{ id: 'i1', start: 1, end: 5, level: 0.8, fadeIn: 0.5, fadeOut: 1, curve: 'ease-out' }] } },
+    };
+    expect(roundTrip(p).lyrics.intensity).toEqual(p.lyrics.intensity);
+  });
+  it('loads the default when the block is missing or hostile', () => {
+    expect(sane({ lyrics: { lines: [] } }).lyrics.intensity).toEqual({ ranges: [], fromDrops: false });
+    expect(load(JSON.parse('{"__proto__":{"x":1}}'))).toEqual({ ranges: [], fromDrops: false });
+    expect(load('x')).toEqual({ ranges: [], fromDrops: false });
+    expect(load({ ranges: 'x', fromDrops: 'yes' })).toEqual({ ranges: [], fromDrops: false });
+  });
+  it('drops reversed, zero-length, negative-start and non-finite ranges', () => {
+    const r = load({ ranges: [rng({ start: 5, end: 1 }), rng({ start: 2, end: 2 }), rng({ start: -1 }), rng({ start: NaN }), rng({ end: null }), rng({ level: 'x' }), 'junk', rng({ id: 'ok', start: 6, end: 8 })] }).ranges;
+    expect(r.map((x) => x.id)).toEqual(['ok']);
+  });
+  it('clamps level, defaults bad fades and curves, and scales fades to fit', () => {
+    const [a, b, c] = load({ ranges: [rng({ id: 'a', level: 9, fadeIn: -2, curve: 'wobble' }), rng({ id: 'b', level: -1, fadeIn: NaN, fadeOut: 'x' }), rng({ id: 'c', start: 20, end: 22, fadeIn: 4, fadeOut: 4 })] }).ranges;
+    expect(a.level).toBe(1);
+    expect(a.fadeIn).toBe(0);
+    expect(a.curve).toBe('s-curve');
+    expect(b.level).toBe(0);
+    expect(b.fadeIn).toBe(0.5);
+    expect(b.fadeOut).toBe(0.5);
+    expect(c.fadeIn + c.fadeOut).toBeLessThanOrEqual(2 + 1e-9);
+    expect(c.fadeIn).toBeCloseTo(c.fadeOut);
+  });
+  it('sorts, makes ids unique and caps at 500', () => {
+    const r = load({ ranges: [rng({ id: 'd', start: 9, end: 10 }), rng({ id: 'd', start: 3, end: 4 }), { start: 1, end: 2, level: 1, fadeIn: 0, fadeOut: 0, curve: 'hard' }] }).ranges;
+    expect(r.map((x) => x.start)).toEqual([1, 3, 9]);
+    expect(new Set(r.map((x) => x.id)).size).toBe(3);
+    const many = Array.from({ length: 501 }, (_, i) => rng({ id: `n${i}`, start: i, end: i + 0.5 }));
+    expect(load({ ranges: many }).ranges).toHaveLength(500);
   });
 });

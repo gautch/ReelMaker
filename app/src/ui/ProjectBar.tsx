@@ -56,9 +56,9 @@ export function ProjectBar() {
           }}
         />
       </label>
-      <span className="chips" role="group" aria-label="Project type">
+      <span className="seg projbar-kind" role="group" aria-label="Project type">
         {(['reel', 'lyrics'] as const).map((k) => (
-          <button key={k} className="chip" aria-pressed={kind === k} disabled={exporting} onClick={() => runLyricsEdit((p) => setKind(p, k), 'Changed project type')}>{k === 'reel' ? 'Reel' : 'Lyrics'}</button>
+          <button key={k} aria-pressed={kind === k} disabled={exporting} onClick={() => runLyricsEdit((p) => setKind(p, k), 'Changed project type')}>{k === 'reel' ? 'Reel' : 'Lyrics'}</button>
         ))}
       </span>
       <i className={`projbar-dot ${dirty ? 'on' : ''}`} role="img" aria-label={dirty ? 'Unsaved changes' : 'No unsaved changes'} title={dirty ? 'Unsaved changes' : 'Saved'} />

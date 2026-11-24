@@ -6,6 +6,7 @@ import type { LyricLayer } from '../renderer/renderFrame';
 import type { FontId, Preset } from './blend';
 import { drawTextLayer } from './composite';
 import { loadFont } from './fonts';
+import { intensityAt, upcomingLevels } from './intensity';
 import { effectivePreset } from './look';
 import { createTextRenderer, type TextRenderer } from './text3d';
 import { ROW_CHARS, wrapRows } from './wrap';
@@ -29,8 +30,8 @@ export interface LyricsLayer extends LyricLayer {
   dispose(): void;
 }
 
-/** How long before a line starts the host builds its geometry, so the build happens while the previous line is still showing. */
-const PREBUILD_AHEAD = 1;
+/** How far ahead the host builds the geometry the lyrics will need, so the builds happen while earlier frames are showing. */
+const PREBUILD_AHEAD = 4;
 
 const realDeps: LyricsLayerDeps = { loadFont, createRenderer: createTextRenderer };
 
@@ -42,10 +43,23 @@ export function createLyricsLayer(opts: {
   getProject: () => Project; getTime: () => number; ratio: Ratio; size: { width: number; height: number }; deps?: Partial<LyricsLayerDeps>;
 }): LyricsLayer {
   const deps: LyricsLayerDeps = { ...realDeps, ...opts.deps };
+  // The levels to build ahead, recomputed per half second or when something they depend on is edited, and the (line, look, level) already asked for.
+  let plan: { bucket: number; lines: unknown; intensity: unknown; markers: unknown; base: number; list: ReturnType<typeof upcomingLevels> } | null = null;
+  const asked = new Set<string>();
+  const nextToBuild = (p: Project, t: number) => {
+    const bucket = Math.floor(t * 2), base = p.lyrics.style.intensity;
+    if (!plan || plan.bucket !== bucket || plan.lines !== p.lyrics.lines || plan.intensity !== p.lyrics.intensity || plan.markers !== p.markers || plan.base !== base) {
+      plan = { bucket, lines: p.lyrics.lines, intensity: p.lyrics.intensity, markers: p.markers, base, list: upcomingLevels(p.lyrics.lines, bucket / 2, PREBUILD_AHEAD, base, p.lyrics.intensity, p.markers) };
+    }
+    for (const item of plan.list) {
+      const key = `${item.line.id}|${looks}|${item.level}`;
+      if (!asked.has(key)) return { item, key };
+    }
+    return null;
+  };
   let renderer: TextRenderer | null = null;
   let appliedKey = '';
-  let looks = 0; // counts applied looks, so a new look builds the next line again
-  let prebuilt = '';
+  let looks = 0; // counts applied looks, so a new look builds everything again
   let failedKey = '';
   let pending: Promise<void> | null = null;
   let disposed = false;
@@ -90,19 +104,19 @@ export function createLyricsLayer(opts: {
       sync(p);
       if (!renderer) return;
       const t = opts.getTime();
-      // Build the next line's geometry while the current one is still showing, so a line change does not freeze the preview.
-      const next = p.lyrics.lines.find((l) => l.start > t);
-      if (next && next.start - t <= PREBUILD_AHEAD) {
-        const mark = `${next.id}|${looks}|${p.lyrics.style.intensity}`;
-        if (mark !== prebuilt) {
-          prebuilt = mark;
-          const nextRows = wrapRows(next.text, ROW_CHARS[opts.ratio]);
-          if (nextRows.length) renderer.prebuild(nextRows, p.lyrics.style.intensity);
-        }
+      // Build one level of the geometry the lyrics will need in the next seconds, so it is ready when it is reached and a fade does not freeze the preview.
+      const todo = nextToBuild(p, t);
+      if (todo) {
+        asked.add(todo.key);
+        if (asked.size > 5000) asked.clear();
+        const ahead = wrapRows(todo.item.line.text, ROW_CHARS[opts.ratio]);
+        if (ahead.length) renderer.prebuild(ahead, todo.item.level);
       }
-      const rows = activeRows(p, t, opts.ratio);
-      if (!rows.length) return;
-      renderer.draw(rows, p.lyrics.style.intensity, t);
+      const line = activeLine(p.lyrics.lines, t);
+      const rows = line ? wrapRows(line.text, ROW_CHARS[opts.ratio]) : [];
+      if (!line || !rows.length) return;
+      // The look follows the Intensity lane at this moment (a fade eases inside a line); preview and export both ask for it by time.
+      renderer.draw(rows, intensityAt(t, p.lyrics.style.intensity, p.lyrics.intensity, p.markers), t);
       drawTextLayer(ctx, renderer.canvas, w, h);
     },
     async prepare() {

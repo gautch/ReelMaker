@@ -49,11 +49,12 @@ export interface Preset {
   extreme: PresetParams;
 }
 
-export const INTENSITY_STEPS = 20;
+/** The 3D shape (depth, bevel) is built for the nearest of these levels; colour, glow and the extras use the exact value. */
+export const SHAPE_STEPS = 10;
 
 export function quantizeIntensity(t: number): number {
   const c = Math.min(1, Math.max(0, t));
-  return Math.round(c * INTENSITY_STEPS) / INTENSITY_STEPS;
+  return Math.round(c * SHAPE_STEPS) / SHAPE_STEPS;
 }
 
 // shortcut: per-channel lerp in sRGB hex, not linear light; revisit if mid-blend colours look muddy.

@@ -3,13 +3,14 @@ import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import type { TextRenderer } from '../src/lyrics/text3d';
 import { activeRows, createLyricsLayer, type LyricsLayerDeps } from '../src/lyrics/layerHost';
 import { defaultProject, type Project } from '../src/model/types';
-import { defaultStyle, type LyricLine, type LyricsStyle } from '../src/model/lyrics';
+import { defaultStyle, type IntensityData, type IntensityRange, type LyricLine, type LyricsStyle } from '../src/model/lyrics';
+import type { Marker } from '../src/model/markers';
 import { ROW_CHARS } from '../src/lyrics/wrap';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
-const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics'): Project => ({
-  ...defaultProject, kind, layoutId: kind === 'lyrics' ? 'lyrics-plain' : 'spec-sheet',
-  lyrics: { ...defaultProject.lyrics, lines, style: { ...defaultStyle, ...style } },
+const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics', extra: { intensity?: IntensityData; markers?: Marker[] } = {}): Project => ({
+  ...defaultProject, kind, layoutId: kind === 'lyrics' ? 'lyrics-plain' : 'spec-sheet', markers: extra.markers ?? [],
+  lyrics: { ...defaultProject.lyrics, lines, style: { ...defaultStyle, ...style }, intensity: extra.intensity ?? defaultProject.lyrics.intensity },
 });
 
 describe('activeRows', () => {
@@ -177,37 +178,55 @@ describe('createLyricsLayer', () => {
 });
 
 describe('createLyricsLayer: building ahead and failures', () => {
-  const two = [ln('a', 2, 5, 'Hello world'), ln('b', 6, 9, 'Next line here')];
+  const two = [ln('a', 2, 5.5, 'Hello world'), ln('b', 6, 9, 'Next line here'), ln('c', 20, 25, 'Far away')];
 
-  it('builds the next line ahead of its start, once, and not when it is far away', async () => {
+  it('builds ahead the lines that start within four seconds, once, and not the far ones', async () => {
     const s = setup(project(two, { intensity: 0.4 }));
     await s.layer.prepare();
-    s.setTime(3); // line b starts in 3 s: too far
-    s.draw();
-    expect(s.f.renderers[0].prebuild).not.toHaveBeenCalled();
-    s.setTime(5.2); // 0.8 s before b
+    s.setTime(0); // window 0..4: line a only
     s.draw();
     s.draw();
-    expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(1);
-    expect(s.f.renderers[0].prebuild).toHaveBeenCalledWith(['Next line here'], 0.4);
+    const pre = s.f.renderers[0].prebuild;
+    expect(pre).toHaveBeenCalledTimes(1);
+    expect(pre).toHaveBeenLastCalledWith(['Hello world'], 0.4);
+    s.setTime(3); // window 3..7: line b joins, line a is done
+    s.draw();
+    s.draw();
+    expect(pre).toHaveBeenCalledTimes(2);
+    expect(pre).toHaveBeenLastCalledWith(['Next line here'], 0.4);
+    expect(pre.mock.calls.some((c) => c[0][0] === 'Far away')).toBe(false);
   });
 
-  it('builds again for the following line and after the look changes, never for a Reel project or past the last line', async () => {
+  it('builds the levels a fade passes through, in order of need, one per frame and each once', async () => {
+    const fade: IntensityRange = { id: 'r1', start: 0, end: 10, level: 1, fadeIn: 10, fadeOut: 0, curve: 'linear' };
+    const s = setup(project([ln('a', 0, 10, 'Hello world')], { intensity: 0 }, 'lyrics', { intensity: { fromDrops: false, ranges: [fade] } }));
+    await s.layer.prepare();
+    s.setTime(0);
+    const pre = s.f.renderers[0].prebuild;
+    for (let i = 0; i < 8; i++) {
+      s.draw();
+      if (i < 5) expect(pre).toHaveBeenCalledTimes(i + 1); // one more level each frame
+    }
+    expect(pre.mock.calls.map((c) => c[1])).toEqual([0, 0.1, 0.2, 0.3, 0.4]);
+    expect(pre).toHaveBeenCalledTimes(5);
+  });
+
+  it('builds again for a new look, never for a Reel project, and nothing past the last line', async () => {
     const s = setup(project(two));
     await s.layer.prepare();
-    s.setTime(5.5);
+    s.setTime(0);
     s.draw();
-    s.setTime(8.9);
-    s.draw(); // inside b, no next line
     expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(1);
     s.setProject(project(two, { presetId: 'fire' }));
     await s.layer.prepare();
-    s.setTime(5.5);
+    s.draw();
+    expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(2);
+    s.setTime(30); // past the last line
     s.draw();
     expect(s.f.renderers[0].prebuild).toHaveBeenCalledTimes(2);
     const reel = setup(project(two, {}, 'reel'));
     await reel.layer.prepare();
-    reel.setTime(5.5);
+    reel.setTime(0);
     reel.draw();
     expect(reel.f.renderers).toHaveLength(0);
   });
@@ -220,5 +239,73 @@ describe('createLyricsLayer: building ahead and failures', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(s.f.errors).toHaveLength(1);
     expect(s.ctx.drawImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('createLyricsLayer: intensity follows the lane in time', () => {
+  const hard = (id: string, start: number, end: number, level: number): IntensityRange => ({ id, start, end, level, fadeIn: 0, fadeOut: 0, curve: 'hard' });
+  const two = [ln('a', 2, 5.5, 'Hello world'), ln('b', 6, 9, 'Next line here')];
+  const drawn = (s: ReturnType<typeof setup>) => s.f.renderers[0].draw.mock.calls.map((c) => c[1] as number);
+
+  it('eases through a fade-in inside one line instead of jumping to its peak', async () => {
+    const fade: IntensityRange = { id: 'r1', start: 0, end: 10, level: 1, fadeIn: 10, fadeOut: 0, curve: 'linear' };
+    const s = setup(project([ln('a', 0, 10, 'Hello world')], { intensity: 0 }, 'lyrics', { intensity: { fromDrops: false, ranges: [fade] } }));
+    await s.layer.prepare();
+    for (const t of [0, 2.5, 5, 7.5]) { s.setTime(t); s.draw(); }
+    const v = drawn(s);
+    [0, 0.25, 0.5, 0.75].forEach((x, i) => expect(v[i]).toBeCloseTo(x));
+  });
+
+  it('eases down through a fade-out', async () => {
+    const fade: IntensityRange = { id: 'r1', start: 0, end: 10, level: 1, fadeIn: 0, fadeOut: 10, curve: 'linear' };
+    const s = setup(project([ln('a', 0, 10, 'Hello world')], {}, 'lyrics', { intensity: { fromDrops: false, ranges: [fade] } }));
+    await s.layer.prepare();
+    for (const t of [0, 5, 9]) { s.setTime(t); s.draw(); }
+    const v = drawn(s);
+    expect(v[0]).toBeCloseTo(1);
+    expect(v[1]).toBeCloseTo(0.5);
+    expect(v[2]).toBeCloseTo(0.1);
+  });
+
+  it('draws the level of a plateau and the base elsewhere', async () => {
+    const s = setup(project(two, { intensity: 0.1 }, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.8)] } }));
+    await s.layer.prepare();
+    for (const t of [2.5, 5, 7]) { s.setTime(t); s.draw(); }
+    const v = drawn(s);
+    expect(v[0]).toBeCloseTo(0.8);
+    expect(v[1]).toBeCloseTo(0.8);
+    expect(v[2]).toBeCloseTo(0.1);
+  });
+
+  it('draws a steady line at exactly the base every frame, as before', async () => {
+    const s = setup(project(two, { intensity: 0.4 }));
+    await s.layer.prepare();
+    for (const t of [2.1, 3, 4.4]) { s.setTime(t); s.draw(); }
+    expect(drawn(s)).toEqual([0.4, 0.4, 0.4]);
+  });
+
+  it('uses an edited range on the very next frame without a new renderer', async () => {
+    const s = setup(project(two, {}, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.8)] } }));
+    await s.layer.prepare();
+    s.setTime(3);
+    s.draw();
+    s.setProject(project(two, {}, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.3)] } }));
+    s.draw();
+    const v = drawn(s);
+    expect(v[0]).toBeCloseTo(0.8);
+    expect(v[1]).toBeCloseTo(0.3);
+    expect(s.f.renderers).toHaveLength(1);
+    expect(s.f.renderers[0].configure).not.toHaveBeenCalled();
+  });
+
+  it('Drive from drops follows the drop marker in time', async () => {
+    const drop: Marker = { id: 'k1', kind: 'range', t: 3, end: 4, state: 'drop' };
+    const s = setup(project(two, { intensity: 0.1 }, 'lyrics', { markers: [drop], intensity: { fromDrops: true, ranges: [] } }));
+    await s.layer.prepare();
+    for (const t of [2.5, 3.5, 4.5]) { s.setTime(t); s.draw(); }
+    const v = drawn(s);
+    expect(v[0]).toBeCloseTo(0.1);
+    expect(v[1]).toBe(1);
+    expect(v[2]).toBeCloseTo(0.1);
   });
 });
