@@ -1,0 +1,127 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { useStore } from '../src/state/store';
+import { defaultProject, type Project } from '../src/model/types';
+import { defaultStyle, type LyricsStyle } from '../src/model/lyrics';
+import { PRESETS } from '../src/lyrics/presets';
+import { setRoleColour } from '../src/lyrics/look';
+import { EMPTY_HISTORY } from '../src/state/history';
+import { runLyricsDrag, runLyricsEdit } from '../src/ui/panels/lyricsActions';
+import { resetLook, setFont, setIntensity, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
+
+const withStyle = (style: Partial<LyricsStyle> = {}): Project => ({
+  ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, style: { ...defaultStyle, ...style } },
+});
+const styleOf = (p: Project) => p.lyrics.style;
+
+describe('setPreset', () => {
+  it('sets the id and starts the new look clean', () => {
+    const p = withStyle({ presetId: 'gold', preset: PRESETS.gold, tweaks: { depth: 1.2 }, font: 'anton', intensity: 0.7 });
+    const q = setPreset(p, 'fire');
+    expect(styleOf(q)).toEqual({ presetId: 'fire', intensity: 0.7, preset: null, tweaks: {}, font: null });
+  });
+  it('is a no-op for the same untouched look', () => {
+    const p = withStyle({ presetId: 'candy' });
+    expect(setPreset(p, 'candy')).toBe(p);
+  });
+});
+
+describe('setIntensity', () => {
+  it('clamps to 0..1 and ignores NaN', () => {
+    expect(styleOf(setIntensity(withStyle(), 3)).intensity).toBe(1);
+    expect(styleOf(setIntensity(withStyle({ intensity: 0.5 }), -1)).intensity).toBe(0);
+    const p = withStyle({ intensity: 0.5 });
+    expect(setIntensity(p, NaN)).toBe(p);
+    expect(setIntensity(p, 0.5)).toBe(p);
+  });
+});
+
+describe('setFont', () => {
+  it('sets a face or null for the preset default', () => {
+    expect(styleOf(setFont(withStyle(), 'bungee')).font).toBe('bungee');
+    expect(styleOf(setFont(withStyle({ font: 'bungee' }), null)).font).toBeNull();
+    const p = withStyle();
+    expect(setFont(p, null)).toBe(p);
+  });
+});
+
+describe('setRole', () => {
+  it('copies the shipped look into the project on the first edit, changing only that role', () => {
+    const q = setRole(withStyle({ presetId: 'candy' }), 'face', '#ff0000');
+    expect(styleOf(q).preset).toEqual(setRoleColour(PRESETS.candy, 'face', '#ff0000'));
+  });
+  it('keeps earlier edits when another role is edited', () => {
+    const a = setRole(withStyle(), 'face', '#ff0000');
+    const b = setRole(a, 'body', '#0000ff');
+    expect(styleOf(b).preset).toEqual(setRoleColour(setRoleColour(PRESETS.gold, 'face', '#ff0000'), 'body', '#0000ff'));
+  });
+  it('is a no-op when the colour is already there', () => {
+    const a = setRole(withStyle(), 'rim', '#00ff00');
+    expect(setRole(a, 'rim', '#00ff00')).toBe(a);
+  });
+});
+
+describe('setTweak', () => {
+  it('clamps to 0.5..1.5 and removes the key at 1', () => {
+    expect(styleOf(setTweak(withStyle(), 'depth', 9)).tweaks).toEqual({ depth: 1.5 });
+    expect(styleOf(setTweak(withStyle(), 'glow', 0)).tweaks).toEqual({ glow: 0.5 });
+    expect(styleOf(setTweak(withStyle({ tweaks: { depth: 1.2 } }), 'depth', 1)).tweaks).toEqual({});
+  });
+  it('ignores NaN and unchanged values', () => {
+    const p = withStyle({ tweaks: { depth: 1.2 } });
+    expect(setTweak(p, 'depth', NaN)).toBe(p);
+    expect(setTweak(p, 'depth', 1.2)).toBe(p);
+    const d = withStyle();
+    expect(setTweak(d, 'light', 1)).toBe(d);
+  });
+});
+
+describe('resetLook', () => {
+  it('clears the copy, tweaks and font but keeps the preset and the intensity', () => {
+    const p = withStyle({ presetId: 'chrome', intensity: 0.4, preset: PRESETS.chrome, tweaks: { gloss: 1.3 }, font: 'lilita' });
+    expect(styleOf(resetLook(p))).toEqual({ presetId: 'chrome', intensity: 0.4, preset: null, tweaks: {}, font: null });
+  });
+  it('is a no-op on an untouched look', () => {
+    const p = withStyle({ intensity: 0.4 });
+    expect(resetLook(p)).toBe(p);
+  });
+});
+
+describe('undo steps', () => {
+  beforeEach(() => {
+    const p = withStyle();
+    useStore.setState({ project: p, cleanProject: p, history: EMPTY_HISTORY });
+  });
+  it('each style change is its own undo step and undo restores the previous style', () => {
+    const before = useStore.getState().project.lyrics.style;
+    runLyricsEdit((p) => setPreset(p, 'candy'), 'Changed look');
+    runLyricsEdit((p) => setIntensity(p, 0.8), 'Changed intensity');
+    runLyricsEdit((p) => setRole(p, 'face', '#ff0000'), 'Changed colour');
+    expect(useStore.getState().history.past).toHaveLength(3);
+    useStore.getState().undo();
+    useStore.getState().undo();
+    useStore.getState().undo();
+    expect(useStore.getState().project.lyrics.style).toEqual(before);
+  });
+});
+
+describe('runLyricsDrag', () => {
+  beforeEach(() => {
+    const p = withStyle();
+    useStore.setState({ project: p, cleanProject: p, history: EMPTY_HISTORY });
+  });
+  it('merges the ticks of one drag into one undo step and starts a new step after a pause', () => {
+    let now = 1_000_000;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      for (const v of [0.1, 0.2, 0.3, 0.4]) { runLyricsDrag((p) => setIntensity(p, v), 'Changed intensity'); now += 50; }
+      expect(useStore.getState().history.past).toHaveLength(1);
+      now += 2000;
+      runLyricsDrag((p) => setIntensity(p, 0.9), 'Changed intensity');
+      expect(useStore.getState().history.past).toHaveLength(2);
+      useStore.getState().undo();
+      expect(useStore.getState().project.lyrics.style.intensity).toBeCloseTo(0.4);
+      useStore.getState().undo();
+      expect(useStore.getState().project.lyrics.style.intensity).toBe(0);
+    } finally { spy.mockRestore(); }
+  });
+});

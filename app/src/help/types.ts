@@ -1,7 +1,7 @@
 import type { TabId } from '../state/store';
 
 /** Every tab, in tab order. The Help has one topic per tab. */
-export const HELP_TAB_IDS = ['audio', 'layout', 'text', 'lyrics', 'background', 'style', 'direct', 'export'] as const satisfies readonly TabId[];
+export const HELP_TAB_IDS = ['audio', 'layout', 'text', 'lyrics', 'textstyle', 'background', 'style', 'direct', 'export'] as const satisfies readonly TabId[];
 /** Compile-time check: this line stops type-checking if a TabId is missing from HELP_TAB_IDS. */
 export const HELP_TABS_COMPLETE: [Exclude<TabId, (typeof HELP_TAB_IDS)[number]>] extends [never] ? true : false = true;
 

@@ -241,3 +241,16 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [x] Save, reopen: the lines, placement and project type are the same.
 - [x] Export LRC, then Import it again: start and end times match (to 0.01 s).
 - [x] A Reel project is unchanged: no Lyrics tab or lane, the same ten layouts, the same export.
+
+## Lyrics M3 (style engine)
+- [ ] Open the app with `#lyrics-looks` on the address (http://127.0.0.1:5173/#lyrics-looks). Compare every look, Simple on the left and Extreme on the right, with the prototype (`Docs/lyrics-prototype/template.html`, same word, same intensity): Gold Award (AWARD), Candy (Unicorn), Fire (FIRE), Chrome (FURIOUS). Sparkle, streaks and the Fire flame are not expected yet. Look closely for stray triangles across letter notches, and for sharp corner tips on the back layers at Extreme.
+- [ ] A Lyrics project with an imported LRC shows the 3D line in the preview while playing, and it changes with the lyrics. The title and artist block stays in the margin. No line active shows nothing.
+- [ ] Text style tab (Lyrics projects only): switch Gold Award, Candy, Fire and Chrome; the preview follows each time. Switch quickly ten times and check the browser console for WebGL context warnings.
+- [ ] Move Intensity between 0% and 100% for each look; the change is smooth and matches the gallery.
+- [ ] Change Font; change Face, Rim and Body colours (each recolours every layer of that part); Reset look returns to the shipped colours. The Reset button is disabled when nothing has been changed.
+- [ ] Show advanced: Depth, Bevel, Glow, Light and Gloss each change the look, and none of them makes the letters break up at 50% or 150%.
+- [ ] A long lyric line wraps onto two or three rows on 9:16 and stays readable; on 16:9 it uses fewer rows. A line with one very long word still fits.
+- [ ] Export 9:16 and 16:9 and play both: the 3D text is there, matches the preview, and is in sync with the audio. Note the export time of a full song against its length.
+- [ ] Undo and redo each of: look, intensity (one drag is one step), font, colour (one picker drag is one step), tweak, Reset look.
+- [ ] Save and reopen: look, intensity, font, colours and tweaks are the same.
+- [ ] A Reel project is unchanged and has no Lyrics or Text style tab.

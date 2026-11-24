@@ -42,3 +42,15 @@ export function startTimeCommit(draft: string, start: number): number | null {
 export function runLyricsEdit(fn: (p: Project) => Project, label: string): void {
   useStore.getState().updateProject(fn, { label, key: newGestureKey() });
 }
+
+let dragKey = '';
+let dragAt = 0;
+const DRAG_PAUSE_MS = 500;
+
+/** For sliders and colour pickers, which fire on every tick: ticks less than half a second apart share one undo step. */
+export function runLyricsDrag(fn: (p: Project) => Project, label: string): void {
+  const now = Date.now();
+  if (!dragKey || now - dragAt > DRAG_PAUSE_MS) dragKey = newGestureKey();
+  dragAt = now;
+  useStore.getState().updateProject(fn, { label, key: dragKey });
+}
