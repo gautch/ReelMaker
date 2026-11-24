@@ -1,11 +1,12 @@
 import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
-import { activeLine } from '../model/lyrics';
+import { activeLine, type LyricLine } from '../model/lyrics';
 import type { Project, Ratio } from '../model/types';
 import type { Ctx2D } from '../renderer/commands';
 import type { LyricLayer } from '../renderer/renderFrame';
 import type { FontId, Preset } from './blend';
 import { drawTextLayer } from './composite';
 import { loadFont } from './fonts';
+import { lineIntensity as computeLineIntensity } from './intensity';
 import { effectivePreset } from './look';
 import { createTextRenderer, type TextRenderer } from './text3d';
 import { ROW_CHARS, wrapRows } from './wrap';
@@ -21,12 +22,19 @@ export interface LyricsLayerDeps {
   loadFont: (id: FontId) => Promise<Font>;
   createRenderer: (opts: { width: number; height: number; font: Font; preset: Preset }) => TextRenderer;
   onError?: (message: string) => void;
+  /** Replaceable in tests to count how often a line's intensity is worked out. */
+  lineIntensity?: typeof computeLineIntensity;
 }
 
 export interface LyricsLayer extends LyricLayer {
   /** Resolves when the renderer matches the project's current look (export awaits it before the first frame). */
   prepare(): Promise<void>;
   dispose(): void;
+}
+
+/** The intensity a lyric line is drawn at: the base level raised by the ranges (and, when on, the drop markers) while it shows. */
+export function activeLineIntensity(project: Project, line: LyricLine, fn: typeof computeLineIntensity = computeLineIntensity): number {
+  return fn(line, project.lyrics.style.intensity, project.lyrics.intensity, project.markers);
 }
 
 /** How long before a line starts the host builds its geometry, so the build happens while the previous line is still showing. */
@@ -42,6 +50,17 @@ export function createLyricsLayer(opts: {
   getProject: () => Project; getTime: () => number; ratio: Ratio; size: { width: number; height: number }; deps?: Partial<LyricsLayerDeps>;
 }): LyricsLayer {
   const deps: LyricsLayerDeps = { ...realDeps, ...opts.deps };
+  // One value per line while nothing it depends on is edited: the frame loop must not redo this maths every frame.
+  const lineMemo = new Map<string, { intensity: unknown; markers: unknown; base: number; start: number; end: number; value: number }>();
+  const intensityOf = (p: Project, line: LyricLine): number => {
+    const hit = lineMemo.get(line.id);
+    const base = p.lyrics.style.intensity;
+    if (hit && hit.intensity === p.lyrics.intensity && hit.markers === p.markers && hit.base === base && hit.start === line.start && hit.end === line.end) return hit.value;
+    const value = activeLineIntensity(p, line, deps.lineIntensity);
+    if (lineMemo.size > 256) lineMemo.clear();
+    lineMemo.set(line.id, { intensity: p.lyrics.intensity, markers: p.markers, base, value, start: line.start, end: line.end });
+    return value;
+  };
   let renderer: TextRenderer | null = null;
   let appliedKey = '';
   let looks = 0; // counts applied looks, so a new look builds the next line again
@@ -93,16 +112,18 @@ export function createLyricsLayer(opts: {
       // Build the next line's geometry while the current one is still showing, so a line change does not freeze the preview.
       const next = p.lyrics.lines.find((l) => l.start > t);
       if (next && next.start - t <= PREBUILD_AHEAD) {
-        const mark = `${next.id}|${looks}|${p.lyrics.style.intensity}`;
+        const nextIntensity = intensityOf(p, next);
+        const mark = `${next.id}|${looks}|${nextIntensity}`;
         if (mark !== prebuilt) {
           prebuilt = mark;
           const nextRows = wrapRows(next.text, ROW_CHARS[opts.ratio]);
-          if (nextRows.length) renderer.prebuild(nextRows, p.lyrics.style.intensity);
+          if (nextRows.length) renderer.prebuild(nextRows, nextIntensity);
         }
       }
-      const rows = activeRows(p, t, opts.ratio);
-      if (!rows.length) return;
-      renderer.draw(rows, p.lyrics.style.intensity, t);
+      const line = activeLine(p.lyrics.lines, t);
+      const rows = line ? wrapRows(line.text, ROW_CHARS[opts.ratio]) : [];
+      if (!line || !rows.length) return;
+      renderer.draw(rows, intensityOf(p, line), t);
       drawTextLayer(ctx, renderer.canvas, w, h);
     },
     async prepare() {

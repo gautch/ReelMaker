@@ -3,13 +3,15 @@ import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import type { TextRenderer } from '../src/lyrics/text3d';
 import { activeRows, createLyricsLayer, type LyricsLayerDeps } from '../src/lyrics/layerHost';
 import { defaultProject, type Project } from '../src/model/types';
-import { defaultStyle, type LyricLine, type LyricsStyle } from '../src/model/lyrics';
+import { defaultStyle, type IntensityData, type IntensityRange, type LyricLine, type LyricsStyle } from '../src/model/lyrics';
+import type { Marker } from '../src/model/markers';
+import { lineIntensity } from '../src/lyrics/intensity';
 import { ROW_CHARS } from '../src/lyrics/wrap';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
-const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics'): Project => ({
-  ...defaultProject, kind, layoutId: kind === 'lyrics' ? 'lyrics-plain' : 'spec-sheet',
-  lyrics: { ...defaultProject.lyrics, lines, style: { ...defaultStyle, ...style } },
+const project = (lines: LyricLine[], style: Partial<LyricsStyle> = {}, kind: Project['kind'] = 'lyrics', extra: { intensity?: IntensityData; markers?: Marker[] } = {}): Project => ({
+  ...defaultProject, kind, layoutId: kind === 'lyrics' ? 'lyrics-plain' : 'spec-sheet', markers: extra.markers ?? [],
+  lyrics: { ...defaultProject.lyrics, lines, style: { ...defaultStyle, ...style }, intensity: extra.intensity ?? defaultProject.lyrics.intensity },
 });
 
 describe('activeRows', () => {
@@ -61,6 +63,8 @@ function fakes() {
     failCreate: () => { failCreate = true; },
   };
 }
+
+const s0 = () => fakes();
 
 function setup(initial: Project, extra: Partial<Parameters<typeof createLyricsLayer>[0]> = {}) {
   const f = fakes();
@@ -220,5 +224,72 @@ describe('createLyricsLayer: building ahead and failures', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(s.f.errors).toHaveLength(1);
     expect(s.ctx.drawImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('createLyricsLayer: line intensity', () => {
+  const hard = (id: string, start: number, end: number, level: number): IntensityRange => ({ id, start, end, level, fadeIn: 0, fadeOut: 0, curve: 'hard' });
+  const two = [ln('a', 2, 5.5, 'Hello world'), ln('b', 6, 9, 'Next line here')];
+
+  it('draws a line at the intensity of the ranges over it and the base elsewhere', async () => {
+    const s = setup(project(two, { intensity: 0.1 }, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.8)] } }));
+    await s.layer.prepare();
+    s.setTime(3);
+    s.draw();
+    s.setTime(7);
+    s.draw();
+    const calls = s.f.renderers[0].draw.mock.calls;
+    expect(calls[0][1]).toBeCloseTo(0.8);
+    expect(calls[1][1]).toBeCloseTo(0.1);
+  });
+
+  it('builds the next line ahead at its own intensity, not the current line', async () => {
+    const s = setup(project(two, { intensity: 0.1 }, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.8), hard('r2', 6, 9, 0.9)] } }));
+    await s.layer.prepare();
+    s.setTime(5);
+    s.draw();
+    expect(s.f.renderers[0].draw.mock.calls[0][1]).toBeCloseTo(0.8);
+    expect(s.f.renderers[0].prebuild).toHaveBeenCalledWith(['Next line here'], expect.closeTo(0.9, 5));
+  });
+
+  it('uses an edited range on the very next frame without a new renderer', async () => {
+    const s = setup(project(two, {}, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.8)] } }));
+    await s.layer.prepare();
+    s.draw();
+    s.setProject(project(two, {}, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.3)] } }));
+    s.draw();
+    const calls = s.f.renderers[0].draw.mock.calls;
+    expect(calls[0][1]).toBeCloseTo(0.8);
+    expect(calls[1][1]).toBeCloseTo(0.3);
+    expect(s.f.renderers).toHaveLength(1);
+    expect(s.f.renderers[0].configure).not.toHaveBeenCalled();
+  });
+
+  it('computes a line once while nothing it depends on changes', async () => {
+    let calls = 0;
+    const counting: typeof lineIntensity = (...a) => { calls++; return lineIntensity(...a); };
+    const s = setup(project(two, { intensity: 0.2 }, 'lyrics', { intensity: { fromDrops: false, ranges: [hard('r1', 2, 5.5, 0.8)] } }), { deps: { ...s0().deps, lineIntensity: counting } });
+    await s.layer.prepare();
+    for (let i = 0; i < 100; i++) s.draw();
+    expect(calls).toBe(1);
+  });
+
+  it('with no ranges and the drops switch off it draws exactly the base intensity, as before', async () => {
+    const s = setup(project(two, { intensity: 0.4 }));
+    await s.layer.prepare();
+    s.draw();
+    expect(s.f.renderers[0].draw.mock.calls[0][1]).toBe(0.4);
+  });
+
+  it('Drive from drops draws a line under a drop marker at 1', async () => {
+    const drop: Marker = { id: 'k1', kind: 'range', t: 2, end: 4, state: 'drop' };
+    const s = setup(project(two, { intensity: 0.1 }, 'lyrics', { markers: [drop], intensity: { fromDrops: true, ranges: [] } }));
+    await s.layer.prepare();
+    s.draw();
+    expect(s.f.renderers[0].draw.mock.calls[0][1]).toBe(1);
+    const off = setup(project(two, { intensity: 0.1 }, 'lyrics', { markers: [drop], intensity: { fromDrops: false, ranges: [] } }));
+    await off.layer.prepare();
+    off.draw();
+    expect(off.f.renderers[0].draw.mock.calls[0][1]).toBeCloseTo(0.1);
   });
 });
