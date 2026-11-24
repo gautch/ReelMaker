@@ -1,10 +1,17 @@
+import type { FontId, Preset } from '../lyrics/blend';
+import type { PresetId } from '../lyrics/presets';
+
 export type WordSource = 'lrc' | 'enhanced' | 'estimated';
 export interface LyricWord { start: number; end: number; text: string; source: WordSource }
 export interface LyricLine { id: string; start: number; end: number; text: string; words?: LyricWord[] }
 export type TitlePlacement = 'bottom-left' | 'bottom-centre' | 'top' | 'none';
-export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement }
+export type TweakId = 'depth' | 'bevel' | 'glow' | 'light' | 'gloss';
+/** The look of the 3D text. `preset` is the edited copy of the shipped look (null until a colour is edited); `tweaks` are multipliers over it. */
+export interface LyricsStyle { presetId: PresetId; intensity: number; preset: Preset | null; tweaks: Partial<Record<TweakId, number>>; font: FontId | null }
+export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle }
 
-export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left' };
+export const defaultStyle: LyricsStyle = { presetId: 'gold', intensity: 0, preset: null, tweaks: {}, font: null };
+export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle };
 
 export const MAX_HOLD = 6; // longest a line stays up when the LRC gives no end
 export const MIN_GAP = 0.05; // room left before the next line by addLine

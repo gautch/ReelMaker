@@ -1,6 +1,12 @@
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { parse } from 'opentype.js';
 import bowlbyUrl from '@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff?url';
+import lilitaUrl from '@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff?url';
+import antonUrl from '@fontsource/anton/files/anton-latin-400-normal.woff?url';
+import bungeeUrl from '@fontsource/bungee/files/bungee-latin-400-normal.woff?url';
+import type { FontId } from './blend';
+
+export { FONT_IDS } from './fontIds';
 
 // Local replacement for three's TTFLoader, which imports opentype.js from a CDN.
 // Converts an opentype font into the typeface JSON three's Font expects.
@@ -36,8 +42,9 @@ export function toTypeface(buf: ArrayBuffer) {
   };
 }
 
-const URLS = { bowlby: bowlbyUrl } as const;
-export type FontId = keyof typeof URLS;
+const URLS: Record<FontId, string> = { bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl };
+export type { FontId };
+export const FONT_LABELS: Record<FontId, string> = { bowlby: 'Bowlby One', lilita: 'Lilita One', anton: 'Anton', bungee: 'Bungee' };
 
 const cache = new Map<FontId, Promise<Font>>();
 

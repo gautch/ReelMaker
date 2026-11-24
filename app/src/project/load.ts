@@ -6,11 +6,14 @@ import { validSourceGrid } from '../media/sourceFps';
 import { CURRENT_VERSION } from './schema';
 import type { FileRef, ViewState } from './schema';
 import {
-  LAYOUT_IDS, LYRICS_LAYOUT_IDS, PROJECT_KINDS, TITLE_PLACEMENTS, WORD_SOURCES, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
+  LAYOUT_IDS, LYRICS_LAYOUT_IDS, PROJECT_KINDS, TITLE_PLACEMENTS, TWEAK_IDS, WORD_SOURCES, TYPEFACE_IDS, WAVEFORM_STYLES, POSITIONS, CLIP_LENGTHS, CUT_EVERY, CUT_TRIGGERS, DIAL_IDS, SIGNAL_SOURCES, CURVES,
   REACTION_PRESETS, TEXT_SWAP_MODES, RATIOS, GRID_MODES, LANE_NAMES, CUT_ORDERS, CUT_PLAYBACKS, MEDIA_KINDS, WAVEFORM_SOURCES, STEM_ID_LIST,
   MARKER_KINDS, POINT_ACTIONS, RANGE_STATES,
 } from './enums';
-import { reseedLineIds, type LyricLine, type LyricWord, type LyricsData } from '../model/lyrics';
+import { reseedLineIds, defaultStyle, type LyricLine, type LyricWord, type LyricsData, type LyricsStyle, type TweakId } from '../model/lyrics';
+import { FONT_IDS } from '../lyrics/fontIds';
+import { validatePreset } from '../lyrics/presetCheck';
+import { BLOCKED_FONTS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -180,6 +183,24 @@ function lyricWords(v: unknown): LyricWord[] | undefined {
   return out.length ? out : undefined;
 }
 
+function lyricsStyle(v: unknown): LyricsStyle {
+  const rawTweaks = get(v, 'tweaks');
+  const tweaks: Partial<Record<TweakId, number>> = {};
+  for (const id of TWEAK_IDS) {
+    const t = get(rawTweaks, id);
+    if (typeof t === 'number' && Number.isFinite(t)) tweaks[id] = Math.min(1.5, Math.max(0.5, t));
+  }
+  const presetId = oneOf(get(v, 'presetId'), PRESET_IDS, defaultStyle.presetId);
+  const font = oneOf(get(v, 'font'), FONT_IDS, undefined) ?? null;
+  return {
+    presetId,
+    intensity: num(get(v, 'intensity'), 0, 1, defaultStyle.intensity),
+    preset: validatePreset(get(v, 'preset')),
+    tweaks,
+    font: font && BLOCKED_FONTS[presetId]?.includes(font) ? null : font,
+  };
+}
+
 function lyrics(v: unknown): LyricsData {
   const d = defaultProject.lyrics;
   const list = get(v, 'lines');
@@ -200,7 +221,7 @@ function lyrics(v: unknown): LyricsData {
   }
   lines.sort((a, b) => a.start - b.start);
   reseedLineIds(lines);
-  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement) };
+  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement), style: lyricsStyle(get(v, 'style')) };
 }
 
 export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {

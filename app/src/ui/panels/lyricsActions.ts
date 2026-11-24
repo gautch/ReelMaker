@@ -42,3 +42,29 @@ export function startTimeCommit(draft: string, start: number): number | null {
 export function runLyricsEdit(fn: (p: Project) => Project, label: string): void {
   useStore.getState().updateProject(fn, { label, key: newGestureKey() });
 }
+
+let dragKey = '';
+let dragAt = 0;
+const DRAG_PAUSE_MS = 500;
+
+/** For sliders and colour pickers, which fire on every tick: ticks less than half a second apart share one undo step. */
+export function runLyricsDrag(fn: (p: Project) => Project, label: string): void {
+  const now = Date.now();
+  if (!dragKey || now - dragAt > DRAG_PAUSE_MS) dragKey = newGestureKey();
+  dragAt = now;
+  useStore.getState().updateProject(fn, { label, key: dragKey });
+}
+
+/**
+ * Where Split cuts a line: at the cursor when it sits inside the text, otherwise at the word break nearest the middle (so the button
+ * still works when the field was never clicked). Null when the text has nothing to split at.
+ */
+export function splitIndexFor(text: string, cursor: number | null): number | null {
+  const cuts = (i: number) => text.slice(0, i).trim() !== '' && text.slice(i).trim() !== '';
+  if (cursor !== null && cursor > 0 && cursor < text.length && cuts(cursor)) return cursor;
+  let best: number | null = null;
+  for (let i = 1; i < text.length; i++) {
+    if (/\s/.test(text[i]) && cuts(i) && (best === null || Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2))) best = i;
+  }
+  return best;
+}

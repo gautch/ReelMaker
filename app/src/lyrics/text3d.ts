@@ -5,11 +5,18 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
-import { textLayers } from './geometry';
+import { fitDistance } from './fit';
+import { GeoCache } from './geoCache';
+import { rowsLayers } from './geometry';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
-  draw(text: string, intensity: number, t: number): void;
+  /** Draws the rows (see wrapRows) at an intensity from 0 to 1; no rows clears the canvas. */
+  draw(rows: string[], intensity: number, t: number): void;
+  /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
+  prebuild(rows: string[], intensity: number): void;
+  /** Switches the font and look without creating a new WebGL context. */
+  configure(font: Font, preset: Preset): void;
   dispose(): void;
 }
 
@@ -80,15 +87,18 @@ function makeEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
   return tex;
 }
 
-const MAX_CACHED_STEPS = 120;
+const MIN_CACHED = 4; // the geometry in use and a few neighbours; the rest is evicted oldest first
 
 export function createTextRenderer(opts: { width: number; height: number; font: Font; preset: Preset; premultipliedAlpha?: boolean; clear?: string }): TextRenderer {
-  const { width, height, font, preset } = opts;
+  const { width, height } = opts;
+  let font = opts.font;
+  let preset = opts.preset;
+  let fontVersion = 0;
   const canvas = new OffscreenCanvas(width, height);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: opts.premultipliedAlpha ?? true, antialias: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  if (opts.clear) renderer.setClearColor(opts.clear, 1); // spike reference render on a flat background
+  if (opts.clear) renderer.setClearColor(opts.clear, 1); // reference render on a flat background
   else renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.NeutralToneMapping;
 
@@ -113,34 +123,34 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
 
   const materials = preset.simple.layers.map(makeMaterial);
   const meshes: THREE.Mesh[] = [];
-  const geoCache = new Map<string, THREE.BufferGeometry[]>();
+  const geoCache = new GeoCache<THREE.BufferGeometry[]>(MIN_CACHED, (geos) => geos.forEach((g) => g.dispose()));
   let lastKey = '';
-  let shape = { cx: 0, cy: 0, w: 4, h: 1 };
+  let block = { w: 1, h: 1 };
+  // What shapes the geometry (offsets, depths, bevels) per intensity step: colours and light do not, so a colour drag reuses the cache.
+  const shapeSig = new Map<number, string>();
+  const sigFor = (q: number) => {
+    let s = shapeSig.get(q);
+    if (s === undefined) {
+      s = blendPreset(preset, q).layers.map((l) => [l.off, l.zf, l.d, l.bevT, l.bevS].join(',')).join(';') + `|${preset.skew}`;
+      shapeSig.set(q, s);
+    }
+    return s;
+  };
 
-  function measure(text: string) {
-    const g = new THREE.ShapeGeometry(font.generateShapes(text, 1));
-    g.computeBoundingBox();
-    const b = g.boundingBox!;
-    if (!isFinite(b.min.x)) { g.dispose(); return { cx: 0, cy: 0, w: 0, h: 0 }; } // blank text
-    g.dispose();
-    return { cx: (b.min.x + b.max.x) / 2, cy: (b.min.y + b.max.y) / 2, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
+  function geometryFor(rows: string[], q: number): { cacheKey: string; geos: THREE.BufferGeometry[] } {
+    const cacheKey = `${fontVersion}|${q}|${sigFor(q)}|${rows.join('\n')}`;
+    let geos = geoCache.get(cacheKey);
+    if (!geos) {
+      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew);
+      geoCache.set(cacheKey, geos, [cacheKey, lastKey]); // the geometry on screen is never evicted
+    }
+    return { cacheKey, geos };
   }
 
-  function rebuild(text: string, q: number) {
-    shape = measure(text);
-    const cacheKey = `${text}|${q}`;
+  function rebuild(rows: string[], q: number) {
+    const { cacheKey, geos } = geometryFor(rows, q);
     if (cacheKey !== lastKey) {
       lastKey = cacheKey;
-      let geos = geoCache.get(cacheKey);
-      if (!geos) {
-        geos = textLayers(font, text, blendPreset(preset, q).layers).map((g) => g.translate(-shape.cx, -shape.cy, 0));
-        geoCache.set(cacheKey, geos);
-        if (geoCache.size > MAX_CACHED_STEPS) {
-          const oldest = geoCache.keys().next().value as string;
-          geoCache.get(oldest)!.forEach((g) => g.dispose());
-          geoCache.delete(oldest);
-        }
-      }
       meshes.forEach((m) => group.remove(m));
       meshes.length = 0;
       geos.forEach((g, i) => {
@@ -149,19 +159,28 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         meshes.push(m);
       });
     }
-    // Frame the line: fit width and height with padding.
-    const w = shape.w + 0.55;
-    const h = shape.h + 0.55;
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    camera.position.set(0, 0, Math.max(h / 2 / tanHalf, w / 2 / (tanHalf * camera.aspect)) * 1.3 + 0.5);
+    const face = geos[0];
+    face.computeBoundingBox();
+    const b = face.boundingBox!;
+    block = isFinite(b.min.x) ? { w: b.max.x - b.min.x, h: b.max.y - b.min.y } : { w: 0, h: 0 };
+    camera.position.set(0, 0, fitDistance({ w: block.w, h: block.h, aspect: camera.aspect, fov: camera.fov }));
   }
 
   return {
     canvas,
-    draw(text, intensity, t) {
-      rebuild(text.trim() || ' ', quantizeIntensity(intensity));
+    prebuild(rows, intensity) {
+      if (rows.length) geometryFor(rows, quantizeIntensity(intensity));
+    },
+    configure(f, p) {
+      if (f !== font) { font = f; fontVersion++; }
+      preset = p;
+      shapeSig.clear();
+    },
+    draw(rows, intensity, t) {
+      if (!rows.length) { renderer.clear(); return; }
+      rebuild(rows, quantizeIntensity(intensity));
       const cfg = blendPreset(preset, intensity);
-      const hh = shape.h / 2 + 0.1;
+      const hh = block.h / 2 + 0.1;
       cfg.layers.forEach((l, i) => {
         const m = materials[i];
         const u = m.userData.u;
@@ -189,7 +208,6 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       else renderer.render(scene, camera);
     },
     dispose() {
-      geoCache.forEach((arr) => arr.forEach((g) => g.dispose()));
       geoCache.clear();
       materials.forEach((m) => m.dispose());
       (scene.environment as THREE.Texture).dispose();
