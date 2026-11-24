@@ -156,7 +156,7 @@ function streakTexture(): THREE.Texture {
   });
 }
 
-const MIN_CACHED = 4; // the geometry in use and a few neighbours; the rest is evicted oldest first
+const MIN_CACHED = 16; // the geometry in use plus the levels a line will pass through; the rest is evicted oldest first
 
 export function createTextRenderer(opts: { width: number; height: number; font: Font; preset: Preset; premultipliedAlpha?: boolean; clear?: string }): TextRenderer {
   const { width, height } = opts;
