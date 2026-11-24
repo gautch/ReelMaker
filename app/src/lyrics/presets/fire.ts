@@ -4,7 +4,7 @@ const L = (off: number, zf: number, d: number, bevT: number, bevS: number, mat: 
 
 // Ported from Docs/lyrics-prototype/main.js PRESETS.fire. The flame shader (fx.fire) and rising points are not drawn yet (later pass).
 export const fire: Preset = {
-  label: 'Fire', font: 'anton', skew: 0, text: 'FIRE', points: 'rise', pointColor: '#ffb040',
+  label: 'Fire', font: 'anton', skew: 0, text: 'FIRE', points: 'rise', pointColor: '#ffb040', streakColor: '#9ec1ff',
   bg: { inner: '#2a0c05', outer: '#060101', speckle: false },
   simple: {
     fx: { bloom: 0.12, env: 0.7, streak: 0, points: 0.0, key: 1.0, fire: 0.4 },

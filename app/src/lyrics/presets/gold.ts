@@ -9,7 +9,7 @@ export const gold: Preset = {
   skew: 0,
   text: 'AWARD',
   points: 'twinkle',
-  pointColor: '#ffe7a0',
+  pointColor: '#ffe7a0', streakColor: '#ffd98a',
   bg: { inner: '#4a3512', outer: '#060403', speckle: true },
   simple: {
     fx: { bloom: 0.06, env: 1.0, streak: 0, points: 0.0, key: 1.0 },

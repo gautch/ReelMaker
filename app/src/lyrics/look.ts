@@ -2,9 +2,10 @@ import type { Preset, PresetParams } from './blend';
 import { PRESETS } from './presets';
 import type { LyricsStyle, TweakId } from '../model/lyrics';
 
-export type Role = 'face' | 'rim' | 'body';
-/** The prototype's four shells: face, two rims, body. */
-export const ROLE_LAYERS: Record<Role, number[]> = { face: [0], rim: [1, 2], body: [3] };
+export type LayerRole = 'face' | 'rim' | 'body';
+export type Role = LayerRole | 'glow';
+/** The prototype's four shells: face, two rims, body. Glow is not a layer: it colours the sparkles and the streak. */
+export const ROLE_LAYERS: Record<LayerRole, number[]> = { face: [0], rim: [1, 2], body: [3] };
 
 export const TWEAK_RANGE = { min: 0.5, max: 1.5 } as const;
 
@@ -35,11 +36,13 @@ function followStop(stop: string, prev: string, next: string): string {
 }
 
 export function roleColour(p: Preset, role: Role): string {
+  if (role === 'glow') return p.pointColor;
   return p.simple.layers[ROLE_LAYERS[role][0]].mat.color;
 }
 
 /** Recolours every stop of the role's layers in both states; layers already that colour are left exactly as they are. Never mutates. */
 export function setRoleColour(p: Preset, role: Role, hex: string): Preset {
+  if (role === 'glow') return { ...p, pointColor: hex, streakColor: hex };
   const recolour = (params: PresetParams): PresetParams => ({
     ...params,
     layers: params.layers.map((l, i) => {
@@ -57,7 +60,7 @@ export function applyTweaks(p: Preset, t: Partial<Record<TweakId, number>>): Pre
   const [depth, bevel, glow, light, gloss] = (['depth', 'bevel', 'glow', 'light', 'gloss'] as const).map(f);
   if ([depth, bevel, glow, light, gloss].every((v) => v === 1)) return p;
   const tweak = (params: PresetParams): PresetParams => ({
-    fx: { ...params.fx, bloom: clamp(params.fx.bloom * glow, 0, 1), key: clamp(params.fx.key * light, 0, 4) },
+    fx: { ...params.fx, bloom: clamp(params.fx.bloom * glow, 0, 1), streak: clamp(params.fx.streak * glow, 0, 2), key: clamp(params.fx.key * light, 0, 4) },
     layers: params.layers.map((l) => ({
       ...l,
       d: clamp(l.d * depth, 0.01, 1),

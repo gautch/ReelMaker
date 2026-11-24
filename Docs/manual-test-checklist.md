@@ -254,3 +254,13 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Undo and redo each of: look, intensity (one drag is one step), font, colour (one picker drag is one step), tweak, Reset look.
 - [ ] Save and reopen: look, intensity, font, colours and tweaks are the same.
 - [ ] A Reel project is unchanged and has no Lyrics or Text style tab.
+
+## Lyrics extras (sparkles, streak, Fire flame)
+- [ ] Open the app with `#lyrics-looks` on the address. Compare all four looks at Simple and Extreme with the prototype (`Docs/lyrics-prototype/template.html`), extras included: Gold (twinkling points and a gold streak), Candy (floating points), Fire (rising embers and the flame across the letters), Chrome (a blue streak and points sweeping across).
+- [ ] The sparkles and the streak are visible on all three backgrounds (dark, grey, bright). Note how they look on bright: pale or washed out is a known limit (M6), but invisible is not. If sparkles are invisible or very dim even on dark or grey, tell me: the plan has a blending fallback that was not applied because I could not look in a browser.
+- [ ] Drag the Time slider and press Play: the sparkles move (twinkle, float, rise, sweep) and the Fire flame animates; nothing flickers or jumps.
+- [ ] The extras grow from Simple to Extreme in each look (more points, a stronger streak, a stronger flame).
+- [ ] Play a Lyrics project: the extras show only while a line is on screen, stay in place when a line changes, and fade with a Blank marker.
+- [ ] Export 9:16 and 16:9: pause the preview at a time, then compare that frame with the same time in the export file: the sparkles are in the same places.
+- [ ] Text style tab: the Glow swatch recolours the sparkles and the streak; the Glow slider (Advanced) changes the streak and the bloom but not the sparkles; Reset look restores them.
+- [ ] A Reel project is unchanged.

@@ -152,3 +152,16 @@ describe('fonts a look cannot use', () => {
     expect(fontsFor('fire')).toEqual(['bowlby', 'lilita', 'anton', 'bungee']);
   });
 });
+
+describe('setRole glow', () => {
+  it('copies the shipped look with only the two colours changed', () => {
+    const q = setRole(withStyle(), 'glow', '#00ff00');
+    expect(styleOf(q).preset).toEqual({ ...PRESETS.gold, pointColor: '#00ff00', streakColor: '#00ff00' });
+  });
+  it('a later glow pick keeps earlier face edits, and the same colour twice is a no-op', () => {
+    const a = setRole(setRole(withStyle(), 'face', '#ff0000'), 'glow', '#00ff00');
+    expect(styleOf(a).preset!.pointColor).toBe('#00ff00');
+    expect(styleOf(a).preset!.simple.layers[0].mat.color).toBe('#ff0000');
+    expect(setRole(a, 'glow', '#00ff00')).toBe(a);
+  });
+});

@@ -102,3 +102,20 @@ describe('a saved font that the look cannot use', () => {
     expect(sane({ kind: 'lyrics', lyrics: { lines: [], style: { presetId: 'fire', font: 'anton' } } }).lyrics.style.font).toBe('anton');
   });
 });
+
+describe('a saved look from before streakColor', () => {
+  it('keeps the colour edits and takes the shipped streak colour', () => {
+    const edited = JSON.parse(JSON.stringify(PRESETS.candy));
+    edited.simple.layers[0].mat.color = '#ff0000';
+    delete edited.streakColor;
+    const style = sane({ kind: 'lyrics', lyrics: { lines: [], style: { presetId: 'candy', preset: edited } } }).lyrics.style;
+    expect(style.preset).not.toBeNull();
+    expect(style.preset!.simple.layers[0].mat.color).toBe('#ff0000');
+    expect(style.preset!.streakColor).toBe(PRESETS.candy.streakColor);
+  });
+  it('drops a preset whose streak colour is not a colour', () => {
+    const bad = JSON.parse(JSON.stringify(PRESETS.gold));
+    bad.streakColor = 'x';
+    expect(sane({ kind: 'lyrics', lyrics: { lines: [], style: { preset: bad } } }).lyrics.style.preset).toBeNull();
+  });
+});
