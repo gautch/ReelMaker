@@ -86,3 +86,7 @@ File layout inside `app/src/lyrics/`, the syllable-weighting heuristic (a simple
 ## Open items carried from M1 (not M2 work)
 
 Bloom additive layer, geometry cache cap, back-layer corner tips check by eye, whether to keep `MIN_SEGMENT`, and a notice for characters the font lacks. These are for M3 onward.
+
+## Results (filled in by the builder)
+
+Built on branch `lyrics-m2`. Unit and integration tests: 1382 passing, `tsc` and `vite build` clean. Reel layout snapshots and `renderFrame` are untouched. Calls the builder made beyond this design (all in the ledger): retimeLine lets lines touch their neighbours (no forced gap); `[offset:N]` positive makes lyrics appear sooner (the usual LRC player convention); enhanced word stamps are read only on lines with a single timestamp; a Lyrics help topic and tab id were added because the Help requires one topic per tab; the lane has no active-line highlight yet. The browser gate (a real LRC importing, editing, saving, reopening and exporting with the same timing) is for the user, using the new checklist section.
