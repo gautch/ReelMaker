@@ -68,3 +68,7 @@ File layout, the exact sprite textures (the prototype draws them on a canvas; re
 ## Open items carried on
 
 A separate additive layer and bloom over bright backgrounds (M6); the intensity lane (M4, next); the M3 and M2 deferred minors.
+
+## Results (filled in by the builder)
+
+Built on branch `lyrics-extras`. `tsc` and `vite build` are clean and the suite passes (the count is in the final message). Calls beyond the design, all in the ledger: the streak material opacity is capped at 1 (the Glow tweak can push the amount to 2); the textures are typed as plain textures with a cast because three accepts an OffscreenCanvas while its types do not say so; the test shim for node modules gained `readdirSync`, `statSync` and `path.join`. Not done: the browser check. The Chrome extension was not connected, so nobody has looked at the sparkles and streak yet. The additive-blending fallback of the design (custom blending that also adds alpha) was therefore not applied; the checklist asks you to tell me if the sparkles are invisible or too dim.
