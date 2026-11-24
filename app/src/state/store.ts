@@ -53,6 +53,8 @@ interface AppState {
   clearStems: () => void;
   /** Whether the timeline shows the stem lanes (view only, not saved). */
   showStemLanes: boolean; setShowStemLanes: (v: boolean) => void;
+  /** Whether the timeline shows the Markers rows: null means by project type (shown for Reel, hidden for Lyrics). View only, not saved. */
+  showMarkers: boolean | null; setShowMarkers: (v: boolean) => void;
   media: MediaItem[]; addMedia: (items: MediaItem[]) => void; removeMedia: (id: string) => void;
   updateMedia: (id: string, patch: Partial<Pick<MediaItem, 'tags' | 'inPoint' | 'outPoint'>>) => void;
   ratio: Ratio; setRatio: (r: Ratio) => void;
@@ -165,6 +167,7 @@ export const useStore = create<AppState>((set, get) => {
     return Object.keys(s.stems).length ? { stems: {}, ...(s.analysis ? { analysis: { ...s.analysis, stemLevels: {} } } : {}) } : s;
   }),
   showStemLanes: true, setShowStemLanes: (showStemLanes) => set({ showStemLanes }),
+  showMarkers: null, setShowMarkers: (showMarkers) => set({ showMarkers }),
   media: NO_MEDIA,
   addMedia: (items) => set((s) => ({ media: [...s.media, ...items] })),
   removeMedia: (id) => set((s) => {

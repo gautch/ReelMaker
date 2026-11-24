@@ -164,6 +164,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         'SECTIONS: the parts the analysis found (intro, verse, build, drop, chorus, break, outro). CUTS and FLIPS appear when cuts or direction flips are on.',
         'KICK, SNARE and HATS: the detected drum hits. Mute only hides a lane; the video does not change.',
         'Stems: this button in the timeline header shows or hides the waveforms of loaded stems.',
+        'Markers: this button in the timeline header shows or hides the Markers rows. A Lyrics project starts with them hidden, a Reel project with them shown. Hiding them does not remove markers: they keep working, but you cannot add or edit them (or use the M and bracket keys) until you show the rows again.',
         'Player: Play or Pause, Section start (back to the start of this section; within a second of a section start it goes to the one before), Previous marker and Next marker. The time on the right counts from the start of the clip, which sits on a bar line, so it can differ a little from the marker times below the lane, which count from the start of the song.',
       ] },
       { kind: 'p', text: 'Markers are your own cues on the MARKERS lane. Choose a Type in the bar above the lane, then:' },

@@ -32,6 +32,8 @@ export interface LaneCounts {
   stems: number;
   /** A Lyrics project: the Lyrics lane, the Intensity lane and its row of controls are shown too. */
   lyrics?: boolean;
+  /** The Markers toolbar, lane and inspector row are shown (default true). */
+  markers?: boolean;
 }
 
 /** The common case: sections, cuts, kick, snare and hats, no stem lanes. */
@@ -40,7 +42,8 @@ export const COMMON_LANES: LaneCounts = { lanes: 5, stems: 0 };
 /** Natural height of the loaded timeline section (border included) for the given lanes. */
 export function timelineContentHeight(m: LaneMetrics, c: LaneCounts): number {
   // body rows: wave, the stem group (right under the wave), the lanes, Markers toolbar, Markers lane, inspector
-  const rows = [m.wave, ...Array<number>(c.lanes).fill(m.lane), TL_BAR_H, MARKER_LANE_H, TL_BAR_H];
+  const rows = [m.wave, ...Array<number>(c.lanes).fill(m.lane)];
+  if (c.markers !== false) rows.push(TL_BAR_H, MARKER_LANE_H, TL_BAR_H);
   if (c.lyrics) rows.push(LYRICS_LANE_H, INTENSITY_LANE_H, TL_BAR_H);
   if (c.stems > 0) rows.push(TL_GROUP_H, ...Array<number>(c.stems).fill(m.stem));
   const body = rows.reduce((a, b) => a + b, 0) + (rows.length - 1) * m.gap;
@@ -49,7 +52,10 @@ export function timelineContentHeight(m: LaneMetrics, c: LaneCounts): number {
 }
 
 /** Roomy lanes when they still leave the preview PREVIEW_ROOMY in the common case, else compact. */
-export function laneMetrics(viewportH: number, lyrics = false): LaneMetrics {
-  const preview = viewportH - APP_HEADER_H - timelineContentHeight(ROOMY, { ...COMMON_LANES, lyrics });
+export function laneMetrics(viewportH: number, lyrics = false, markers = true): LaneMetrics {
+  const preview = viewportH - APP_HEADER_H - timelineContentHeight(ROOMY, { ...COMMON_LANES, lyrics, markers });
   return preview >= PREVIEW_ROOMY ? ROOMY : COMPACT;
 }
+
+/** Whether the Markers rows show: the user's choice, or by default yes for a Reel project and no for a Lyrics project. */
+export const markersVisible = (setting: boolean | null, kind: 'reel' | 'lyrics'): boolean => setting ?? kind === 'reel';
