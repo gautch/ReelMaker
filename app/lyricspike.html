@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Lyrics spike</title></head>
+  <body style="font-family: monospace; padding: 24px">
+    <h1>Lyrics 3D text spike</h1>
+    <p>Three.js text drawn to an OffscreenCanvas with a transparent clear, shown here on a checkerboard. Open in Chrome or Edge.</p>
+    <label>Text <input id="text" value="HOLD ON" /></label>
+    <label>Intensity <input id="intensity" type="range" min="0" max="1" step="0.01" value="0" /> <span id="intensityOut">0.00</span></label>
+    <label>Time <input id="time" type="range" min="0" max="10" step="0.01" value="0" /> <span id="timeOut">0.00</span>s</label>
+    <label>Ratio <select id="ratio"><option>16:9</option><option>9:16</option></select></label>
+    <label>Layer <select id="layer"><option value="-1">all</option><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label><input id="wire" type="checkbox" /> wireframe</label>
+    <label><input id="nobloom" type="checkbox" /> no bloom</label>
+    <button id="run">Run</button>
+    <button id="halo">Halo test</button>
+    <pre id="out"></pre>
+    <h2>Export</h2>
+    <p>Uses the Ratio above. Synthetic song with a click every second, eight lyric lines that change on whole seconds, intensity ramping 0 to 1 to 0 every 10 s.</p>
+    <label>Seconds <input id="secs" type="number" value="60" style="width: 4em" /></label>
+    <label>FPS <select id="fps"><option>30</option><option>60</option></select></label>
+    <label>Background <select id="bg"><option value="image">image</option><option value="green">green #00FF00</option><option value="black">black</option></select></label>
+    <label>Intensity <select id="imode"><option value="ramp">ramp</option><option value="0">pinned 0</option><option value="1">pinned 1</option></select></label>
+    <button id="export">Run export</button>
+    <button id="matrix">Run measurement matrix</button>
+    <button id="determ">Determinism check</button>
+    <button id="webm">WebM alpha probe</button>
+    <div id="dl"></div>
+    <pre id="exp"></pre>
+    <canvas id="view" style="max-width: 100%; background: repeating-conic-gradient(#888 0% 25%, #bbb 0% 50%) 0 0 / 24px 24px"></canvas>
+    <script type="module" src="/src/lyrics/spike/main.ts"></script>
+  </body>
+</html>
