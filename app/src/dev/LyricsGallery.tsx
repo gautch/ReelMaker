@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadFont } from '../lyrics/fonts';
 import { PRESETS, PRESET_IDS, type PresetId } from '../lyrics/presets';
+import { REST } from '../lyrics/motion';
 import { createTextRenderer, type TextRenderer } from '../lyrics/text3d';
 
 const W = 640, H = 360;
@@ -19,14 +20,16 @@ function Row({ id, t }: { id: PresetId; t: number }) {
     const r = renderer.current;
     if (!r) return;
     INTENSITIES.forEach((q, qi) => {
-      r.draw([PRESETS[id].text], q, timeRef.current);
-      BACKGROUNDS.forEach((bg, bi) => {
+      const ctxs = BACKGROUNDS.map((bg, bi) => {
         const ctx = canvases.current[qi * BACKGROUNDS.length + bi]?.getContext('2d');
-        if (!ctx) return;
-        ctx.fillStyle = bg.colour;
-        ctx.fillRect(0, 0, W, H);
-        ctx.drawImage(r.canvas, 0, 0);
+        if (ctx) { ctx.fillStyle = bg.colour; ctx.fillRect(0, 0, W, H); }
+        return ctx;
       });
+      // the line, then the sparkles and streak, each laid over every background
+      r.drawLine([PRESETS[id].text], q, timeRef.current, REST, 1);
+      ctxs.forEach((ctx) => ctx?.drawImage(r.canvas, 0, 0));
+      r.drawExtras(q, timeRef.current);
+      ctxs.forEach((ctx) => ctx?.drawImage(r.canvas, 0, 0));
     });
   };
 

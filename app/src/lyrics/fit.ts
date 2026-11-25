@@ -2,13 +2,14 @@
 export const BOX = { w: 0.84, h: 0.5, em: 0.2 } as const;
 
 /**
- * How far the camera must be from the text plane for a block of `w` by `h` ems to fit the box. The em rule keeps a short word
- * from filling the frame. A perspective camera sees 2 * z * tan(fov / 2) of height at distance z.
+ * The scale that fits a block of `w` by `h` world units into the box, on a frame whose visible size at the text plane is `view`. The
+ * camera stays put and each line is scaled, so two lines on screen never move it. The em term keeps a short word from filling the frame.
  */
-export function fitDistance(o: { w: number; h: number; aspect: number; fov: number }): number {
-  const tanHalf = Math.tan((o.fov * Math.PI) / 360);
-  const forHeight = o.h / (2 * tanHalf * BOX.h);
-  const forWidth = o.w / (2 * tanHalf * o.aspect * BOX.w);
-  const forEm = 1 / (2 * tanHalf * BOX.em);
-  return Math.max(forHeight, forWidth, forEm);
+export function fitScale(o: { w: number; h: number; view: { w: number; h: number } }): number {
+  const finite = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const w = finite(o.w), h = finite(o.h);
+  let s = BOX.em * o.view.h;
+  if (w > 0) s = Math.min(s, (BOX.w * o.view.w) / w);
+  if (h > 0) s = Math.min(s, (BOX.h * o.view.h) / h);
+  return s;
 }

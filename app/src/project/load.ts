@@ -12,6 +12,7 @@ import {
 } from './enums';
 import { reseedLineIds, reseedRangeIds, defaultStyle, DEFAULT_FADE, MAX_RANGES, type IntensityData, type IntensityRange, type LyricLine, type LyricWord, type LyricsData, type LyricsStyle, type TweakId } from '../model/lyrics';
 import { FONT_IDS } from '../lyrics/fontIds';
+import { DIRECTIONS, EASINGS, MOTION_IDS, defaultMotion, type MotionSettings } from '../lyrics/motion';
 import { validatePreset } from '../lyrics/presetCheck';
 import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
@@ -229,6 +230,20 @@ function lyricsIntensity(v: unknown): IntensityData {
   return { ranges, fromDrops: bool(get(v, 'fromDrops'), false) };
 }
 
+function lyricsMotion(v: unknown): MotionSettings {
+  const d = defaultMotion;
+  return {
+    enter: oneOf(get(v, 'enter'), MOTION_IDS, d.enter),
+    exit: oneOf(get(v, 'exit'), MOTION_IDS, d.exit),
+    duration: num(get(v, 'duration'), 0, 3, d.duration),
+    easing: oneOf(get(v, 'easing'), EASINGS, d.easing),
+    direction: oneOf(get(v, 'direction'), DIRECTIONS, d.direction),
+    overlap: num(get(v, 'overlap'), 0, 3, d.overlap),
+    leadIn: num(get(v, 'leadIn'), 0, 3, d.leadIn),
+    sway: num(get(v, 'sway'), 0, 1, d.sway),
+  };
+}
+
 function lyrics(v: unknown): LyricsData {
   const d = defaultProject.lyrics;
   const list = get(v, 'lines');
@@ -249,7 +264,7 @@ function lyrics(v: unknown): LyricsData {
   }
   lines.sort((a, b) => a.start - b.start);
   reseedLineIds(lines);
-  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement), style: lyricsStyle(get(v, 'style')), intensity: lyricsIntensity(get(v, 'intensity')) };
+  return { lines, titlePlacement: oneOf(get(v, 'titlePlacement'), TITLE_PLACEMENTS, d.titlePlacement), style: lyricsStyle(get(v, 'style')), intensity: lyricsIntensity(get(v, 'intensity')), motion: lyricsMotion(get(v, 'motion')) };
 }
 
 export function sanitizeProject(raw: unknown, mediaIds: Set<string>): Project {

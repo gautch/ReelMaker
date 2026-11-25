@@ -16,7 +16,7 @@ import {
 } from './history';
 
 export type NoticeKind = 'success' | 'error' | 'warning';
-export type TabId = 'audio' | 'layout' | 'text' | 'lyrics' | 'textstyle' | 'background' | 'style' | 'direct' | 'export';
+export type TabId = 'audio' | 'layout' | 'text' | 'lyrics' | 'textstyle' | 'motion' | 'background' | 'style' | 'direct' | 'export';
 export interface AudioState { fileName: string; duration: number; sampleRate: number; peaks: Peaks; buffer: AudioBuffer; file: File; handle?: FileSystemFileHandle }
 
 export type AnalysisStatus =

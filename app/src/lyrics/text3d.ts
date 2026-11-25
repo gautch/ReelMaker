@@ -6,14 +6,17 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
 import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, pointSize } from './extras';
-import { fitDistance } from './fit';
+import { fitScale } from './fit';
+import type { LineTransform } from './motion';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
-  /** Draws the rows (see wrapRows) at an intensity from 0 to 1; no rows clears the canvas. */
-  draw(rows: string[], intensity: number, t: number): void;
+  /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble. No rows clears the canvas. */
+  drawLine(rows: string[], intensity: number, t: number, transform: LineTransform, sway: number): void;
+  /** Draws only the sparkles and the streak of the look on a cleared canvas (the canvas is left clear when the look has none). */
+  drawExtras(intensity: number, t: number): void;
   /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
   prebuild(rows: string[], intensity: number): void;
   /** Switches the font and look without creating a new WebGL context. */
@@ -174,6 +177,11 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   const scene = new THREE.Scene();
   scene.environment = makeEnv(renderer);
   const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 100);
+  // The camera never moves: it sees REFERENCE_VIEW_H world units of height at the text plane, and every line is scaled to fit instead.
+  const REFERENCE_VIEW_H = 4;
+  camera.position.set(0, 0, REFERENCE_VIEW_H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+  camera.lookAt(0, 0, 0);
+  const view = { w: REFERENCE_VIEW_H * camera.aspect, h: REFERENCE_VIEW_H };
   const key = new THREE.DirectionalLight(0xffffff, 2);
   scene.add(key);
   const rim = new THREE.DirectionalLight(0xaab8ff, 1.2);
@@ -251,7 +259,6 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     face.computeBoundingBox();
     const b = face.boundingBox!;
     block = isFinite(b.min.x) ? { w: b.max.x - b.min.x, h: b.max.y - b.min.y } : { w: 0, h: 0 };
-    camera.position.set(0, 0, fitDistance({ w: block.w, h: block.h, aspect: camera.aspect, fov: camera.fov }));
   }
 
   return {
@@ -264,7 +271,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       preset = p;
       shapeSig.clear();
     },
-    draw(rows, intensity, t) {
+    drawLine(rows, intensity, t, transform, sway) {
       if (!rows.length) { renderer.clear(); return; }
       rebuild(rows, quantizeIntensity(intensity));
       const cfg = blendPreset(preset, intensity);
@@ -278,6 +285,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         else u.uMid.value.copy(u.uTop.value).lerp(u.uBot.value, 0.5);
         u.uYmin.value = -hh;
         u.uYmax.value = hh;
+        u.uFire.value = i === 0 ? cfg.fx.fire ?? 0 : 0;
         m.metalness = l.mat.metal;
         m.roughness = l.mat.rough;
         m.clearcoat = l.mat.clear;
@@ -285,10 +293,27 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         m.envMapIntensity = cfg.fx.env;
       });
       timeU.value = t;
-      cfg.layers.forEach((_, i) => { materials[i].userData.u.uFire.value = i === 0 ? cfg.fx.fire ?? 0 : 0; });
-      // The extras follow the camera's view of the text plane, not the current line, so they stay put when the line changes.
-      const viewH = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-      const layout = extrasLayout({ w: viewH * camera.aspect, h: viewH });
+      points.visible = false;
+      streak.visible = false;
+      group.visible = true;
+      // Where the line is: fitted to the box, moved by the motion, with the wobble (a pure function of t so the same frame always renders the same).
+      const wobble = Number.isFinite(sway) ? Math.min(1, Math.max(0, sway)) : 1;
+      group.scale.setScalar(Math.max(1e-4, fitScale({ w: block.w, h: block.h, view }) * transform.scale));
+      group.position.set(transform.x * view.w, transform.y * view.h, transform.z * view.h);
+      group.rotation.set(wobble * Math.sin(t * 0.37 + 1) * 0.05 + transform.rotX, wobble * Math.sin(t * 0.55) * 0.2 + transform.rotY, 0);
+      bloom.strength = cfg.fx.bloom;
+      key.intensity = cfg.fx.key;
+      const a = THREE.MathUtils.degToRad(35);
+      scene.environmentRotation.y = a;
+      key.position.set(Math.cos(a) * 5, 3.5, Math.sin(a) * 5 + 4);
+      if (cfg.fx.bloom > 0) composer.render();
+      else renderer.render(scene, camera);
+    },
+    drawExtras(intensity, t) {
+      const cfg = blendPreset(preset, intensity);
+      group.visible = false;
+      // The extras follow the camera's view of the text plane, which never changes, so they stay put whatever the lines do.
+      const layout = extrasLayout(view);
       const n = pointCount(cfg.fx.points);
       points.visible = n > 0;
       if (n > 0) {
@@ -306,14 +331,8 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         streakMat.opacity = Math.min(1, cfg.fx.streak);
         streakMat.color.set(preset.streakColor);
       }
+      if (!points.visible && !streak.visible) { renderer.clear(); return; }
       bloom.strength = cfg.fx.bloom;
-      key.intensity = cfg.fx.key;
-      // Sway is a pure function of t so the same frame always renders the same.
-      group.rotation.set(Math.sin(t * 0.37 + 1) * 0.05, Math.sin(t * 0.55) * 0.2, 0);
-      const a = THREE.MathUtils.degToRad(35);
-      scene.environmentRotation.y = a;
-      key.position.set(Math.cos(a) * 5, 3.5, Math.sin(a) * 5 + 4);
-      camera.lookAt(0, 0, 0);
       if (cfg.fx.bloom > 0) composer.render();
       else renderer.render(scene, camera);
     },

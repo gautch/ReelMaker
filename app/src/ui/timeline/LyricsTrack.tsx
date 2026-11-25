@@ -10,7 +10,7 @@ import { xToTime, type Viewport } from './viewport';
 const DRAG_PX = 4;
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-interface Drag { id: string; part: LyricPart; grabT: number; orig: LyricLine; x0: number; moved: boolean; key: string }
+interface Drag { id: string; part: LyricPart; grabT: number; orig: LyricLine; x0: number; moved: boolean; key: string; apart: boolean }
 
 export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
   const lines = useStore((s) => s.project.lyrics.lines);
@@ -56,7 +56,7 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
     const orig = hit && lines.find((l) => l.id === hit.id);
     if (!hit || !orig) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: hit.id, part: hit.part, grabT: xToTime(x, vp, width), orig, x0: x, moved: false, key: newGestureKey() };
+    drag.current = { id: hit.id, part: hit.part, grabT: xToTime(x, vp, width), orig, x0: x, moved: false, key: newGestureKey(), apart: e.altKey };
   };
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -67,7 +67,7 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
     d.moved = true;
     const { mode, patch } = dragPatch(d.part, d.grabT, xToTime(x, vp, width), d.orig);
     updateProject((p) => {
-      const next = retimeLine(p.lyrics.lines, d.id, patch, mode);
+      const next = retimeLine(p.lyrics.lines, d.id, patch, mode, d.apart);
       return next === p.lyrics.lines ? p : { ...p, lyrics: { ...p.lyrics, lines: next } };
     }, { label: 'Retimed lyric', key: d.key });
   };
@@ -82,7 +82,7 @@ export function LyricsLane({ width, vp }: { width: number; vp: Viewport }) {
     <>
       <div className="tl-lab">LYRICS</div>
       <div
-        className="tl-lane tl-lane-lyrics" style={{ cursor: exporting ? 'default' : 'pointer' }}
+        className="tl-lane tl-lane-lyrics" title="Drag to retime. Hold Alt to pull a line away from its neighbour and leave a gap." style={{ cursor: exporting ? 'default' : 'pointer' }}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
         onPointerCancel={() => { drag.current = null; }} onLostPointerCapture={() => { drag.current = null; }}
       >

@@ -1,36 +1,34 @@
 import { describe, it, expect } from 'vitest';
-import { BOX, fitDistance } from '../src/lyrics/fit';
+import { BOX, fitScale } from '../src/lyrics/fit';
 
-const visible = (z: number, fovDeg: number, aspect: number) => {
-  const h = 2 * z * Math.tan((fovDeg * Math.PI) / 360);
-  return { w: h * aspect, h };
-};
-
-describe('fitDistance', () => {
-  const fov = 32;
+describe('fitScale', () => {
+  const view = { w: 4 * (16 / 9), h: 4 };
   it('fits a wide block into 84% of the frame width', () => {
-    const z = fitDistance({ w: 20, h: 1, aspect: 9 / 16, fov });
-    const v = visible(z, fov, 9 / 16);
-    expect(20 / v.w).toBeCloseTo(BOX.w, 5);
-    expect(1 / v.h).toBeLessThanOrEqual(BOX.h);
+    const s = fitScale({ w: 30, h: 1, view });
+    expect(30 * s).toBeCloseTo(BOX.w * view.w, 6);
+    expect(1 * s).toBeLessThanOrEqual(BOX.h * view.h);
   });
   it('fits a tall block into 50% of the frame height', () => {
-    const z = fitDistance({ w: 2, h: 6, aspect: 16 / 9, fov });
-    const v = visible(z, fov, 16 / 9);
-    expect(6 / v.h).toBeCloseTo(BOX.h, 5);
-    expect(2 / v.w).toBeLessThanOrEqual(BOX.w);
+    const s = fitScale({ w: 2, h: 10, view });
+    expect(10 * s).toBeCloseTo(BOX.h * view.h, 6);
+    expect(2 * s).toBeLessThanOrEqual(BOX.w * view.w);
   });
   it('never makes one em taller than 20% of the frame, so a short word does not fill the frame', () => {
-    const z = fitDistance({ w: 0.5, h: 0.7, aspect: 16 / 9, fov });
-    const v = visible(z, fov, 16 / 9);
-    expect(1 / v.h).toBeLessThanOrEqual(BOX.em + 1e-9);
-    expect(1 / v.h).toBeCloseTo(BOX.em, 5);
+    const s = fitScale({ w: 0.5, h: 0.7, view });
+    expect(s * 1).toBeCloseTo(BOX.em * view.h, 6);
   });
-  it('is finite for an empty block', () => {
-    expect(Number.isFinite(fitDistance({ w: 0, h: 0, aspect: 1, fov }))).toBe(true);
+  it('scales linearly with the view', () => {
+    const a = fitScale({ w: 10, h: 2, view }), b = fitScale({ w: 10, h: 2, view: { w: view.w * 2, h: view.h * 2 } });
+    expect(b).toBeCloseTo(a * 2, 6);
   });
-  it('moves further away as the block grows', () => {
-    const a = fitDistance({ w: 6, h: 1, aspect: 9 / 16, fov }), b = fitDistance({ w: 12, h: 1, aspect: 9 / 16, fov });
-    expect(b).toBeGreaterThan(a);
+  it('is finite and positive for an empty block and for bad numbers', () => {
+    for (const o of [{ w: 0, h: 0 }, { w: NaN, h: 3 }, { w: 3, h: Infinity }, { w: -2, h: -2 }]) {
+      const s = fitScale({ ...o, view });
+      expect(Number.isFinite(s)).toBe(true);
+      expect(s).toBeGreaterThan(0);
+    }
+  });
+  it('shrinks a bigger block more', () => {
+    expect(fitScale({ w: 40, h: 1, view })).toBeLessThan(fitScale({ w: 20, h: 1, view }));
   });
 });

@@ -1,5 +1,6 @@
 import type { FontId, Preset } from '../lyrics/blend';
 import type { PresetId } from '../lyrics/presets';
+import { defaultMotion, type MotionSettings } from '../lyrics/motion';
 
 export type WordSource = 'lrc' | 'enhanced' | 'estimated';
 export interface LyricWord { start: number; end: number; text: string; source: WordSource }
@@ -12,11 +13,11 @@ export type IntensityCurve = 'linear' | 'ease-in' | 'ease-out' | 's-curve' | 'ha
 /** A stretch of the song that raises the intensity of the lyric lines in it: `level` 0 to 1, fades in seconds inside the range. */
 export interface IntensityRange { id: string; start: number; end: number; level: number; fadeIn: number; fadeOut: number; curve: IntensityCurve }
 export interface IntensityData { ranges: IntensityRange[]; fromDrops: boolean }
-export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle; intensity: IntensityData }
+export interface LyricsData { lines: LyricLine[]; titlePlacement: TitlePlacement; style: LyricsStyle; intensity: IntensityData; motion: MotionSettings }
 
 export const defaultStyle: LyricsStyle = { presetId: 'gold', intensity: 0, preset: null, tweaks: {}, font: null };
 export const defaultIntensity: IntensityData = { ranges: [], fromDrops: false };
-export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity };
+export const defaultLyrics: LyricsData = { lines: [], titlePlacement: 'bottom-left', style: defaultStyle, intensity: defaultIntensity, motion: defaultMotion };
 
 export const MAX_RANGES = 500;
 export const DEFAULT_FADE = 0.5; // seconds
@@ -83,12 +84,13 @@ function rescale(l: LyricLine, start: number, end: number): LyricLine {
 /**
  * Drags a line's edge(s) ('edge') or the whole line ('move'). A neighbour that touches the line shares the boundary and follows it
  * (and keeps MIN_LINE); a neighbour with a gap stops the drag at its edge. Never reorders. Word times move with their line.
+ * `apart` leaves a touching neighbour where it is, which is how a gap is opened.
  */
-export function retimeLine(lines: LyricLine[], id: string, patch: { start?: number; end?: number }, mode: 'edge' | 'move'): LyricLine[] {
+export function retimeLine(lines: LyricLine[], id: string, patch: { start?: number; end?: number }, mode: 'edge' | 'move', apart = false): LyricLine[] {
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0) return lines;
   const l = lines[i], prev = lines[i - 1], next = lines[i + 1];
-  const pTouch = !!prev && l.start - prev.end <= TOUCH, nTouch = !!next && next.start - l.end <= TOUCH;
+  const pTouch = !apart && !!prev && l.start - prev.end <= TOUCH, nTouch = !apart && !!next && next.start - l.end <= TOUCH;
   const lo = prev ? (pTouch ? prev.start + MIN_LINE : prev.end) : 0;
   const hi = next ? (nTouch ? next.end - MIN_LINE : next.start) : Infinity;
   let start = l.start, end = l.end;

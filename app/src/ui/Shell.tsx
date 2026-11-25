@@ -12,7 +12,7 @@ export function Shell({ center, timeline }: { center: React.ReactNode; timeline:
   const setTab = useStore((s) => s.setTab);
   const openHelp = useStore((s) => s.openHelp);
   const kind = useStore((s) => s.project.kind);
-  const tabs = TABS.filter((t) => (t.id !== 'lyrics' && t.id !== 'textstyle') || kind === 'lyrics');
+  const tabs = TABS.filter((t) => (t.id !== 'lyrics' && t.id !== 'textstyle' && t.id !== 'motion') || kind === 'lyrics');
   const active = tabs.find((t) => t.id === tab) ?? tabs[0];
   const Active = active.Panel;
   const helpLabel = `Help for the ${active.label} tab`;
