@@ -16,7 +16,7 @@ const motionOf = (p: Project) => p.lyrics.motion;
 describe('setTransition', () => {
   it('sets a matching enter and exit', () => {
     expect(motionOf(setTransition(withMotion(), 'slide'))).toMatchObject({ enter: 'slide-in', exit: 'slide-out' });
-    expect(motionOf(setTransition(withMotion(), 'move'))).toMatchObject({ enter: 'move-in', exit: 'move-out' });
+    expect(motionOf(setTransition(withMotion(), 'move'))).toMatchObject({ enter: 'move-in', exit: 'instant' });
     expect(motionOf(setTransition(withMotion(), 'pop'))).toMatchObject({ enter: 'pop', exit: 'pop' });
     expect(motionOf(setTransition(withMotion({ enter: 'flip', exit: 'rise' }), 'dissolve'))).toMatchObject({ enter: 'dissolve', exit: 'dissolve' });
   });
@@ -34,7 +34,7 @@ describe('separate enter and exit', () => {
     expect(motionOf(p).enter).toBe('move-in');
     expect(transitionIdFor(motionOf(p).enter, motionOf(p).exit)).toBe('custom');
     expect(motionOf(setExit(p, 'move-out'))).toMatchObject({ enter: 'move-in', exit: 'move-out' });
-    expect(transitionIdFor(motionOf(setExit(p, 'move-out')).enter, motionOf(setExit(p, 'move-out')).exit)).toBe('move');
+    expect(transitionIdFor(motionOf(setExit(p, 'instant')).enter, motionOf(setExit(p, 'instant')).exit)).toBe('move');
   });
   it('ignore unknown ids and unchanged values', () => {
     const p = withMotion();

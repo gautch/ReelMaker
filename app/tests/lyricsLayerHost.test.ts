@@ -344,7 +344,7 @@ describe('createLyricsLayer: motion', () => {
     expect(last[4]).toBe(1);
   });
 
-  it('draws both touching lines in a crossover, oldest first, each composited at its own opacity, then the extras at the larger', async () => {
+  it('draws both touching lines in a crossover, oldest first, each composited at its own opacity, with the extras at the larger', async () => {
     const s = setup(project(ab, {}, 'lyrics', { motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear' } }));
     await s.layer.prepare();
     s.setTime(5.25);
@@ -355,6 +355,15 @@ describe('createLyricsLayer: motion', () => {
     expect(s.alphas[1]).toBeCloseTo(0.5); // entering line b
     expect(s.alphas[2]).toBeCloseTo(0.5); // the extras follow the most visible line
     expect(s.f.renderers[0].drawExtras).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the sparkles and streak first, so they sit behind the words', async () => {
+    const s = setup(project(ab));
+    await s.layer.prepare();
+    s.setTime(1);
+    s.draw();
+    const r = s.f.renderers[0];
+    expect(r.drawExtras.mock.invocationCallOrder[0]).toBeLessThan(r.drawLine.mock.invocationCallOrder[0]);
   });
 
   it('a leaving line holds its last intensity and an entering line starts at its first', async () => {

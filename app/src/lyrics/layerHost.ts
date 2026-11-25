@@ -116,18 +116,17 @@ export function createLyricsLayer(opts: {
       // Every line on screen at this moment (a leaving and an entering line cross over), oldest first, each in its own pass laid over the
       // frame at its own opacity. Each reads the Intensity lane at its own time held inside its span, so neither jumps to the other's level.
       const { motion } = p.lyrics, base = p.lyrics.style.intensity;
-      let brightest = -1;
-      for (const { line, transform } of visibleLines(p.lyrics.lines, t, motion)) {
-        const rows = wrapRows(line.text, ROW_CHARS[opts.ratio]);
-        if (!rows.length) continue;
+      const shown = visibleLines(p.lyrics.lines, t, motion)
+        .map((v) => ({ ...v, rows: wrapRows(v.line.text, ROW_CHARS[opts.ratio]) }))
+        .filter((v) => v.rows.length);
+      if (!shown.length) return;
+      // The sparkles and streak go down first, behind the words. They follow the lane now and are as strong as the most visible line.
+      renderer.drawExtras(intensityAt(t, base, p.lyrics.intensity, p.markers), t);
+      drawTextLayer(ctx, renderer.canvas, w, h, Math.max(...shown.map((v) => v.transform.opacity)));
+      for (const { line, transform, rows } of shown) {
         renderer.drawLine(rows, intensityAt(intensityTime(line, t), base, p.lyrics.intensity, p.markers), t, transform, motion.sway);
         drawTextLayer(ctx, renderer.canvas, w, h, transform.opacity);
-        brightest = Math.max(brightest, transform.opacity);
       }
-      if (brightest < 0) return;
-      // The sparkles and streak follow the lane now and are as strong as the most visible line.
-      renderer.drawExtras(intensityAt(t, base, p.lyrics.intensity, p.markers), t);
-      drawTextLayer(ctx, renderer.canvas, w, h, brightest);
     },
     async prepare() {
       for (;;) {

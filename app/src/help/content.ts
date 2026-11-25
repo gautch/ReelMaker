@@ -74,7 +74,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { kind: 'bullets', items: [
         'Import LRC reads a standard .lrc file (enhanced word times are kept). It replaces the current lines and asks first if there are any. Export LRC saves the lines back to a .lrc file.',
         'Each row is one line: its start time, its text, and Split (at the cursor), Merge (with the next line) and Delete. Add line at playhead puts an empty line where the playhead is.',
-        'Drag a block on the Lyrics lane of the timeline to move a line, or drag its edges to change when it starts and ends.',
+        'Drag a block on the Lyrics lane of the timeline to move a line, or drag its edges to change when it starts and ends. Lines that touch move their shared edge together: hold Alt while you start the drag to pull one away and leave a blank gap.',
         'Title and artist places that block bottom left, bottom centre, at the top, or hides it.',
         'The Intensity lane under the Lyrics lane marks where the lyrics get more intense. Drag on the lane to add a range; its edges snap to lyric lines (hold Alt to place freely). Select a range to set its Level, Fade in, Fade out and Curve, or press Delete. The look follows the curve of the lane while a line is on screen, so a fade eases in or out inside a line, and a bar on each block in the Lyrics lane shows the highest intensity the line reaches. A range cannot go below the Base intensity (the dashed line). To give one phrase its own intensity, split the line and put a range over it.',
         'Drive from drops raises the lines under a drop marker range to the strongest look. It is off until you tick it.',
@@ -102,7 +102,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how a lyric line comes in and goes out, and how much the text wobbles. The whole project uses one setting.' },
       { kind: 'bullets', items: [
-        'Transition picks a motion for the way in and the way out together: Instant (no motion), Dissolve (fade), Move in (slides in, then simply goes), Slide in (the same with a fade), Push (the new line pushes the old one out), Zoom through (grows past you), Rise (floats up with a fade), Pop (springs up) and Flip (turns over). It reads Custom when Show advanced has set a different Enter and Exit.',
+        'Transition picks a motion for the way in and the way out together: Instant (no motion), Dissolve (fade), Move in (flies in from off screen, the old line just goes), Slide in (a short drift with a fade, in and out), Push (the new line pushes the old one out), Zoom through (grows past you), Rise (floats up with a fade), Pop (springs up) and Flip (turns over). It reads Custom when Show advanced has set a different Enter and Exit.',
         'When one line leaves as the next one comes in, both are on screen for a moment, each at its own intensity.',
         'Show advanced lets you pick Enter and Exit separately, and set Duration (how long a motion takes), Overlap (the exit starts that much before the line ends), Lead-in (the line comes in that much before it starts), Easing (how the motion speeds up and slows down) and Direction (the side Move in, Slide in and Push come from).',
         'Sway sets how much the text gently wobbles: 100% is the look it always had, 0% holds it still.',

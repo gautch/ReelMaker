@@ -28,7 +28,7 @@ export const MOTION_LABELS: Record<MotionId, string> = {
 export const TRANSITIONS: { id: string; label: string; enter: MotionId; exit: MotionId }[] = [
   { id: 'instant', label: 'Instant', enter: 'instant', exit: 'instant' },
   { id: 'dissolve', label: 'Dissolve', enter: 'dissolve', exit: 'dissolve' },
-  { id: 'move', label: 'Move in', enter: 'move-in', exit: 'move-out' },
+  { id: 'move', label: 'Move in', enter: 'move-in', exit: 'instant' },
   { id: 'slide', label: 'Slide in', enter: 'slide-in', exit: 'slide-out' },
   { id: 'push', label: 'Push', enter: 'push', exit: 'push' },
   { id: 'zoom-through', label: 'Zoom through', enter: 'zoom-through', exit: 'zoom-through' },
@@ -59,10 +59,11 @@ export function ease(easing: Easing, x: number): number {
 }
 
 const SIDE: Record<Direction, [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] };
-// How far a Move, Slide or Push starts from (or ends at) the middle, per axis. A line fills the box (BOX.w by BOX.h of the frame), so to be
+// How far a Move or Push starts from (or ends at) the middle, per axis. A line fills the box (BOX.w by BOX.h of the frame), so to be
 // fully out of the frame it must travel half the frame plus half its box; a margin covers the sway and the perspective.
 const TRAVEL_X = 0.5 + BOX.w / 2 + 0.1;
 const TRAVEL_Y = 0.5 + BOX.h / 2 + 0.1;
+const DRIFT = 0.2; // Slide is a short drift with a fade, so it does not read as Move
 const tf = (o: Partial<LineTransform>): LineTransform => ({ ...REST, ...o });
 
 // easeOutBack: 0 at 0, a small overshoot above 1, exactly 1 at 1.
@@ -75,7 +76,7 @@ export function enterTransform(id: MotionId, progress: number, direction: Direct
   switch (id) {
     case 'dissolve': return tf({ opacity: p });
     case 'move-in': case 'push': return tf({ x: sx * TRAVEL_X * q, y: sy * TRAVEL_Y * q });
-    case 'slide-in': return tf({ x: sx * TRAVEL_X * q, y: sy * TRAVEL_Y * q, opacity: p });
+    case 'slide-in': return tf({ x: sx * DRIFT * q, y: sy * DRIFT * q, opacity: p });
     case 'zoom-through': return tf({ scale: 0.4 + 0.6 * p, z: -0.5 * q, opacity: p });
     case 'rise': return tf({ y: -0.25 * q, opacity: p });
     case 'pop': return tf({ scale: Math.max(0, back(p)), opacity: Math.min(1, p * 4) });
@@ -91,7 +92,7 @@ export function exitTransform(id: MotionId, progress: number, direction: Directi
   switch (id) {
     case 'dissolve': return tf({ opacity: q });
     case 'move-out': case 'push': return tf({ x: -sx * TRAVEL_X * p, y: -sy * TRAVEL_Y * p });
-    case 'slide-out': return tf({ x: -sx * TRAVEL_X * p, y: -sy * TRAVEL_Y * p, opacity: q });
+    case 'slide-out': return tf({ x: -sx * DRIFT * p, y: -sy * DRIFT * p, opacity: q });
     case 'zoom-through': return tf({ scale: 1 + 1.5 * p, z: 0.5 * p, opacity: q });
     case 'rise': return tf({ y: 0.25 * p, opacity: q });
     case 'pop': return tf({ scale: q, opacity: q });

@@ -97,7 +97,7 @@ describe('ease', () => {
 describe('the Transition dropdown', () => {
   it('has the nine pairs, with Move in and Slide in pairing with their outs', () => {
     expect(TRANSITIONS.map((t) => t.label)).toEqual(['Instant', 'Dissolve', 'Move in', 'Slide in', 'Push', 'Zoom through', 'Rise', 'Pop', 'Flip']);
-    expect(TRANSITIONS.find((t) => t.label === 'Move in')).toMatchObject({ enter: 'move-in', exit: 'move-out' });
+    expect(TRANSITIONS.find((t) => t.label === 'Move in')).toMatchObject({ enter: 'move-in', exit: 'instant' });
     expect(TRANSITIONS.find((t) => t.label === 'Slide in')).toMatchObject({ enter: 'slide-in', exit: 'slide-out' });
     expect(TRANSITIONS.find((t) => t.label === 'Pop')).toMatchObject({ enter: 'pop', exit: 'pop' });
     expect(Object.keys(MOTION_LABELS).sort()).toEqual([...MOTION_IDS].sort());
@@ -201,6 +201,25 @@ describe('intensityTime', () => {
     expect(intensityTime(line, 14.4)).toBeGreaterThan(13.99);
     expect(intensityTime({ start: 5, end: 5 }, 9)).toBe(5);
     expect(intensityTime({ start: 5, end: 3 }, 1)).toBe(5);
+  });
+});
+
+describe('Move in, Slide in and Push look different', () => {
+  it('Move in leaves the old line where it is until it goes, Push moves it', () => {
+    const lines = [{ start: 0, end: 5 }, { start: 5, end: 10 }];
+    const during = (id: string) => {
+      const t = TRANSITIONS.find((x) => x.id === id)!;
+      return visibleLines(lines, 5.25, m({ enter: t.enter, exit: t.exit }));
+    };
+    expect(during('move')).toHaveLength(1);
+    expect(during('push')).toHaveLength(2);
+  });
+  it('Slide is a short drift with a fade, Move comes from outside the frame', () => {
+    for (const d of DIRECTIONS) {
+      const sl = enterTransform('slide-in', 0, d), out = exitTransform('slide-out', 1, d);
+      for (const v of [sl.x, sl.y, out.x, out.y]) expect(Math.abs(v)).toBeLessThanOrEqual(0.25);
+      expect(Math.abs(sl.x) + Math.abs(sl.y)).toBeGreaterThan(0.1);
+    }
   });
 });
 

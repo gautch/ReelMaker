@@ -36,6 +36,15 @@ describe('retimeLine', () => {
     expect(b.end - b.start).toBeCloseTo(4);
     expect(b.end).toBeLessThanOrEqual(C.start);
   });
+  it('apart: a touching neighbour stays put, so a gap opens, and the line still stops at it', () => {
+    const end = retimeLine([A, B, C], 'a', { end: 3 }, 'edge', true);
+    expect(end.map((l) => [l.start, l.end])).toEqual([[0, 3], [4, 8], [10, 12]]);
+    const start = retimeLine([A, B, C], 'b', { start: 5 }, 'edge', true);
+    expect(start.map((l) => [l.start, l.end])).toEqual([[0, 4], [5, 8], [10, 12]]);
+    const move = retimeLine([A, B, C], 'b', { start: 5 }, 'move', true);
+    expect(move.map((l) => [l.start, l.end])).toEqual([[0, 4], [5, 9], [10, 12]]);
+    expect(retimeLine([A, B, C], 'a', { end: 6 }, 'edge', true)[0].end).toBe(4);
+  });
   it('never reorders or inverts lines', () => {
     for (const mode of ['move', 'edge'] as const) for (const v of [-50, 50]) for (const id of ['a', 'b', 'c']) {
       const r = retimeLine([A, B, C], id, { start: v, end: v + 2 }, mode);
