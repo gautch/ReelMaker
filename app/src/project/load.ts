@@ -260,7 +260,7 @@ function lyrics(v: unknown): LyricsData {
     const id = validId(rawId) && !seen.has(rawId) ? rawId : fresh();
     seen.add(id);
     const words = lyricWords(get(e, 'words'));
-    lines.push({ id, start: Math.min(start, MAX_T), end: Math.min(end, MAX_T), text: text.slice(0, 500), ...(words ? { words } : {}) });
+    lines.push({ id, start: Math.min(start, MAX_T), end: Math.min(end, MAX_T), text: text.slice(0, 500), ...(words ? { words } : {}), ...(get(e, 'glint') === true ? { glint: true as const } : {}) });
   }
   lines.sort((a, b) => a.start - b.start);
   reseedLineIds(lines);

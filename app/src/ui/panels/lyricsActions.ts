@@ -15,6 +15,14 @@ export const editLyricText = (p: Project, id: string, text: string): Project => 
 export const splitLyricLine = (p: Project, id: string, at: number): Project => withLines(p, splitLine(p.lyrics.lines, id, at));
 export const mergeLyricLine = (p: Project, id: string): Project => withLines(p, mergeLine(p.lyrics.lines, id));
 export const deleteLyricLine = (p: Project, id: string): Project => withLines(p, removeLine(p.lyrics.lines, id));
+export function toggleGlint(p: Project, id: string): Project {
+  if (!p.lyrics.lines.some((l) => l.id === id)) return p;
+  return withLines(p, p.lyrics.lines.map((l) => {
+    if (l.id !== id) return l;
+    const { glint, ...rest } = l;
+    return glint ? rest : { ...rest, glint: true };
+  }));
+}
 export const addLyricLine = (p: Project, t: number): Project => withLines(p, addLine(p.lyrics.lines, t).lines);
 
 export function formatClock(t: number): string {

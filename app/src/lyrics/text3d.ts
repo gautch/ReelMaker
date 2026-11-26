@@ -7,14 +7,15 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
 import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, pointSize } from './extras';
 import { fitScale } from './fit';
+import { GLINT_HALF, GLINT_SLANT, glintCentre, type Glint } from './glint';
 import type { LineTransform } from './motion';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
-  /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble. No rows clears the canvas. */
-  drawLine(rows: string[], intensity: number, t: number, transform: LineTransform, sway: number): void;
+  /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble, and with the glint band if given. No rows clears the canvas. */
+  drawLine(rows: string[], intensity: number, t: number, transform: LineTransform, sway: number, glint?: Glint | null): void;
   /** Draws only the sparkles and the streak of the look on a cleared canvas (the canvas is left clear when the look has none). */
   drawExtras(intensity: number, t: number): void;
   /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
@@ -32,12 +33,14 @@ interface Uniforms {
   uYmax: { value: number };
   uFire: { value: number };
   uTime: { value: number };
+  uGlintPos: { value: number };
+  uGlintAmt: { value: number };
 }
 
 type GradientMaterial = THREE.MeshPhysicalMaterial & { userData: { u: Uniforms } };
 
 // Physical material with a vertical three-stop colour gradient painted over the base colour.
-function makeMaterial(uTime: { value: number }): GradientMaterial {
+function makeMaterial(uTime: { value: number }, glint: Pick<Uniforms, 'uGlintPos' | 'uGlintAmt'>): GradientMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.3 }) as GradientMaterial;
   const u: Uniforms = {
     uTop: { value: new THREE.Color() },
@@ -47,6 +50,7 @@ function makeMaterial(uTime: { value: number }): GradientMaterial {
     uYmax: { value: 0.5 },
     uFire: { value: 0 },
     uTime,
+    ...glint,
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
@@ -55,7 +59,7 @@ function makeMaterial(uTime: { value: number }): GradientMaterial {
       .replace('#include <common>', '#include <common>\nvarying vec3 vP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax; uniform float uFire; uniform float uTime;
+      .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax; uniform float uFire; uniform float uTime; uniform float uGlintPos; uniform float uGlintAmt;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
@@ -74,6 +78,10 @@ if (uFire > 0.001) {
   r = mix(r, vec3(1.0,0.6,0.04), smoothstep(0.5,0.72,hh));
   r = mix(r, vec3(1.0,0.95,0.55), smoothstep(0.78,1.0,hh));
   totalEmissiveRadiance += r * uFire;
+}
+if (uGlintAmt > 0.001) {
+  float d = (vP.x - vP.y * ${GLINT_SLANT.toFixed(3)} - uGlintPos) / ${GLINT_HALF.toFixed(3)};
+  totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * max(0.0, 1.0 - d * d) * uGlintAmt * 2.5; // 2.5 clears the bloom threshold
 }`);
   };
   return m;
@@ -199,7 +207,8 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   composer.addPass(new OutputPass());
 
   const timeU = { value: 0 }; // one clock for the Fire flame, shared by the four materials
-  const materials = preset.simple.layers.map(() => makeMaterial(timeU));
+  const glintU = { uGlintPos: { value: 0 }, uGlintAmt: { value: 0 } }; // shared too, and set on every line drawn
+  const materials = preset.simple.layers.map(() => makeMaterial(timeU, glintU));
 
   // Sparkle points and the light streak: additive sprites in the scene (not in the swaying text group), sized from the camera view.
   const starMap = starTexture();
@@ -271,7 +280,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       preset = p;
       shapeSig.clear();
     },
-    drawLine(rows, intensity, t, transform, sway) {
+    drawLine(rows, intensity, t, transform, sway, glint) {
       if (!rows.length) { renderer.clear(); return; }
       rebuild(rows, quantizeIntensity(intensity));
       const cfg = blendPreset(preset, intensity);
@@ -293,6 +302,8 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         m.envMapIntensity = cfg.fx.env;
       });
       timeU.value = t;
+      glintU.uGlintAmt.value = glint ? glint.strength : 0;
+      glintU.uGlintPos.value = glint ? glintCentre(glint.pos, block.w, block.h) : 0;
       points.visible = false;
       streak.visible = false;
       group.visible = true;

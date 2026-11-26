@@ -4,7 +4,8 @@ import { defaultMotion, type MotionSettings } from '../lyrics/motion';
 
 export type WordSource = 'lrc' | 'enhanced' | 'estimated';
 export interface LyricWord { start: number; end: number; text: string; source: WordSource }
-export interface LyricLine { id: string; start: number; end: number; text: string; words?: LyricWord[] }
+/** `glint`: one band of light crosses the line once (absent means off). */
+export interface LyricLine { id: string; start: number; end: number; text: string; words?: LyricWord[]; glint?: true }
 export type TitlePlacement = 'bottom-left' | 'bottom-centre' | 'top' | 'none';
 export type TweakId = 'depth' | 'bevel' | 'glow' | 'light' | 'gloss';
 /** The look of the 3D text. `preset` is the edited copy of the shipped look (null until a colour is edited); `tweaks` are multipliers over it. */
@@ -110,10 +111,12 @@ export function retimeLine(lines: LyricLine[], id: string, patch: { start?: numb
   });
 }
 
+const flags = (l: LyricLine): { glint?: true } => (l.glint ? { glint: true } : {});
+
 export function setLineText(lines: LyricLine[], id: string, text: string): LyricLine[] {
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0 || lines[i].text === text) return lines;
-  return lines.map((l, k) => (k === i ? { id: l.id, start: l.start, end: l.end, text } : l)); // words no longer match the text
+  return lines.map((l, k) => (k === i ? { id: l.id, start: l.start, end: l.end, text, ...flags(l) } : l)); // words no longer match the text
 }
 
 export function splitLine(lines: LyricLine[], id: string, charIndex: number): LyricLine[] {
@@ -124,7 +127,7 @@ export function splitLine(lines: LyricLine[], id: string, charIndex: number): Ly
   if (!a || !b) return lines;
   const mid = l.start + (charIndex / l.text.length) * (l.end - l.start);
   const out = [...lines];
-  out.splice(i, 1, { id: l.id, start: l.start, end: mid, text: a }, { id: newLineId(), start: mid, end: l.end, text: b });
+  out.splice(i, 1, { id: l.id, start: l.start, end: mid, text: a, ...flags(l) }, { id: newLineId(), start: mid, end: l.end, text: b });
   return out;
 }
 
@@ -133,7 +136,7 @@ export function mergeLine(lines: LyricLine[], id: string): LyricLine[] {
   if (i < 0 || i === lines.length - 1) return lines;
   const a = lines[i], b = lines[i + 1];
   const out = [...lines];
-  out.splice(i, 2, { id: a.id, start: a.start, end: b.end, text: `${a.text} ${b.text}`.trim() });
+  out.splice(i, 2, { id: a.id, start: a.start, end: b.end, text: `${a.text} ${b.text}`.trim(), ...flags(a.glint ? a : b) });
   return out;
 }
 
