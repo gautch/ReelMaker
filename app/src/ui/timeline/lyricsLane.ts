@@ -17,7 +17,7 @@ export function laneBlocks(lines: readonly LyricLine[], vp: Viewport, width: num
   for (const l of lines) {
     if (l.end < vp.start || l.start > to) continue;
     const x0 = timeToX(l.start, vp, width);
-    out.push({ id: l.id, x0, x1: Math.max(timeToX(l.end, vp, width), x0 + 2), text: l.text, intensity: intensity ? lineIntensity(l, intensity.base, intensity.data, intensity.markers) : 0 });
+    out.push({ id: l.id, x0, x1: Math.max(timeToX(l.end, vp, width), x0 + 2), text: l.glint ? `\u2726 ${l.text}` : l.text, intensity: intensity ? lineIntensity(l, intensity.base, intensity.data, intensity.markers) : 0 });
   }
   return out;
 }

@@ -12,6 +12,10 @@ describe('laneBlocks', () => {
     expect(b[0].x0).toBe(-40);
     expect(b[1]).toMatchObject({ x0: 80, x1: 120, text: 'b' });
   });
+  it('marks a line that has a glint with a star', () => {
+    const [a, b] = laneBlocks([{ ...L('Hi', 12, 14), glint: true }, L('Yo', 14, 16)], vp, 400);
+    expect([a.text, b.text]).toEqual(['\u2726 Hi', 'Yo']);
+  });
   it('gives a very short line at least 2 px', () => {
     const [b] = laneBlocks([L('a', 12, 12.01)], vp, 400);
     expect(b.x1 - b.x0).toBeGreaterThanOrEqual(2);

@@ -10,11 +10,11 @@ const LINES = [{ id: 'a', start: 0, end: 3, text: 'Hello world' }, { id: 'b', st
 const SIZES: Record<Ratio, { width: number; height: number }> = { '9:16': { width: 360, height: 640 }, '16:9': { width: 640, height: 360 } };
 const RATIOS: Ratio[] = ['9:16', '16:9'];
 
-function projectFor(preset: PresetId, transition: string, direction: Direction, duration: number): Project {
+function projectFor(preset: PresetId, transition: string, direction: Direction, duration: number, glint: boolean): Project {
   const pair = TRANSITIONS.find((x) => x.id === transition) ?? TRANSITIONS[1];
   return {
     ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain',
-    lyrics: { ...defaultProject.lyrics, lines: LINES, style: { ...defaultStyle, presetId: preset }, motion: { ...defaultMotion, enter: pair.enter, exit: pair.exit, direction, duration } },
+    lyrics: { ...defaultProject.lyrics, lines: glint ? LINES.map((l) => ({ ...l, glint: true as const })) : LINES, style: { ...defaultStyle, presetId: preset }, motion: { ...defaultMotion, enter: pair.enter, exit: pair.exit, direction, duration } },
   };
 }
 
@@ -23,12 +23,13 @@ export function LyricsMotion() {
   const [transition, setTransition] = useState('slide');
   const [direction, setDirection] = useState<Direction>('left');
   const [duration, setDuration] = useState(0.8);
+  const [glint, setGlint] = useState(true);
   const [t, setT] = useState(2.6);
   const [playing, setPlaying] = useState(false);
   const canvases = useRef<Record<Ratio, HTMLCanvasElement | null>>({ '9:16': null, '16:9': null });
   const layers = useRef<Partial<Record<Ratio, LyricsLayer>>>({});
-  const live = useRef({ project: projectFor(preset, transition, direction, duration), t });
-  live.current = { project: projectFor(preset, transition, direction, duration), t };
+  const live = useRef({ project: projectFor(preset, transition, direction, duration, glint), t });
+  live.current = { project: projectFor(preset, transition, direction, duration, glint), t };
 
   const paint = () => {
     for (const r of RATIOS) {
@@ -58,7 +59,7 @@ export function LyricsMotion() {
     return () => { dead = true; };
   }, [preset]);
 
-  useEffect(paint, [transition, direction, duration, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(paint, [transition, direction, duration, glint, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!playing) return;
@@ -77,6 +78,7 @@ export function LyricsMotion() {
         <label>Direction <select value={direction} onChange={(e) => setDirection(e.target.value as Direction)}>{DIRECTIONS.map((d) => <option key={d} value={d}>{d}</option>)}</select></label>
         <label>Duration {duration.toFixed(1)} s <input type="range" min={0} max={3} step={0.1} value={duration} onChange={(e) => setDuration(Number(e.target.value))} /></label>
         <label>Time {t.toFixed(2)} s <input type="range" min={0} max={6.5} step={0.05} value={Math.min(6.5, t)} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} /></label>
+        <label><input type="checkbox" checked={glint} onChange={(e) => setGlint(e.target.checked)} /> Glint</label>
         <label><input type="checkbox" checked={playing} onChange={(e) => setPlaying(e.target.checked)} /> Play</label>
       </div>
       <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>

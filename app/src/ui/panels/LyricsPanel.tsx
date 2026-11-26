@@ -6,7 +6,7 @@ import { retimeLine, type LyricLine, type TitlePlacement } from '../../model/lyr
 import { openLrcFile, saveLrcFile } from '../../project/files';
 import { useStore } from '../../state/store';
 import {
-  addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, runLyricsEdit, setPlacement, splitIndexFor, splitLyricLine, startTimeCommit,
+  addLyricLine, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, runLyricsEdit, setPlacement, splitIndexFor, splitLyricLine, startTimeCommit, toggleGlint,
 } from './lyricsActions';
 
 const PLACEMENTS: { id: TitlePlacement; label: string }[] = [
@@ -57,6 +57,7 @@ function Row({ id }: { id: string }) {
         <button className="chip" onClick={doSplit}>Split</button>
         <button className="chip" disabled={isLast} onClick={() => runLyricsEdit((p) => mergeLyricLine(p, id), 'Merged lyrics')}>Merge</button>
         <button className="chip" onClick={() => runLyricsEdit((p) => deleteLyricLine(p, id), 'Deleted lyric')}>Delete</button>
+        <button className="chip" aria-pressed={!!line.glint} onClick={() => runLyricsEdit((p) => toggleGlint(p, id), 'Changed glint')}>{'\u2726 Glint'}</button>
       </span>
     </div>
   );

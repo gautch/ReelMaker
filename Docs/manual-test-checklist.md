@@ -300,3 +300,12 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] A Blank marker fades both lines of a crossover.
 - [ ] Seek the playhead into the middle of a transition in the real preview: the picture is right at once. Export 9:16 and 16:9 and compare a frame at the same time as the preview.
 - [ ] Choosing Instant with Lead-in and Overlap at 0 shows the lines exactly when they used to appear and disappear. A Reel project is unchanged and has no Motion tab.
+
+## Lyrics glint
+
+- [ ] Open the app with `#lyrics-motion`, tick Glint and Play. On each of the four looks, in both ratios, one diagonal band of light crosses each line once, just after it arrives. The words stay still and readable, and the band starts and ends fully off the letters (try a long line in 9:16, which wraps to several rows).
+- [ ] Is the band wide and bright enough? Too much? Say so: width, slant and brightness are single numbers.
+- [ ] In a project, the Glint button on a row puts a star on that block in the Lyrics lane, and only that line glints. Undo turns it off again.
+- [ ] A higher Intensity lane range over a glint line makes the glint brighter. At zero intensity it still shows.
+- [ ] Export with a glint line: the sweep matches the preview.
+

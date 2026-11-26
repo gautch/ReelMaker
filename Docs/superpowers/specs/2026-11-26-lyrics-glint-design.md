@@ -40,3 +40,8 @@ Letter or word motion, speed, angle or colour controls, repeating the glint, and
 ## Left to the builder
 
 The band's width, softness and slant, how the star is drawn, and where the button sits in the row.
+
+## Results
+
+Built on branch `lyrics-glint`. The band is 0.9 em wide, leans 0.35, and adds a warm white emissive light to all four layers. A leaving or entering line never glints unless its own sweep is running. Not checked: anything in a browser, so the look of the band on each preset is for the user.
+
