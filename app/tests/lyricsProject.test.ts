@@ -47,6 +47,11 @@ describe('lyrics project data', () => {
     expect(defaultLayoutFor('lyrics')).toBe('lyrics-plain');
     expect(defaultLayoutFor('reel')).toBe('spec-sheet');
   });
+  it('keeps a glint flag that is exactly true and drops anything else', () => {
+    const load = (glint: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [{ id: 'l1', start: 1, end: 3, text: 'Hi', glint }] } }).lyrics.lines[0];
+    expect(load(true).glint).toBe(true);
+    for (const bad of ['yes', 1, false, null]) expect('glint' in load(bad)).toBe(false);
+  });
   it('drops invalid lines, sorts the rest and caps the count', () => {
     const lyrics = { titlePlacement: 'bogus', lines: [line('a', 5, 6), line('b', 3, 2), { id: 'c', start: 1, end: 2, text: 7 }, line('d', 1, 2), 'junk'] };
     const p = sane({ kind: 'lyrics', lyrics });

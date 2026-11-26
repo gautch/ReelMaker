@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useStore } from '../src/state/store';
 import { defaultProject, type Project } from '../src/model/types';
 import { EMPTY_HISTORY } from '../src/state/history';
-import { addLyricLine, splitIndexFor, startTimeCommit, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine } from '../src/ui/panels/lyricsActions';
+import { addLyricLine, splitIndexFor, startTimeCommit, deleteLyricLine, editLyricText, formatClock, importLines, mergeLyricLine, parseClock, runLyricsEdit, setKind, setPlacement, splitLyricLine, toggleGlint } from '../src/ui/panels/lyricsActions';
 import type { LyricLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
@@ -108,5 +108,18 @@ describe('splitIndexFor', () => {
     const p = withLines([ln('a', 0, 10, 'I just wanna dance all night')]);
     const at = splitIndexFor('I just wanna dance all night', null)!;
     expect(splitLyricLine(p, 'a', at).lyrics.lines.map((l) => l.text)).toEqual(['I just wanna', 'dance all night']);
+  });
+});
+
+describe('toggleGlint', () => {
+  const p = withLines([ln('a', 0, 2, 'x'), ln('b', 2, 4, 'y')]);
+  it('turns a line on, then off again with the key removed', () => {
+    const on = toggleGlint(p, 'a');
+    expect(on.lyrics.lines[0].glint).toBe(true);
+    expect(on.lyrics.lines[1]).toBe(p.lyrics.lines[1]);
+    expect('glint' in toggleGlint(on, 'a').lyrics.lines[0]).toBe(false);
+  });
+  it('leaves the project alone for an unknown line', () => {
+    expect(toggleGlint(p, 'nope')).toBe(p);
   });
 });

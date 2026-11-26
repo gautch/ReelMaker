@@ -145,3 +145,23 @@ describe('estimateWords', () => {
     expect(estimateWords('', 0, 1)).toEqual([]);
   });
 });
+
+describe('the glint flag through line edits', () => {
+  const on: LyricLine = { id: 'a', start: 0, end: 4, text: 'one two', glint: true };
+  const off: LyricLine = { id: 'b', start: 4, end: 8, text: 'three' };
+  it('survives a text edit and a retime', () => {
+    expect(setLineText([on], 'a', 'new words')[0].glint).toBe(true);
+    expect(retimeLine([on, off], 'a', { end: 3 }, 'edge')[0].glint).toBe(true);
+    expect('glint' in setLineText([off], 'b', 'x')[0]).toBe(false);
+  });
+  it('stays on the first half of a split only', () => {
+    const [a, b] = splitLine([on], 'a', 3);
+    expect(a.glint).toBe(true);
+    expect('glint' in b).toBe(false);
+  });
+  it('is on after a merge when either line had it, and absent when neither did', () => {
+    expect(mergeLine([on, off], 'a')[0].glint).toBe(true);
+    expect(mergeLine([{ ...off, id: 'a', start: 0, end: 4 }, { ...on, id: 'b', start: 4, end: 8 }], 'a')[0].glint).toBe(true);
+    expect('glint' in mergeLine([{ ...off, id: 'a', start: 0, end: 4 }, off], 'a')[0]).toBe(false);
+  });
+});
