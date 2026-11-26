@@ -71,7 +71,15 @@ export function ExportPanel() {
 
   async function start() {
     let dir: FileSystemDirectoryHandle;
-    try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch { return; } // user cancelled the picker
+    // Never fail silently here: a refused write permission also rejects, and looks like a dead button.
+    try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch (err) {
+      const e = err as DOMException;
+      // AbortError is both a plain Cancel and a browser refusing the folder (seen in Opera, with file editing allowed).
+      setNotice(e.name === 'AbortError'
+        ? 'Nothing was exported: no folder was opened. If you did pick one, your browser refused it. Chrome and Edge work.'
+        : `Nothing was exported: the folder could not be opened (${e.name}: ${e.message}).`, 'warning');
+      return;
+    }
     // Read fresh state: a tempo may have landed while the folder picker was open.
     const { project, audio, media } = useStore.getState();
     if (!audio) return;
