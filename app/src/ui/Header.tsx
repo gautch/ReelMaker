@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { useStore } from '../state/store';
 import { formatTime } from '../model/format';
 import { ProjectBar } from './ProjectBar';
@@ -24,6 +25,7 @@ export function Header() {
       </div>
       {audio && <span className="meta">{audio.fileName}{' \u00b7 '}{formatTime(audio.duration)}</span>}
       <span className={`status ${audio ? 'ok' : ''}`}><i />{audio ? 'Nominal' : 'Offline'}</span>
+      <span className="meta">v{version}</span>
       <button
         id={HELP_BUTTON_ID} className="hbtn" title="Help (?)" aria-expanded={helpOpen} aria-controls={helpOpen ? HELP_DRAWER_ID : undefined}
         onClick={(e) => { const pointer = releasesFocus(e.detail); toggleHelp({ returnFocus: !pointer }); if (pointer) e.currentTarget.blur(); }}
