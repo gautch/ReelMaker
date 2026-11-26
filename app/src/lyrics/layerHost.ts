@@ -6,6 +6,7 @@ import type { LyricLayer } from '../renderer/renderFrame';
 import type { FontId, Preset } from './blend';
 import { drawTextLayer } from './composite';
 import { loadFont } from './fonts';
+import { glintAt } from './glint';
 import { intensityAt, upcomingLevels } from './intensity';
 import { effectivePreset } from './look';
 import { intensityTime, visibleLines } from './motion';
@@ -124,7 +125,8 @@ export function createLyricsLayer(opts: {
       renderer.drawExtras(intensityAt(t, base, p.lyrics.intensity, p.markers), t);
       drawTextLayer(ctx, renderer.canvas, w, h, Math.max(...shown.map((v) => v.transform.opacity)));
       for (const { line, transform, rows } of shown) {
-        renderer.drawLine(rows, intensityAt(intensityTime(line, t), base, p.lyrics.intensity, p.markers), t, transform, motion.sway);
+        const level = intensityAt(intensityTime(line, t), base, p.lyrics.intensity, p.markers);
+        renderer.drawLine(rows, level, t, transform, motion.sway, glintAt(line, t, motion, level));
         drawTextLayer(ctx, renderer.canvas, w, h, transform.opacity);
       }
     },

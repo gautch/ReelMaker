@@ -100,7 +100,7 @@ describe('createLyricsLayer', () => {
     await s.layer.prepare();
     s.draw();
     expect(s.f.renderers).toHaveLength(1);
-    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, REST, 1);
+    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, REST, 1, null);
     expect(s.ctx.drawImage).toHaveBeenCalledTimes(2); // the line, then the extras
     expect(s.ctx.drawImage.mock.calls[0].slice(-2)).toEqual([720, 1280]);
   });
@@ -355,6 +355,20 @@ describe('createLyricsLayer: motion', () => {
     expect(s.alphas[1]).toBeCloseTo(0.5); // entering line b
     expect(s.alphas[2]).toBeCloseTo(0.5); // the extras follow the most visible line
     expect(s.f.renderers[0].drawExtras).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a glint to the flagged line only, and null to the plain one beside it', async () => {
+    const lines = [{ ...ab[0], glint: true as const }, ab[1]];
+    const s = setup(project(lines, {}, 'lyrics', { motion: { enter: 'dissolve', exit: 'dissolve', duration: 0.5, easing: 'linear', overlap: 0, leadIn: 0 } }));
+    await s.layer.prepare();
+    s.setTime(1);
+    s.draw();
+    expect(s.f.renderers[0].drawLine.mock.calls[0][5]).toMatchObject({ strength: 0.5 });
+    s.setTime(5.25);
+    s.draw();
+    const [leaving, entering] = s.f.renderers[0].drawLine.mock.calls.slice(-2);
+    expect(leaving[5]).toBeNull(); // its sweep is long over
+    expect(entering[5]).toBeNull(); // not flagged
   });
 
   it('draws the sparkles and streak first, so they sit behind the words', async () => {

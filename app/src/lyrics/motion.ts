@@ -115,6 +115,9 @@ const durations = (m: MotionSettings) => {
   return { enterDur: HAS_ENTER.has(m.enter) ? d : 0, exitDur: HAS_EXIT.has(m.exit) ? d : 0 };
 };
 
+/** How long a line takes to arrive (0 for a motion with no way in). */
+export const enterDuration = (m: MotionSettings) => durations(m).enterDur;
+
 /** The time span [from, to) a line is on screen: from its lead-in to the end of its exit. Empty when `to <= from`. */
 export function showWindow(line: { start: number; end: number }, m: MotionSettings): { from: number; to: number } {
   const { exitDur } = durations(m);
