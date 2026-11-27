@@ -63,6 +63,12 @@ export function runLyricsDrag(fn: (p: Project) => Project, label: string): void 
   useStore.getState().updateProject(fn, { label, key: dragKey });
 }
 
+/** A gesture with a clear start (a pointer drag): all its changes are one undo step, however long the pointer rests. */
+export function startLyricsGesture(label: string): (fn: (p: Project) => Project) => void {
+  const key = newGestureKey();
+  return (fn) => useStore.getState().updateProject(fn, { label, key });
+}
+
 /**
  * Where Split cuts a line: at the cursor when it sits inside the text, otherwise at the word break nearest the middle (so the button
  * still works when the field was never clicked). Null when the text has nothing to split at.

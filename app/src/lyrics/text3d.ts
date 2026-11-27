@@ -6,9 +6,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blendPreset, quantizeIntensity, type Preset } from './blend';
 import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, pointSize } from './extras';
-import { fitScale } from './fit';
+import { containScale, fitScale } from './fit';
 import { GLINT_HALF, GLINT_SLANT, glintCentre, type Glint } from './glint';
-import type { LineTransform } from './motion';
+import type { TurnedTransform } from './camera';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 import { shineFor } from './shine';
@@ -16,7 +16,7 @@ import { shineFor } from './shine';
 export interface TextRenderer {
   canvas: OffscreenCanvas;
   /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble, and with the glint band if given. No rows clears the canvas. */
-  drawLine(rows: string[], intensity: number, t: number, transform: LineTransform, sway: number, glint?: Glint | null): void;
+  drawLine(rows: string[], intensity: number, t: number, transform: TurnedTransform, sway: number, glint?: Glint | null): void;
   /** Draws only the sparkles and the streak of the look on a cleared canvas (the canvas is left clear when the look has none). */
   drawExtras(intensity: number, t: number): void;
   /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
@@ -265,6 +265,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   const geoCache = new GeoCache<THREE.BufferGeometry[]>(MIN_CACHED, (geos) => geos.forEach((g) => g.dispose()));
   let lastKey = '';
   let block = { w: 1, h: 1 };
+  const bounds = new THREE.Box3(); // every layer, back ones included
   // What shapes the geometry (offsets, depths, bevels) per intensity step: colours and light do not, so a colour drag reuses the cache.
   const shapeSig = new Map<number, string>();
   const sigFor = (q: number) => {
@@ -298,6 +299,8 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         meshes.push(m);
       });
     }
+    bounds.makeEmpty();
+    for (const g of geos) { g.computeBoundingBox(); bounds.union(g.boundingBox!); }
     const face = geos[0];
     face.computeBoundingBox();
     const b = face.boundingBox!;
@@ -354,7 +357,10 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       group.visible = true;
       // Where the line is: fitted to the box, moved by the motion, with the wobble (a pure function of t so the same frame always renders the same).
       const wobble = Number.isFinite(sway) ? Math.min(1, Math.max(0, sway)) : 1;
-      group.scale.setScalar(Math.max(1e-4, fitScale({ w: block.w, h: block.h, view }) * transform.scale));
+      const fit = fitScale({ w: block.w, h: block.h, view });
+      // Only a turned camera can swing the deep layers out of the frame; without one the line is sized exactly as before.
+      const keep = transform.cam ? containScale({ box: bounds, scale: fit, rot: transform.cam, sway: { x: wobble * 0.05, y: wobble * 0.2 }, dist: camera.position.z, view }) : 1;
+      group.scale.setScalar(Math.max(1e-4, fit * keep * transform.scale));
       group.position.set(transform.x * view.w, transform.y * view.h, transform.z * view.h);
       group.rotation.set(wobble * Math.sin(t * 0.37 + 1) * 0.05 + transform.rotX, wobble * Math.sin(t * 0.55) * 0.2 + transform.rotY, 0);
       bloom.strength = cfg.fx.bloom;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import './panels.css';
 import { FONT_LABELS } from '../../lyrics/fonts';
 import { isDefaultLook, roleColour, tweakRange, type Role } from '../../lyrics/look';
@@ -7,7 +7,7 @@ import type { TweakId } from '../../model/lyrics';
 import { useStore } from '../../state/store';
 import { CameraPad } from '../controls/CameraPad';
 import { RailSlider } from '../controls/RailSlider';
-import { runLyricsDrag, runLyricsEdit } from './lyricsActions';
+import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from './lyricsActions';
 import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
 
 const ROLES: { id: Role; label: string }[] = [{ id: 'face', label: 'Face' }, { id: 'rim', label: 'Rim' }, { id: 'body', label: 'Body' }, { id: 'glow', label: 'Glow' }];
@@ -18,6 +18,7 @@ const TWEAKS: { id: TweakId; label: string }[] = [
 export function TextStylePanel() {
   const style = useStore((s) => s.project.lyrics.style);
   const [advanced, setAdvanced] = useState(false);
+  const padDrag = useRef(startLyricsGesture('Turned camera'));
   const base = style.preset ?? PRESETS[style.presetId];
 
   return (
@@ -44,7 +45,9 @@ export function TextStylePanel() {
       <div className="group">
         <h4>Camera</h4>
         <CameraPad value={style.camera ?? { x: 0, y: 0 }}
-          onDrag={(c) => runLyricsDrag((p) => setCamera(p, c), 'Turned camera')}
+          onDragStart={() => { padDrag.current = startLyricsGesture('Turned camera'); }}
+          onDrag={(c) => padDrag.current((p) => setCamera(p, c))}
+          onKey={(c) => runLyricsDrag((p) => setCamera(p, c), 'Turned camera')}
           onEdit={(c) => runLyricsEdit((p) => setCamera(p, c), 'Turned camera')} />
       </div>
       <div className="group">

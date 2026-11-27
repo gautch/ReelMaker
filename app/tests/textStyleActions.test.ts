@@ -5,7 +5,7 @@ import { defaultStyle, type LyricsStyle } from '../src/model/lyrics';
 import { PRESETS, fontsFor } from '../src/lyrics/presets';
 import { setRoleColour } from '../src/lyrics/look';
 import { EMPTY_HISTORY } from '../src/state/history';
-import { runLyricsDrag, runLyricsEdit } from '../src/ui/panels/lyricsActions';
+import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from '../src/ui/panels/lyricsActions';
 import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
 
 const withStyle = (style: Partial<LyricsStyle> = {}): Project => ({
@@ -193,5 +193,21 @@ describe('setCamera', () => {
       expect(styleOf(q).camera).toEqual({ x: -10, y: 8 });
       expect(styleOf(q).tweaks).toEqual({});
     }
+  });
+});
+
+describe('a pad drag', () => {
+  it('is one undo step however long the pointer rests', () => {
+    vi.useFakeTimers();
+    const p = withStyle();
+    useStore.setState({ project: p, cleanProject: p, history: EMPTY_HISTORY });
+    const drag = startLyricsGesture('Turned camera');
+    drag((q) => setCamera(q, { x: 1, y: 0 }));
+    vi.advanceTimersByTime(5000);
+    drag((q) => setCamera(q, { x: 9, y: 0 }));
+    expect(useStore.getState().history.past).toHaveLength(1);
+    startLyricsGesture('Turned camera')((q) => setCamera(q, { x: 2, y: 0 }));
+    expect(useStore.getState().history.past).toHaveLength(2);
+    vi.useRealTimers();
   });
 });

@@ -17,6 +17,7 @@ describe('withCamera', () => {
     const t = withCamera(REST, { x: -30, y: -30 });
     expect(t.rotX).toBeCloseTo(-Math.PI / 6);
     expect(t.rotY).toBeCloseTo(Math.PI / 6);
-    expect({ ...t, rotX: 0, rotY: 0 }).toEqual(REST);
+    expect(t.cam).toEqual({ x: t.rotX, y: t.rotY }); // the part of the turn that stays for the whole line, for the frame check
+    expect({ ...t, rotX: 0, rotY: 0, cam: undefined }).toEqual({ ...REST, cam: undefined });
   });
 });

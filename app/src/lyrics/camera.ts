@@ -9,4 +9,11 @@ export const clampCamera = (c: CameraAngle): CameraAngle => ({ x: angle(c.x), y:
 
 const RAD = Math.PI / 180;
 /** The text is turned rather than the camera moved, so the sparkles, streak and framing stay put. Negative x shows the underside, negative y the left side. */
-export const withCamera = (t: LineTransform, c?: CameraAngle): LineTransform => (c ? { ...t, rotX: t.rotX + c.x * RAD, rotY: t.rotY - c.y * RAD } : t);
+/** A line's transform with the camera's share of rotX and rotY noted, for the frame check. */
+export type TurnedTransform = LineTransform & { cam?: { x: number; y: number } };
+
+export function withCamera(t: LineTransform, c?: CameraAngle): TurnedTransform {
+  if (!c) return t;
+  const cam = { x: c.x * RAD, y: -c.y * RAD };
+  return { ...t, rotX: t.rotX + cam.x, rotY: t.rotY + cam.y, cam };
+}
