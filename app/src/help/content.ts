@@ -86,10 +86,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'textstyle', tab: 'textstyle', title: 'Text style tab',
     blocks: [
-      { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how the lyrics look: 3D text in one of four looks, with a Simple state and an Extreme state.' },
+      { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how the lyrics look: 3D text in one of seven looks, with a Simple state and an Extreme state.' },
       { kind: 'bullets', items: [
-        'Look picks Gold Award, Candy, Fire or Chrome. Changing the look starts that look fresh and drops your colour and Advanced changes.',
-        'Base intensity blends from the Simple look (0%) to the Extreme look (100%) and is the level every lyric line starts from. Towards Extreme the looks also add sparkles, a light streak (Gold and Chrome) and a stronger flame (Fire). The Intensity lane on the timeline raises it for the lines it covers.',
+        'Look picks Gold Award, Candy, Fire, Chrome, Dash, Violet or Active. Changing the look starts that look fresh and drops your colour and Advanced changes.',
+        'Base intensity blends from the Simple look (0%) to the Extreme look (100%) and is the level every lyric line starts from. Towards Extreme the looks also add sparkles, a light streak (Gold, Chrome and Violet) and a stronger flame (Fire). Dash and Active add depth and glow instead of sparkles. Dash, Violet and Active also have a reflection line across the front of the letters, which follows the Face colour. The Intensity lane on the timeline raises it for the lines it covers.',
         'Font changes the typeface of the look. Preset default uses the one the look was made with.',
         'Face, Rim and Body are colour swatches; each recolours every layer of that part, in both Simple and Extreme. Glow recolours the sparkles and the light streak. Reset look returns to the shipped colours and settings.',
         'Show advanced reveals Depth, Bevel, Glow, Light and Gloss. Each scales that setting between 50% and 150% of the look.',

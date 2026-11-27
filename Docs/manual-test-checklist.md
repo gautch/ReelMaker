@@ -321,3 +321,11 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] A higher Intensity lane range over a glint line makes the glint brighter. At zero intensity it still shows.
 - [ ] Export with a glint line: the sweep matches the preview.
 
+
+## Lyrics looks: Dash, Violet, Active
+
+- [ ] Open the app with `#lyrics-looks`. Compare Dash, Violet and Active with their references at Simple and Extreme. Tick Play: the joined letters in Active do not flicker or show seams.
+- [ ] In a 9:16 project, a long line wraps and each row has its own reflection line at the same height.
+- [ ] Change the Face colour on each of the three looks: the line follows. Reset look brings the shipped colours back.
+- [ ] Pick Lobster and both Montserrat faces on other looks. Gold and Candy do not offer the Montserrat faces.
+- [ ] Export 15 s with one of the three looks: it matches the preview.
