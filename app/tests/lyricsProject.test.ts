@@ -205,3 +205,14 @@ describe('a saved look with a shine', () => {
     expect(roundTrip(p).lyrics.style.preset).toEqual(preset);
   });
 });
+
+describe('a saved camera', () => {
+  const load = (camera: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], style: { camera } } }).lyrics.style;
+  it('round trips and is clamped', () => {
+    expect(load({ x: -12, y: 7 }).camera).toEqual({ x: -12, y: 7 });
+    expect(load({ x: 500, y: 0 }).camera).toEqual({ x: 30, y: 0 });
+  });
+  it('is left out when missing, broken or centred', () => {
+    for (const bad of [undefined, 'x', 5, { x: NaN }, { x: 0, y: 0 }]) expect(load(bad)).not.toHaveProperty('camera');
+  });
+});

@@ -454,3 +454,19 @@ describe('createLyricsLayer: motion', () => {
     expect(rowsDrawn(s)).toEqual(['two', 'three', 'four']);
   });
 });
+
+describe('camera', () => {
+  it('turns every drawn line without configuring the renderer again', async () => {
+    const s = setup(project(lines));
+    await s.layer.prepare();
+    s.draw();
+    s.setProject(project(lines, { camera: { x: 10, y: -5 } }));
+    s.draw();
+    await s.layer.prepare();
+    const r = s.f.renderers[0];
+    const turned = r.drawLine.mock.calls.at(-1)![3];
+    expect(turned.rotX).toBeCloseTo((10 * Math.PI) / 180);
+    expect(turned.rotY).toBeCloseTo((5 * Math.PI) / 180);
+    expect(r.configure).not.toHaveBeenCalled();
+  });
+});

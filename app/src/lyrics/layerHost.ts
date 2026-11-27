@@ -9,6 +9,7 @@ import { loadFont } from './fonts';
 import { glintAt } from './glint';
 import { intensityAt, upcomingLevels } from './intensity';
 import { effectivePreset } from './look';
+import { withCamera } from './camera';
 import { intensityTime, visibleLines } from './motion';
 import { createTextRenderer, type TextRenderer } from './text3d';
 import { ROW_CHARS, wrapRows } from './wrap';
@@ -126,7 +127,7 @@ export function createLyricsLayer(opts: {
       drawTextLayer(ctx, renderer.canvas, w, h, Math.max(...shown.map((v) => v.transform.opacity)));
       for (const { line, transform, rows } of shown) {
         const level = intensityAt(intensityTime(line, t), base, p.lyrics.intensity, p.markers);
-        renderer.drawLine(rows, level, t, transform, motion.sway, glintAt(line, t, motion, level));
+        renderer.drawLine(rows, level, t, withCamera(transform, p.lyrics.style.camera), motion.sway, glintAt(line, t, motion, level));
         drawTextLayer(ctx, renderer.canvas, w, h, transform.opacity);
       }
     },

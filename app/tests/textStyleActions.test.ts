@@ -6,7 +6,7 @@ import { PRESETS, fontsFor } from '../src/lyrics/presets';
 import { setRoleColour } from '../src/lyrics/look';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { runLyricsDrag, runLyricsEdit } from '../src/ui/panels/lyricsActions';
-import { resetLook, setFont, setIntensity, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
+import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
 
 const withStyle = (style: Partial<LyricsStyle> = {}): Project => ({
   ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, style: { ...defaultStyle, ...style } },
@@ -176,5 +176,22 @@ describe('setRole on an edited look with a shine', () => {
     expect(colour).not.toBe('#ffffff');
     expect(styleOf(setRole(face, 'body', '#0000ff')).preset!.shine!.color).toBe(colour);
     expect(styleOf(resetLook(face)).preset).toBeNull();
+  });
+});
+
+describe('setCamera', () => {
+  it('clamps, never stores a centred camera and ignores no change', () => {
+    expect(styleOf(setCamera(withStyle(), { x: 99, y: -4 })).camera).toEqual({ x: 30, y: -4 });
+    expect(styleOf(setCamera(withStyle({ camera: { x: 5, y: 5 } }), { x: 0, y: 0 }))).not.toHaveProperty('camera');
+    const centred = withStyle(), turned = withStyle({ camera: { x: 5, y: -5 } });
+    expect(setCamera(centred, { x: 0, y: 0 })).toBe(centred);
+    expect(setCamera(turned, { x: 5, y: -5 })).toBe(turned);
+  });
+  it('survives a change of look and Reset look, which return extrusion to 100%', () => {
+    const p = withStyle({ camera: { x: -10, y: 8 }, tweaks: { depth: 2 } });
+    for (const q of [resetLook(p), setPreset(p, 'dash')]) {
+      expect(styleOf(q).camera).toEqual({ x: -10, y: 8 });
+      expect(styleOf(q).tweaks).toEqual({});
+    }
   });
 });
