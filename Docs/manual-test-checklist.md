@@ -329,3 +329,11 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Change the Face colour on each of the three looks: the line follows. Reset look brings the shipped colours back.
 - [ ] Pick Lobster and both Montserrat faces on other looks. Gold and Candy do not offer the Montserrat faces.
 - [ ] Export 15 s with one of the three looks: it matches the preview.
+
+## Camera and Base extrusion
+
+- [ ] Drag the camera cube: the lyrics turn with it. Drag down shows more of the underside. One Undo reverses the whole drag.
+- [ ] Type -20 into X and press Enter; clear the field and click away (the angle stays). Type 99: it becomes 30. Arrow keys on the cube move 1 degree.
+- [ ] The round arrow centres the camera. Change look and Reset look keep the camera.
+- [ ] Base extrusion at 50%, 100% and 250% on Dash, Active and Gold, at Simple and Extreme. At 250% nothing tears or flickers.
+- [ ] Export 15 s with a turned camera: it matches the preview.

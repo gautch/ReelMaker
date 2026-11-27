@@ -98,6 +98,9 @@ if (uShineOn > 0.5) {
   diffuseColor.rgb = mix(below, above, smoothstep(-e, e, d));
 }`,
       )
+      // Stepped sides are seen almost edge-on, where any gloss turns into a mirror and flashes white slivers, so they are matte.
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (uLift > 0.) roughnessFactor = mix(1., roughnessFactor, vFront);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nif (uLift > 0.) material.clearcoat *= vFront;\n#endif')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * uLift * (1. - vFront); // the stepped sides face away from the lights
 if (uFire > 0.001) {

@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import './panels.css';
 import { FONT_LABELS } from '../../lyrics/fonts';
-import { isDefaultLook, roleColour, type Role } from '../../lyrics/look';
+import { isDefaultLook, roleColour, tweakRange, type Role } from '../../lyrics/look';
 import { PRESETS, PRESET_IDS, fontsFor } from '../../lyrics/presets';
 import type { TweakId } from '../../model/lyrics';
 import { useStore } from '../../state/store';
+import { CameraPad } from '../controls/CameraPad';
 import { RailSlider } from '../controls/RailSlider';
 import { runLyricsDrag, runLyricsEdit } from './lyricsActions';
-import { resetLook, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
+import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
 
 const ROLES: { id: Role; label: string }[] = [{ id: 'face', label: 'Face' }, { id: 'rim', label: 'Rim' }, { id: 'body', label: 'Body' }, { id: 'glow', label: 'Glow' }];
 const TWEAKS: { id: TweakId; label: string }[] = [
-  { id: 'depth', label: 'Depth' }, { id: 'bevel', label: 'Bevel' }, { id: 'glow', label: 'Glow' }, { id: 'light', label: 'Light' }, { id: 'gloss', label: 'Gloss' },
+  { id: 'bevel', label: 'Bevel' }, { id: 'glow', label: 'Glow' }, { id: 'light', label: 'Light' }, { id: 'gloss', label: 'Gloss' },
 ];
 
 export function TextStylePanel() {
@@ -34,6 +35,17 @@ export function TextStylePanel() {
         <RailSlider label="Base intensity" value={Math.round(style.intensity * 100)} min={0} max={100} step={1} format={(v) => `${v}%`}
           onChange={(v) => runLyricsDrag((p) => setIntensity(p, v / 100), 'Changed intensity')} />
         <p className="kv">0% is the Simple look, 100% is Extreme. Ranges on the Intensity lane of the timeline raise it for the lines they cover.</p>
+      </div>
+      <div className="group">
+        <h4>Base extrusion</h4>
+        <RailSlider label="Base extrusion" value={Math.round((style.tweaks.depth ?? 1) * 100)} min={tweakRange('depth').min * 100} max={tweakRange('depth').max * 100} step={5} format={(v) => `${v}%`}
+          onChange={(v) => runLyricsDrag((p) => setTweak(p, 'depth', v / 100), 'Changed extrusion')} />
+      </div>
+      <div className="group">
+        <h4>Camera</h4>
+        <CameraPad value={style.camera ?? { x: 0, y: 0 }}
+          onDrag={(c) => runLyricsDrag((p) => setCamera(p, c), 'Turned camera')}
+          onEdit={(c) => runLyricsEdit((p) => setCamera(p, c), 'Turned camera')} />
       </div>
       <div className="group">
         <h4>Font</h4>
