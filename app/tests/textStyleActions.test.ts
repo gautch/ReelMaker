@@ -165,3 +165,15 @@ describe('setRole glow', () => {
     expect(setRole(a, 'glow', '#00ff00')).toBe(a);
   });
 });
+
+describe('setRole on an edited look with a shine', () => {
+  const shine = { height: 0.5, slant: 0, width: 0.4, softness: 0.02, color: '#ffffff', strength: 1 };
+  const start = withStyle({ preset: { ...PRESETS.gold, shine } });
+  it('face moves the line, a later body pick keeps it, reset drops the copy', () => {
+    const face = setRole(start, 'face', '#ff0000');
+    const colour = styleOf(face).preset!.shine!.color;
+    expect(colour).not.toBe('#ffffff');
+    expect(styleOf(setRole(face, 'body', '#0000ff')).preset!.shine!.color).toBe(colour);
+    expect(styleOf(resetLook(face)).preset).toBeNull();
+  });
+});

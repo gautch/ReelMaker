@@ -36,6 +36,16 @@ export interface PresetParams {
   layers: Layer[];
 }
 
+/** A reflection line across the face, repeated on each row. Not blended with intensity. */
+export interface Shine {
+  height: number; // 0..1 of cap height above the baseline, at the row's middle
+  slant: number; // -1..1, rise from the row's left end to its right end, in cap heights
+  width: number; // 0..1 cap heights the bright band fades out over, above the line
+  softness: number; // 0..0.5 cap heights of blur on the line's hard edge
+  color: string; // band colour, #rrggbb
+  strength: number; // 0..1
+}
+
 export interface Preset {
   label: string;
   font: FontId;
@@ -47,6 +57,7 @@ export interface Preset {
   bg: { inner: string; outer: string; speckle: boolean };
   simple: PresetParams;
   extreme: PresetParams;
+  shine?: Shine;
 }
 
 /** The 3D shape (depth, bevel) is built for the nearest of these levels; colour, glow and the extras use the exact value. */

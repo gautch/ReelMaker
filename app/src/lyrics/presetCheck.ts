@@ -1,4 +1,4 @@
-import type { Fx, Layer, Preset, PresetParams } from './blend';
+import type { Fx, Layer, Preset, PresetParams, Shine } from './blend';
 import { FONT_IDS } from './fontIds';
 
 // A preset read from a project file: anything off-shape gives null, numbers are clamped to ranges the geometry handles.
@@ -45,6 +45,13 @@ function params(v: unknown): PresetParams | null {
   return layers.every((l): l is Layer => l !== null) ? { fx: f, layers } : null;
 }
 
+function shine(v: unknown): Shine | null {
+  const height = num(get(v, 'height'), 0, 1), slant = num(get(v, 'slant'), -1, 1), width = num(get(v, 'width'), 0, 1);
+  const softness = num(get(v, 'softness'), 0, 0.5), strength = num(get(v, 'strength'), 0, 1), color = hex(get(v, 'color'));
+  if (height === null || slant === null || width === null || softness === null || strength === null || !color) return null;
+  return { height, slant, width, softness, color, strength };
+}
+
 export function validatePreset(v: unknown, defaults?: { streakColor?: string }): Preset | null {
   if (!isObj(v)) return null;
   const font = get(v, 'font'), label = get(v, 'label'), text = get(v, 'text');
@@ -57,8 +64,11 @@ export function validatePreset(v: unknown, defaults?: { streakColor?: string }):
   const simple = params(get(v, 'simple')), extreme = params(get(v, 'extreme'));
   if (!FONT_IDS.includes(font as never) || typeof label !== 'string' || typeof text !== 'string' || skew === null || !POINTS.includes(points as never)) return null;
   if (!pointColor || !streakColor || !inner || !outer || typeof speckle !== 'boolean' || !simple || !extreme) return null;
+  const shineRaw = get(v, 'shine');
+  const line = shineRaw === undefined ? undefined : shine(shineRaw);
+  if (line === null) return null;
   return {
     label: label.slice(0, 40), font: font as Preset['font'], skew, text: text.slice(0, 60), points: points as Preset['points'], pointColor, streakColor,
-    bg: { inner, outer, speckle }, simple, extreme,
+    bg: { inner, outer, speckle }, simple, extreme, ...(line ? { shine: line } : {}),
   };
 }

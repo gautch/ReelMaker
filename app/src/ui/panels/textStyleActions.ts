@@ -36,9 +36,10 @@ export function setRole(p: Project, role: Role, hex: string): Project {
   }
   // The role's layers are always derived from the shipped look, never from the previous edit: lightness steps are clamped, so
   // chaining picks (a drag through black or white) would flatten the gradient for good.
-  const fresh = setRoleColour(shipped, role, hex);
+  const fresh = setRoleColour({ ...shipped, shine: shipped.shine ?? base.shine }, role, hex);
   const take = (from: typeof base.simple, to: typeof base.simple) => ({ ...to, layers: to.layers.map((l, i) => (ROLE_LAYERS[role].includes(i) ? from.layers[i] : l)) });
   const next = { ...base, simple: take(fresh.simple, base.simple), extreme: take(fresh.extreme, base.extreme) };
+  if (role === 'face' && base.shine && fresh.shine) next.shine = { ...base.shine, color: fresh.shine.color };
   return JSON.stringify(next) === JSON.stringify(base) ? p : withStyle(p, { ...s, preset: next });
 }
 

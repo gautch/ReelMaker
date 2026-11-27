@@ -66,3 +66,20 @@ describe('streakColor', () => {
     expect(validatePreset(bad)).toBeNull();
   });
 });
+
+const S = { height: 0.5, slant: 0.3, width: 0.4, softness: 0.02, color: '#ffffff', strength: 1 };
+
+describe('shine', () => {
+  const withShine = (shine: unknown) => validatePreset({ ...clone(PRESETS.gold), shine });
+  it('is kept as it is and not invented', () => {
+    expect(withShine(S)).toEqual({ ...PRESETS.gold, shine: S });
+    expect(validatePreset(clone(PRESETS.gold))).not.toHaveProperty('shine');
+  });
+  it('clamps its numbers', () => {
+    expect(withShine({ ...S, height: 9, slant: -9, width: 9, softness: 9, strength: -9 })!.shine).toEqual({ ...S, height: 1, slant: -1, width: 1, softness: 0.5, strength: 0 });
+  });
+  it('rejects the preset when it is off-shape', () => {
+    const { height: _height, ...noHeight } = S;
+    for (const bad of [{ ...S, color: 'red' }, 5, noHeight]) expect(withShine(bad)).toBeNull();
+  });
+});

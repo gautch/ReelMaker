@@ -118,3 +118,14 @@ describe('Glow role and tweak', () => {
     expect(applyTweaks(gold, { depth: 1.5 }).extreme.fx.streak).toBe(gold.extreme.fx.streak);
   });
 });
+
+describe('setRoleColour on a look with a shine', () => {
+  const shine = { height: 0.5, slant: 0, width: 0.4, softness: 0.02, color: gold.simple.layers[0].mat.color, strength: 1 };
+  const lined = { ...gold, shine };
+  it('face recolours the line with it', () => {
+    expect(setRoleColour(lined, 'face', '#ff0000').shine!.color).toBe('#ff0000');
+  });
+  it('the other roles leave it alone', () => {
+    for (const role of ['rim', 'body', 'glow'] as const) expect(setRoleColour(lined, role, '#ff0000').shine).toEqual(shine);
+  });
+});

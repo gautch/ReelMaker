@@ -197,3 +197,11 @@ describe('lyrics motion block', () => {
     expect(load({ sway: Infinity }).sway).toBe(1);
   });
 });
+
+describe('a saved look with a shine', () => {
+  it('round trips', () => {
+    const preset = { ...PRESETS.gold, shine: { height: 0.5, slant: 0.3, width: 0.4, softness: 0.02, color: '#ffffff', strength: 1 } };
+    const p: Project = { ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, style: { ...defaultStyle, preset } } };
+    expect(roundTrip(p).lyrics.style.preset).toEqual(preset);
+  });
+});

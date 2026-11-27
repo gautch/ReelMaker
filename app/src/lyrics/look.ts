@@ -51,7 +51,10 @@ export function setRoleColour(p: Preset, role: Role, hex: string): Preset {
       return { ...l, mat: { ...l.mat, color: hex, colorB: followStop(colorB, color, hex), ...(mid ? { mid: followStop(mid, color, hex) } : {}) } };
     }),
   });
-  return { ...p, simple: recolour(p.simple), extreme: recolour(p.extreme) };
+  const out = { ...p, simple: recolour(p.simple), extreme: recolour(p.extreme) };
+  const face = p.simple.layers[0].mat.color;
+  if (role === 'face' && p.shine && face.toLowerCase() !== hex.toLowerCase()) out.shine = { ...p.shine, color: followStop(p.shine.color, face, hex) };
+  return out;
 }
 
 /** Multipliers over a look: depth, bevel, glow (bloom), light (key light) and gloss (less roughness). Each is clamped to TWEAK_RANGE. */
