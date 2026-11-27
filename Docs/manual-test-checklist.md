@@ -1,3 +1,15 @@
+# Release pass (live site)
+
+Run on the published website before telling anyone about it, in Chrome on the target machine.
+
+- [ ] The site loads over https with no errors in the console.
+- [ ] Reel project end to end: load a song, add text and a background, export 9:16 and 16:9, play both files.
+- [ ] Lyrics project end to end: import an LRC, retime a line, pick a look and a transition, add an intensity range and a glint, export 9:16 and 16:9, play both files and check they are in sync.
+- [ ] Save the project, reload the page, open it, relink if asked. Close without saving and check the Restore prompt.
+- [ ] Help opens, and Credits and licences at the bottom opens the notices page.
+- [ ] Opera shows the notice that export does not work there. Chrome and Edge show no notice.
+- [ ] Full-song Lyrics export on the RX 6600, target at most twice the song length. Song length: ____. 16:9 export time: ____. 9:16 export time: ____.
+
 # Phase 1 manual checklist
 
 Run on the target machine (Windows, Chrome or Edge). Tick each item.

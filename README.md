@@ -4,7 +4,7 @@ Turn a finished track into a beat-reactive promo video for social media, in 9:16
 
 ![Reel Maker with a synthetic demo track loaded: the Direct tab, the preview and the timeline with markers](Docs/images/reel-maker.png)
 
-Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a layout, text and your own images and video clips, and makes the picture react to the music. It runs on your computer: nothing is uploaded.
+Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a layout, text and your own images and video clips, and makes the picture react to the music. It runs as a web page with nothing to install, and the work happens on your own computer: nothing is uploaded.
 
 ## What it does
 
@@ -16,11 +16,12 @@ Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a l
 - 10 layouts, 5 waveform styles (or none), 6 typefaces, an accent colour and a text colour.
 - Exports 15 s, 30 s, 60 s or the full song as MP4 in 9:16 (1080 x 1920) and 16:9 (1920 x 1080) at 30 or 60 fps, with fast decoding of H.264 MP4 video backgrounds.
 - Save and reopen projects, an automatic session draft, and undo and redo for project edits.
+- Lyrics mode: 3D lyric videos. Import an LRC file or type the lines, retime them on the timeline, pick one of four looks, set how lines enter and leave, raise the intensity on chosen passages and add a glint to chosen lines.
 - Local only: your audio, video, projects and exports never leave your machine.
 
 ## Quick start
 
-1. Open the app (see "Running the app" below) in Chrome or Edge on a computer.
+1. Open the app (see "Running the app" below) in Chrome or Edge on a desktop or laptop.
 2. Audio tab: click "Choose audio file" and pick your final mix. The analysis takes a few seconds.
 3. Above the preview, pick 9:16 or 16:9 and a clip length. Drag the CLIP bar on the timeline to choose the part of the song.
 4. Layout and Text tabs: pick a layout and a waveform, type the title and the artist.
@@ -28,13 +29,15 @@ Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a l
 6. Direct tab: choose a reaction preset.
 7. Export tab: choose the shapes and the frame rate, click Export and pick a folder. The MP4 files are written to that folder.
 
+For a lyric video, click Lyrics next to the project name, then use the Lyrics, Text style and Motion tabs. Credits for the fonts and libraries are in `app/public/licenses.txt`, linked at the bottom of Help; run `npm run notices` after changing dependencies.
+
 In the app, press `?` or click Help in the header for the full guide, the keyboard shortcuts and the FAQ. The Help and FAQ text lives in `app/src/help/content.ts`.
 
 ![The Help drawer open at "Timeline and markers", over the 16:9 preview](Docs/images/help-drawer.png)
 
 ### Running the app
 
-You need Node.js 20 (the app is developed with 20.10) and npm.
+You need Node.js 22 or newer and npm.
 
 ```
 cd app
@@ -53,7 +56,7 @@ npm run preview    # serves app/dist on http://localhost:4173
 
 ## Requirements and known limits
 
-- Chrome or Edge on a desktop or laptop; developed and tested on Windows. The app needs the File System Access API (file and folder pickers), WebCodecs (video and audio encoders), OffscreenCanvas and Web Audio. Other browsers get an "Unsupported browser" page.
+- Chrome or Edge on a desktop or laptop; developed and tested on Windows. Opera cannot export. The app needs the File System Access API (file and folder pickers), WebCodecs (video and audio encoders), OffscreenCanvas and Web Audio. Other browsers get an "Unsupported browser" page.
 - Nothing is uploaded and there is no account or server. Session drafts and remembered file locations are kept in the browser's own storage.
 - Files: there is no fixed size limit for audio, images or video. Audio is decoded into memory as 32-bit samples: a 4-minute stereo mix needs about 85 to 95 MB for the samples alone (by calculation, not measured), and each stem about as much again. Video clips are read from the disk as they play. Project files are small JSON files; the app refuses anything over 5 MB.
 - A project file stores file names and sizes, not the media. Keep the files, or point the app to them again in the Relink files window when they move.
@@ -85,7 +88,7 @@ Run these in `app/`.
 - `/decodecheck.html`: compares the fast video decode path with the seek path, on generated clips or on your own file ("Check my file").
 - `/?decode=seek`: the app itself, but every export uses the seek path; the export line then reads "Fast video decode: off (seek path selected)".
 
-The `#controls` and `#layouts` pages are chosen when the page loads: after changing the hash in an open tab, reload it.
+The `#controls` and `#layouts` pages are chosen when the page loads: after changing the hash in an open tab, reload it. The three `.html` pages are served by `npm run dev` only: they are not part of the build.
 
 ### Code map (`app/src`)
 

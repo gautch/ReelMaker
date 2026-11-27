@@ -17,7 +17,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         'Direct tab: the picture moves with the music from the start (the Subtle reaction). Pick Punchy or Heavy for more, or Off for none.',
         'Press Play, or Space, to watch it. Then open the Export tab, pick 9:16, 16:9 or both, click Export and choose a folder. The MP4 files are written to that folder.',
       ] },
-      { kind: 'note', text: 'Use Chrome or Edge on a computer. Click Save in the header to keep your work as a project file. The project file remembers your files by name and size, so leave them where they are.' },
+      { kind: 'note', text: 'Use Chrome or Edge on a desktop or laptop. Click Save in the header to keep your work as a project file. The project file remembers your files by name and size, so leave them where they are.' },
       { kind: 'p', text: 'The header, from left to right:' },
       { kind: 'bullets', items: [
         'Project name: click it to rename the project (up to 100 characters). The square next to it turns yellow when there are unsaved changes.',
@@ -70,7 +70,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'lyrics', tab: 'lyrics', title: 'Lyrics tab',
     blocks: [
-      { kind: 'p', text: 'This tab only appears when Project type (next to the project name) is set to Lyrics. A Lyrics project shows the lyrics line by line, with the title and artist in a small block.' },
+      { kind: 'p', text: 'This tab only appears after you click Lyrics next to the project name. A Lyrics project shows the lyrics line by line, with the title and artist in a small block.' },
       { kind: 'bullets', items: [
         'Import LRC reads a standard .lrc file (enhanced word times are kept). It replaces the current lines and asks first if there are any. Export LRC saves the lines back to a .lrc file.',
         'Each row is one line: its start time, its text, and Split (at the cursor), Merge (with the next line) and Delete. Add line at playhead puts an empty line where the playhead is.',
@@ -107,6 +107,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         'When one line leaves as the next one comes in, both are on screen for a moment, each at its own intensity.',
         'Show advanced lets you pick Enter and Exit separately, and set Duration (how long a motion takes), Overlap (the exit starts that much before the line ends), Lead-in (the line comes in that much before it starts), Easing (how the motion speeds up and slows down) and Direction (the side Move in, Slide in and Push come from).',
         'Sway sets how much the text gently wobbles: 100% is the look it always had, 0% holds it still.',
+        'If you set Lead-in, pair it with Overlap: with Lead-in alone, the next line arrives on top of the one still showing.',
         'Reset puts every motion setting back to its default (Dissolve, half a second). Every change is one undo step.',
       ] },
     ],
@@ -273,7 +274,7 @@ export const FAQ: FaqEntry[] = [
   {
     id: 'files-browsers', question: 'Which files and browsers work?',
     answer: [{ kind: 'bullets', items: [
-      'Browser: Chrome or Edge on a computer. Other browsers miss the folder picker or the video encoder the app needs and show an Unsupported browser page.',
+      'Browser: Chrome or Edge on a desktop or laptop. Opera opens the app but cannot open the export folder. Other browsers miss the folder picker or the video encoder the app needs and show an Unsupported browser page.',
       'Audio: WAV, MP3, M4A and FLAC work well. AAC, OGG, Opus, AIFF and WebM audio work when the browser can decode them.',
       'Images: PNG, JPEG, WebP, GIF, BMP and AVIF.',
       'Video: MP4, MOV, M4V, WebM and MKV, when the browser can play them. H.264 MP4 exports fastest.',
@@ -333,6 +334,53 @@ export const FAQ: FaqEntry[] = [
         'If the track is missing, locate it, or click Use a different track to keep the look and start fresh with a new song.',
         'Open project opens it once the track is found. Cancel closes the window without opening.',
       ] },
+    ],
+  },
+  {
+    id: 'lyrics-start', question: 'How do I get lyrics into a video?',
+    answer: [{ kind: 'steps', items: [
+      'Click Lyrics next to the project name. The Lyrics tab appears.',
+      'Load your song on the Audio tab.',
+      'On the Lyrics tab, click Import LRC and pick a .lrc file, or click Add line at playhead and type each line yourself.',
+      'Play the song and fix any timing on the Lyrics lane of the timeline.',
+    ] }],
+  },
+  {
+    id: 'lyrics-timing', question: 'How do I fix the timing of a line?',
+    answer: [{ kind: 'bullets', items: [
+      'Drag its block on the Lyrics lane to move it, or drag an edge to change when it starts or ends.',
+      'Lines that touch move their shared edge together. Hold Alt while you start the drag to pull them apart and leave a gap.',
+      'Split cuts a row in two at the text cursor. Merge joins it with the next row.',
+      'Ctrl + Z undoes a change.',
+    ] }],
+  },
+  {
+    id: 'export-fails', question: 'Why does Export do nothing or fail?',
+    answer: [
+      { kind: 'p', text: 'Use Chrome or Edge on a desktop or laptop. Opera does not work: it can look as if you picked a folder, but nothing is written.' },
+      { kind: 'p', text: 'Export needs a folder it may save into. If you see Nothing was exported, click Export again, pick an ordinary folder you made yourself and allow the browser to save changes to it. Browsers refuse some folders, such as system folders.' },
+    ],
+  },
+  {
+    id: 'lyrics-slow', question: 'Why is a lyric preview or export slow?',
+    answer: [
+      { kind: 'p', text: 'Lyrics are drawn as lit 3D letters, frame by frame. The preview can stutter on a slower graphics card. The export draws every frame, so preview stutter does not end up in the file.' },
+      { kind: 'p', text: 'For a long song, keep the tab visible and the computer awake. Exporting both 9:16 and 16:9 renders the video twice; pick one shape if you only need one.' },
+    ],
+  },
+  {
+    id: 'green-screen', question: 'Can I key the lyrics over another video?',
+    answer: [{ kind: 'bullets', items: [
+      'Green screen: add a plain pure green image on the Background tab. Set Darken on the Style tab to 0, pick Off under Reaction on the Direct tab, and leave out Flash, Breakdown, Spotlight, Blackout and fade markers, so the green stays pure. Key out the green in your video editor.',
+      'The glow around the letters does not key cleanly out of green.',
+      'To keep the glow, use a plain black image instead and put the video over your footage with the Screen or Add blend mode.',
+    ] }],
+  },
+  {
+    id: 'website-storage', question: 'Where are my drafts and projects kept?',
+    answer: [
+      { kind: 'p', text: 'Session drafts are kept in the storage of the browser you are using, for this web address only. Clearing the browser data removes them, and they do not follow you to another computer, browser or address.' },
+      { kind: 'p', text: 'Click Save to write a project file you keep yourself. Keep your audio and background files too: the project file does not contain them.' },
     ],
   },
 ];

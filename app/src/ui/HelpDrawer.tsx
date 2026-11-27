@@ -73,6 +73,7 @@ function HelpPanel() {
             ))}
           </section>
         ))}
+        <p><a href="licenses.txt" target="_blank" rel="noreferrer">Credits and licences</a></p>
       </div>
     </div>
   );

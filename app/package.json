@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "notices": "node scripts/notices.mjs",
     "analyze:samples": "vite-node scripts/analyze-samples.ts"
   },
   "keywords": [],
