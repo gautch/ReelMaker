@@ -56,3 +56,31 @@ describe('rowsLayers', () => {
     }
   });
 });
+
+describe('rowsLayers shineUv', () => {
+  const face = (rows: string[], skew = 0) => rowsLayers(font, rows, layers(0), skew)[0];
+  const range = (g: THREE.BufferGeometry, axis: 0 | 1, keep: (y: number) => boolean = () => true) => {
+    const uv = g.attributes.shineUv, p = g.attributes.position;
+    const v: number[] = [];
+    for (let i = 0; i < p.count; i++) if (keep(p.getY(i))) v.push(axis ? uv.getY(i) : uv.getX(i));
+    return [Math.min(...v), Math.max(...v)];
+  };
+  it('measures every row from its own baseline in cap heights', () => {
+    const g = face(['HH', 'HH']);
+    const top = range(g, 1, (y) => y > 0), bottom = range(g, 1, (y) => y < 0);
+    expect(top[0]).toBeCloseTo(bottom[0], 4);
+    expect(top[1]).toBeCloseTo(bottom[1], 4);
+    expect(Math.abs(top[1] - 1)).toBeLessThan(0.1);
+    const [left, right] = range(g, 0);
+    expect(left).toBeGreaterThan(-0.6);
+    expect(right).toBeLessThan(0.6);
+  });
+  it('does not move the line for a descender', () => {
+    const hg = range(face(['Hg']), 1);
+    expect(Math.abs(hg[1] - range(face(['HH']), 1)[1])).toBeLessThan(0.05);
+    expect(hg[0]).toBeLessThan(-0.1);
+  });
+  it('is the same with and without skew', () => {
+    expect(face(['AB'], 0.22).attributes.shineUv.array).toEqual(face(['AB']).attributes.shineUv.array);
+  });
+});

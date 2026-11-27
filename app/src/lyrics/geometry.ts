@@ -65,6 +65,17 @@ export function measureRow(font: Font, text: string): { cx: number; cy: number; 
   return { cx: (b.min.x + b.max.x) / 2, cy: (b.min.y + b.max.y) / 2, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
 }
 
+// Where each vertex sits for the reflection line: x across the row (-0.5 to 0.5), y above the row's baseline in cap heights.
+function addShineUv(g: THREE.BufferGeometry, row: { cx: number; w: number }, capH: number): THREE.BufferGeometry {
+  const p = g.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    uv[i * 2] = (p.getX(i) - row.cx) / (row.w || 1);
+    uv[i * 2 + 1] = p.getY(i) / (capH || 1);
+  }
+  return g.setAttribute('shineUv', new THREE.BufferAttribute(uv, 2));
+}
+
 /**
  * Several rows of text as one geometry per layer: each row centred on its own width, rows `lineGap` ems apart, the whole block centred on
  * the origin, then sheared by `skew` (x += skew * y). No rows (or only blank ones) gives empty geometry per layer.
@@ -77,7 +88,8 @@ export function rowsLayers(font: Font, rows: string[], layers: Layer[], skew: nu
   const top = Math.max(...m.map((r, i) => base[i] + r.cy + r.h / 2));
   const bottom = Math.min(...m.map((r, i) => base[i] + r.cy - r.h / 2));
   const mid = (top + bottom) / 2;
-  const perRow = shown.map((r, i) => textLayers(font, r, layers).map((g) => g.translate(-m[i].cx, base[i] - mid, 0)));
+  const capH = measureRow(font, 'H').h;
+  const perRow = shown.map((r, i) => textLayers(font, r, layers).map((g) => addShineUv(g, m[i], capH).translate(-m[i].cx, base[i] - mid, 0)));
   return layers.map((_, li) => {
     const g = mergeGeometries(perRow.map((row) => row[li]), false);
     perRow.forEach((row) => row[li].dispose());

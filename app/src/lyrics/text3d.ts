@@ -11,6 +11,7 @@ import { GLINT_HALF, GLINT_SLANT, glintCentre, type Glint } from './glint';
 import type { LineTransform } from './motion';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
+import { shineFor } from './shine';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
@@ -35,6 +36,13 @@ interface Uniforms {
   uTime: { value: number };
   uGlintPos: { value: number };
   uGlintAmt: { value: number };
+  uShineOn: { value: number };
+  uShineH: { value: number };
+  uShineSlant: { value: number };
+  uShineWidth: { value: number };
+  uShineSoft: { value: number };
+  uShineColor: { value: THREE.Color };
+  uShineAmt: { value: number };
 }
 
 type GradientMaterial = THREE.MeshPhysicalMaterial & { userData: { u: Uniforms } };
@@ -51,22 +59,41 @@ function makeMaterial(uTime: { value: number }, glint: Pick<Uniforms, 'uGlintPos
     uFire: { value: 0 },
     uTime,
     ...glint,
+    uShineOn: { value: 0 },
+    uShineH: { value: 0 },
+    uShineSlant: { value: 0 },
+    uShineWidth: { value: 0 },
+    uShineSoft: { value: 0 },
+    uShineColor: { value: new THREE.Color() },
+    uShineAmt: { value: 0 },
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vP;\nattribute vec2 shineUv; varying vec2 vShine;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;\nvShine = shineUv;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax; uniform float uFire; uniform float uTime; uniform float uGlintPos; uniform float uGlintAmt;
+varying vec2 vShine; uniform float uShineOn; uniform float uShineH; uniform float uShineSlant; uniform float uShineWidth; uniform float uShineSoft; uniform vec3 uShineColor; uniform float uShineAmt;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
 float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+7.1; a*=.5; } return s; }`)
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\nfloat gs = clamp((vP.y - uYmin) / (uYmax - uYmin), 0., 1.);\ndiffuseColor.rgb = gs < 0.5 ? mix(uBot, uMid, gs * 2.0) : mix(uMid, uTop, (gs - 0.5) * 2.0);',
+        // The reflection line replaces the block gradient: lower tones under a hard edge, a bright band fading out above it.
+        `#include <color_fragment>
+float gs = clamp((vP.y - uYmin) / (uYmax - uYmin), 0., 1.);
+diffuseColor.rgb = gs < 0.5 ? mix(uBot, uMid, gs * 2.0) : mix(uMid, uTop, (gs - 0.5) * 2.0);
+if (uShineOn > 0.5) {
+  float s = vShine.y;
+  float d = s - (uShineH + uShineSlant * vShine.x);
+  vec3 below = mix(uBot, uMid, clamp(s / max(uShineH, 0.001), 0., 1.));
+  vec3 above = mix(uTop, uShineColor, uShineAmt * (1. - smoothstep(0., max(uShineWidth, 0.001), max(d, 0.))));
+  float e = max(uShineSoft, fwidth(d));
+  diffuseColor.rgb = mix(below, above, smoothstep(-e, e, d));
+}`,
       )
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (uFire > 0.001) {
@@ -300,6 +327,16 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         m.clearcoat = l.mat.clear;
         m.clearcoatRoughness = 0.05;
         m.envMapIntensity = cfg.fx.env;
+        const line = shineFor(preset, i);
+        u.uShineOn.value = line ? 1 : 0; // set for every material on every draw, so a switch of look leaves no line behind
+        if (line) {
+          u.uShineH.value = line.height;
+          u.uShineSlant.value = line.slant;
+          u.uShineWidth.value = line.width;
+          u.uShineSoft.value = line.softness;
+          u.uShineColor.value.set(line.color);
+          u.uShineAmt.value = line.strength;
+        }
       });
       timeU.value = t;
       glintU.uGlintAmt.value = glint ? glint.strength : 0;
