@@ -99,7 +99,7 @@ describe('lyrics style block', () => {
   });
   it('keeps known tweaks clamped and drops everything else', () => {
     const tweaks = JSON.parse('{"depth": 99, "evil": 1, "glow": "x", "light": 0.1, "__proto__": {"bevel": 1.4}}');
-    expect(styleOf({ tweaks }).tweaks).toEqual({ depth: 1.5, light: 0.5 });
+    expect(styleOf({ tweaks }).tweaks).toEqual({ depth: 2.5, light: 0.5 });
     expect(styleOf({ tweaks: [1, 2] }).tweaks).toEqual({});
   });
 });

@@ -7,7 +7,8 @@ export type Role = LayerRole | 'glow';
 /** The prototype's four shells: face, two rims, body. Glow is not a layer: it colours the sparkles and the streak. */
 export const ROLE_LAYERS: Record<LayerRole, number[]> = { face: [0], rim: [1, 2], body: [3] };
 
-export const TWEAK_RANGE = { min: 0.5, max: 1.5 } as const;
+/** The Base extrusion slider (depth) reaches further than the Advanced sliders. */
+export const tweakRange = (id: TweakId): { min: number; max: number } => ({ min: 0.5, max: id === 'depth' ? 2.5 : 1.5 });
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -57,16 +58,17 @@ export function setRoleColour(p: Preset, role: Role, hex: string): Preset {
   return out;
 }
 
-/** Multipliers over a look: depth, bevel, glow (bloom), light (key light) and gloss (less roughness). Each is clamped to TWEAK_RANGE. */
+/** Multipliers over a look: depth (the whole layer stack), bevel, glow (bloom), light (key light) and gloss (less roughness). Each is clamped to its tweakRange. */
 export function applyTweaks(p: Preset, t: Partial<Record<TweakId, number>>): Preset {
-  const f = (id: TweakId) => (typeof t[id] === 'number' && Number.isFinite(t[id]) ? clamp(t[id]!, TWEAK_RANGE.min, TWEAK_RANGE.max) : 1);
+  const f = (id: TweakId) => (typeof t[id] === 'number' && Number.isFinite(t[id]) ? clamp(t[id]!, tweakRange(id).min, tweakRange(id).max) : 1);
   const [depth, bevel, glow, light, gloss] = (['depth', 'bevel', 'glow', 'light', 'gloss'] as const).map(f);
   if ([depth, bevel, glow, light, gloss].every((v) => v === 1)) return p;
   const tweak = (params: PresetParams): PresetParams => ({
     fx: { ...params.fx, bloom: clamp(params.fx.bloom * glow, 0, 1), streak: clamp(params.fx.streak * glow, 0, 2), key: clamp(params.fx.key * light, 0, 4) },
     layers: params.layers.map((l) => ({
       ...l,
-      d: clamp(l.d * depth, 0.01, 1),
+      d: clamp(l.d * depth, 0.01, 2),
+      zf: clamp(l.zf * depth, -2, 0),
       bevT: clamp(l.bevT * bevel, 0.001, 0.15),
       bevS: clamp(l.bevS * bevel, 0.001, 0.15),
       mat: { ...l.mat, rough: clamp(l.mat.rough / gloss, 0, 1) },

@@ -14,6 +14,7 @@ import { reseedLineIds, reseedRangeIds, defaultStyle, DEFAULT_FADE, MAX_RANGES, 
 import { FONT_IDS } from '../lyrics/fontIds';
 import { DIRECTIONS, EASINGS, MOTION_IDS, defaultMotion, type MotionSettings } from '../lyrics/motion';
 import { validatePreset } from '../lyrics/presetCheck';
+import { tweakRange } from '../lyrics/look';
 import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
@@ -189,7 +190,7 @@ function lyricsStyle(v: unknown): LyricsStyle {
   const tweaks: Partial<Record<TweakId, number>> = {};
   for (const id of TWEAK_IDS) {
     const t = get(rawTweaks, id);
-    if (typeof t === 'number' && Number.isFinite(t)) tweaks[id] = Math.min(1.5, Math.max(0.5, t));
+    if (typeof t === 'number' && Number.isFinite(t)) tweaks[id] = Math.min(tweakRange(id).max, Math.max(tweakRange(id).min, t));
   }
   const presetId = oneOf(get(v, 'presetId'), PRESET_IDS, defaultStyle.presetId);
   const font = oneOf(get(v, 'font'), FONT_IDS, undefined) ?? null;

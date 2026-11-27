@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blendPreset } from '../../src/lyrics/blend';
 import { textLayers } from '../../src/lyrics/geometry';
 import { FONT_IDS } from '../../src/lyrics/fontIds';
-import { applyTweaks } from '../../src/lyrics/look';
+import { applyTweaks, tweakRange } from '../../src/lyrics/look';
 import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../../src/lyrics/presets';
 import { loadNodeFont, strayCount } from './wedgeHelpers';
 
@@ -59,11 +59,11 @@ describe('every look with every font (intensity 1, face and first rim)', () => {
   }
 });
 
-// The Advanced sliders scale depth and bevel from 50% to 150%: the geometry must survive both ends.
+// The Advanced sliders scale depth from 50% to 250% and bevel from 50% to 150%: the geometry must survive both ends.
 describe('tweak extremes keep every look wedge-free', () => {
-  for (const id of PRESET_IDS) for (const f of [0.5, 1.5]) {
-    it(`${id} with depth and bevel at ${f * 100}%`, () => {
-      const preset = applyTweaks(PRESETS[id], { depth: f, bevel: f });
+  for (const id of PRESET_IDS) for (const end of ['min', 'max'] as const) {
+    it(`${id} with depth and bevel at their ${end}`, () => {
+      const preset = applyTweaks(PRESETS[id], { depth: tweakRange('depth')[end], bevel: tweakRange('bevel')[end] });
       const font = loadNodeFont(preset.font);
       const bad: string[] = [];
       for (const q of [0, 1]) for (const ch of CHARS) for (const layer of [0, 1]) {

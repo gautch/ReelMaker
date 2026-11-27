@@ -50,9 +50,9 @@ describe('setRoleColour', () => {
 });
 
 describe('applyTweaks', () => {
-  it('scales depth, bevel, glow, light and gloss, clamped to 0.5 to 1.5', () => {
-    const p = applyTweaks(gold, { depth: 2 });
-    expect(p.simple.layers[0].d).toBeCloseTo(gold.simple.layers[0].d * 1.5);
+  it('scales depth, bevel, glow, light and gloss, each clamped to its range', () => {
+    expect(applyTweaks(gold, { depth: 9 })).toEqual(applyTweaks(gold, { depth: 2.5 }));
+    expect(applyTweaks(gold, { bevel: 9 })).toEqual(applyTweaks(gold, { bevel: 1.5 }));
     const q = applyTweaks(gold, { glow: 0.5, light: 1.2, bevel: 1.5, gloss: 1.5 });
     expect(q.extreme.fx.bloom).toBeCloseTo(gold.extreme.fx.bloom * 0.5);
     expect(q.simple.fx.key).toBeCloseTo(gold.simple.fx.key * 1.2);
@@ -127,5 +127,15 @@ describe('setRoleColour on a look with a shine', () => {
   });
   it('the other roles leave it alone', () => {
     for (const role of ['rim', 'body', 'glow'] as const) expect(setRoleColour(lined, role, '#ff0000').shine).toEqual(shine);
+  });
+});
+
+describe('extrusion', () => {
+  it('scales the depth and the position of every layer in both states', () => {
+    const p = applyTweaks(gold, { depth: 2 });
+    for (const state of ['simple', 'extreme'] as const) p[state].layers.forEach((l, i) => {
+      expect(l.d).toBeCloseTo(Math.min(2, gold[state].layers[i].d * 2));
+      expect(l.zf).toBeCloseTo(Math.max(-2, gold[state].layers[i].zf * 2));
+    });
   });
 });

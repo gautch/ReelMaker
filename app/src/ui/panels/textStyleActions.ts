@@ -1,5 +1,5 @@
 import type { FontId } from '../../lyrics/blend';
-import { ROLE_LAYERS, setRoleColour, TWEAK_RANGE, type Role } from '../../lyrics/look';
+import { ROLE_LAYERS, setRoleColour, tweakRange, type Role } from '../../lyrics/look';
 import { BLOCKED_FONTS, PRESETS, type PresetId } from '../../lyrics/presets';
 import type { LyricsStyle, TweakId } from '../../model/lyrics';
 import { defaultStyle } from '../../model/lyrics';
@@ -46,7 +46,7 @@ export function setRole(p: Project, role: Role, hex: string): Project {
 export function setTweak(p: Project, id: TweakId, v: number): Project {
   if (!Number.isFinite(v)) return p;
   const s = p.lyrics.style;
-  const value = Math.min(TWEAK_RANGE.max, Math.max(TWEAK_RANGE.min, v));
+  const value = Math.min(tweakRange(id).max, Math.max(tweakRange(id).min, v));
   if ((s.tweaks[id] ?? 1) === value) return p;
   const tweaks = { ...s.tweaks };
   if (value === 1) delete tweaks[id];

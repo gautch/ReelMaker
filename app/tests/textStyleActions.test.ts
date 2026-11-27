@@ -61,8 +61,9 @@ describe('setRole', () => {
 });
 
 describe('setTweak', () => {
-  it('clamps to 0.5..1.5 and removes the key at 1', () => {
-    expect(styleOf(setTweak(withStyle(), 'depth', 9)).tweaks).toEqual({ depth: 1.5 });
+  it('clamps to the range of the tweak and removes the key at 1', () => {
+    expect(styleOf(setTweak(withStyle(), 'depth', 9)).tweaks).toEqual({ depth: 2.5 });
+    expect(styleOf(setTweak(withStyle(), 'bevel', 9)).tweaks).toEqual({ bevel: 1.5 });
     expect(styleOf(setTweak(withStyle(), 'glow', 0)).tweaks).toEqual({ glow: 0.5 });
     expect(styleOf(setTweak(withStyle({ tweaks: { depth: 1.2 } }), 'depth', 1)).tweaks).toEqual({});
   });
