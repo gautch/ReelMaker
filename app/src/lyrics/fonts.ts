@@ -4,6 +4,9 @@ import bowlbyUrl from '@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.
 import lilitaUrl from '@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff?url';
 import antonUrl from '@fontsource/anton/files/anton-latin-400-normal.woff?url';
 import bungeeUrl from '@fontsource/bungee/files/bungee-latin-400-normal.woff?url';
+import lobsterUrl from '@fontsource/lobster/files/lobster-latin-400-normal.woff?url';
+import montserratUrl from '@fontsource/montserrat/files/montserrat-latin-900-normal.woff?url';
+import montserratItalicUrl from '@fontsource/montserrat/files/montserrat-latin-900-italic.woff?url';
 import type { FontId } from './blend';
 
 export { FONT_IDS } from './fontIds';
@@ -42,9 +45,9 @@ export function toTypeface(buf: ArrayBuffer) {
   };
 }
 
-const URLS: Record<FontId, string> = { bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl };
+const URLS: Record<FontId, string> = { bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl, lobster: lobsterUrl, montserrat: montserratUrl, 'montserrat-italic': montserratItalicUrl };
 export type { FontId };
-export const FONT_LABELS: Record<FontId, string> = { bowlby: 'Bowlby One', lilita: 'Lilita One', anton: 'Anton', bungee: 'Bungee' };
+export const FONT_LABELS: Record<FontId, string> = { bowlby: 'Bowlby One', lilita: 'Lilita One', anton: 'Anton', bungee: 'Bungee', lobster: 'Lobster', montserrat: 'Montserrat Black', 'montserrat-italic': 'Montserrat Black Italic' };
 
 const cache = new Map<FontId, Promise<Font>>();
 

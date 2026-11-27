@@ -1,6 +1,6 @@
 // Pure preset maths: no WebGL, so it runs under vitest's node environment.
 
-export type FontId = 'bowlby' | 'lilita' | 'anton' | 'bungee';
+export type FontId = 'bowlby' | 'lilita' | 'anton' | 'bungee' | 'lobster' | 'montserrat' | 'montserrat-italic';
 
 export interface LayerMat {
   color: string;

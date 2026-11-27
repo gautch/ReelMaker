@@ -9,6 +9,9 @@ const FILES: Record<FontId, string> = {
   lilita: 'lilita-one/files/lilita-one-latin-400-normal.woff',
   anton: 'anton/files/anton-latin-400-normal.woff',
   bungee: 'bungee/files/bungee-latin-400-normal.woff',
+  lobster: 'lobster/files/lobster-latin-400-normal.woff',
+  montserrat: 'montserrat/files/montserrat-latin-900-normal.woff',
+  'montserrat-italic': 'montserrat/files/montserrat-latin-900-italic.woff',
 };
 
 export function loadNodeFont(id: FontId): Font {

@@ -148,8 +148,8 @@ describe('fonts a look cannot use', () => {
     const p = withStyle({ presetId: 'gold' });
     expect(setFont(p, 'anton')).toBe(p);
     expect(styleOf(setFont(p, 'lilita')).font).toBe('lilita');
-    expect(fontsFor('gold')).toEqual(['bowlby', 'lilita', 'bungee']);
-    expect(fontsFor('fire')).toEqual(['bowlby', 'lilita', 'anton', 'bungee']);
+    expect(fontsFor('gold')).toEqual(['bowlby', 'lilita', 'bungee', 'lobster']);
+    expect(fontsFor('fire')).toEqual(['bowlby', 'lilita', 'anton', 'bungee', 'lobster', 'montserrat', 'montserrat-italic']);
   });
 });
 
