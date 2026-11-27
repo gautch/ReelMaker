@@ -27,7 +27,7 @@ Hosting:
 ## What changes
 
 1. **Published build.** Only the app is built. The spike, soak and decode check pages stay available from the dev server and leave the build. The hidden `#` pages inside the app stay.
-2. **Build settings in the repo.** The Node version is pinned (`app/.node-version`, Node 20). Cloudflare settings: root directory `app`, build command `npm run build`, output `dist`.
+2. **Build settings in the repo.** The Node version is pinned (`app/.node-version`, Node 22). Cloudflare settings: root directory `app`, build command `npm run build`, output `dist`.
 3. **Credits.** A plain text page of third-party notices ships with the site and is linked from Help: the full OFL text and copyright line for each font, and the notices for the libraries that end up in the app (MIT, BSD, Apache). A test fails if a dependency in `package.json` is missing from it.
 4. **Browser message.** Help, README and the unsupported-browser page say: Chrome or Edge on a desktop or laptop. Opera passes the feature check but cannot open the export folder, so it shows a notice saying export does not work there. The notice does not block the app.
 5. **Help and README.** The FAQ gains Lyrics questions: getting lyrics in, fixing timing, why export fails or is slow, which browsers work, green screen advice, and where drafts and projects live. Help says that Lead-in is best paired with Overlap. The README describes Lyrics mode and the website.

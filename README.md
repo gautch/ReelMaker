@@ -34,7 +34,7 @@ In the app, press `?` or click Help in the header for the full guide, the keyboa
 
 ### Running the app
 
-You need Node.js 20 (the app is developed with 20.10) and npm.
+You need Node.js 22 or newer and npm.
 
 ```
 cd app
@@ -85,7 +85,7 @@ Run these in `app/`.
 - `/decodecheck.html`: compares the fast video decode path with the seek path, on generated clips or on your own file ("Check my file").
 - `/?decode=seek`: the app itself, but every export uses the seek path; the export line then reads "Fast video decode: off (seek path selected)".
 
-The `#controls` and `#layouts` pages are chosen when the page loads: after changing the hash in an open tab, reload it.
+The `#controls` and `#layouts` pages are chosen when the page loads: after changing the hash in an open tab, reload it. The three `.html` pages are served by `npm run dev` only: they are not part of the build.
 
 ### Code map (`app/src`)
 
