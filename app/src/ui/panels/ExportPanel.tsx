@@ -12,12 +12,23 @@ import { clipWindow } from '../../model/clip';
 import { formatTime } from '../../model/format';
 import type { Ratio } from '../../model/types';
 import { useStore } from '../../state/store';
+import { exportWarning } from '../../support/browserCheck';
 import { SegBar } from '../controls/SegBar';
 
 // Shell mounts only the active tab, so the lock handle outlives any one panel instance.
 let activeLock: WakeLockHandle | null = null;
 
 export function ExportPanel() {
+  const warning = exportWarning(navigator.userAgent);
+  return (
+    <>
+      {warning && <div className="group"><p role="note">{warning}</p></div>}
+      <ExportBody />
+    </>
+  );
+}
+
+function ExportBody() {
   const project = useStore((s) => s.project);
   const audio = useStore((s) => s.audio);
   const setNotice = useStore((s) => s.setNotice);

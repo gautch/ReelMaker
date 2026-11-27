@@ -87,11 +87,11 @@ describe('FAQ', () => {
 
 describe('release additions', () => {
   const rows: [string, string[]][] = [
-    ['lyrics-start', ['Project type', 'Lyrics', 'Import LRC', 'Add line at playhead']],
+    ['lyrics-start', ['Click Lyrics next to the project name', 'Import LRC', 'Add line at playhead']],
     ['lyrics-timing', ['Lyrics lane', 'Alt', 'Split', 'Merge']],
     ['export-fails', ['Chrome', 'Edge', 'Opera', 'folder']],
     ['lyrics-slow', ['keep', 'visible', '9:16', '16:9']],
-    ['green-screen', ['green', 'glow', 'black', 'Screen', 'Darken', 'Overlay darkness', 'Flash']],
+    ['green-screen', ['green', 'glow', 'black', 'Screen', 'Darken', 'pick Off under Reaction', 'Flash', 'Breakdown', 'Spotlight', 'Blackout', 'fade']],
     ['website-storage', ['browser', 'Save', 'project file']],
     ['files-browsers', ['Chrome or Edge on a desktop or laptop', 'Opera']],
   ];

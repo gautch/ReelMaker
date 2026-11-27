@@ -70,7 +70,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'lyrics', tab: 'lyrics', title: 'Lyrics tab',
     blocks: [
-      { kind: 'p', text: 'This tab only appears when Project type (next to the project name) is set to Lyrics. A Lyrics project shows the lyrics line by line, with the title and artist in a small block.' },
+      { kind: 'p', text: 'This tab only appears after you click Lyrics next to the project name. A Lyrics project shows the lyrics line by line, with the title and artist in a small block.' },
       { kind: 'bullets', items: [
         'Import LRC reads a standard .lrc file (enhanced word times are kept). It replaces the current lines and asks first if there are any. Export LRC saves the lines back to a .lrc file.',
         'Each row is one line: its start time, its text, and Split (at the cursor), Merge (with the next line) and Delete. Add line at playhead puts an empty line where the playhead is.',
@@ -339,7 +339,7 @@ export const FAQ: FaqEntry[] = [
   {
     id: 'lyrics-start', question: 'How do I get lyrics into a video?',
     answer: [{ kind: 'steps', items: [
-      'Set Project type, next to the project name, to Lyrics. The Lyrics tab appears.',
+      'Click Lyrics next to the project name. The Lyrics tab appears.',
       'Load your song on the Audio tab.',
       'On the Lyrics tab, click Import LRC and pick a .lrc file, or click Add line at playhead and type each line yourself.',
       'Play the song and fix any timing on the Lyrics lane of the timeline.',
@@ -371,7 +371,7 @@ export const FAQ: FaqEntry[] = [
   {
     id: 'green-screen', question: 'Can I key the lyrics over another video?',
     answer: [{ kind: 'bullets', items: [
-      'Green screen: add a plain pure green image on the Background tab. Set Darken on the Style tab to 0, and turn off the Overlay darkness and Flash reactions on the Direct tab, so the green stays pure. Key out the green in your video editor.',
+      'Green screen: add a plain pure green image on the Background tab. Set Darken on the Style tab to 0, pick Off under Reaction on the Direct tab, and leave out Flash, Breakdown, Spotlight, Blackout and fade markers, so the green stays pure. Key out the green in your video editor.',
       'The glow around the letters does not key cleanly out of green.',
       'To keep the glow, use a plain black image instead and put the video over your footage with the Screen or Add blend mode.',
     ] }],

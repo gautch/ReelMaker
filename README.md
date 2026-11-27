@@ -29,7 +29,7 @@ Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a l
 6. Direct tab: choose a reaction preset.
 7. Export tab: choose the shapes and the frame rate, click Export and pick a folder. The MP4 files are written to that folder.
 
-For a lyric video, set Project type (next to the project name) to Lyrics, then use the Lyrics, Text style and Motion tabs. Credits for the fonts and libraries are in `app/public/licenses.txt`, linked at the bottom of Help; run `npm run notices` after changing dependencies.
+For a lyric video, click Lyrics next to the project name, then use the Lyrics, Text style and Motion tabs. Credits for the fonts and libraries are in `app/public/licenses.txt`, linked at the bottom of Help; run `npm run notices` after changing dependencies.
 
 In the app, press `?` or click Help in the header for the full guide, the keyboard shortcuts and the FAQ. The Help and FAQ text lives in `app/src/help/content.ts`.
 
