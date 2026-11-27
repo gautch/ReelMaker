@@ -57,3 +57,7 @@ Existing tests updated for seven looks and seven faces; wedge tests run for the 
 ## Left to the builder
 
 Exact colours and layer sizes, shader details, how row positions reach the shader.
+
+## Change after the first look (asked by the user)
+
+The extrusions needed to be deeper, so the layers behind show. The camera looks straight on, so depth alone is hidden. The three new looks therefore have an optional `drop` that steps the extrusion down (and slightly sideways) as it goes back, deeper bodies, and slightly self-lit sides. Looks without `drop` are unchanged.

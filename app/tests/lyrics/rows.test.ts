@@ -84,3 +84,27 @@ describe('rowsLayers shineUv', () => {
     expect(face(['AB'], 0.22).attributes.shineUv.array).toEqual(face(['AB']).attributes.shineUv.array);
   });
 });
+
+describe('rowsLayers drop', () => {
+  const body = (drop?: { x: number; y: number }) => rowsLayers(font, ['AB'], layers(1), 0, 1.15, drop)[3];
+  it('moves the back of a layer down and right, in step with depth', () => {
+    const flat = body(), dropped = body({ x: 0.2, y: 0.5 });
+    const a = flat.attributes.position, b = dropped.attributes.position;
+    expect(b.count).toBe(a.count);
+    for (let i = 0; i < a.count; i++) {
+      expect(b.getZ(i)).toBeCloseTo(a.getZ(i), 5);
+      expect(b.getY(i)).toBeCloseTo(a.getY(i) + 0.5 * a.getZ(i), 5);
+      expect(b.getX(i)).toBeCloseTo(a.getX(i) - 0.2 * a.getZ(i), 5);
+    }
+    expect(box(dropped).min.y).toBeLessThan(box(flat).min.y);
+  });
+});
+
+describe('a row with no outlines', () => {
+  it('is left out instead of breaking the merge', () => {
+    const montserrat = loadNodeFont('montserrat');
+    const geos = rowsLayers(montserrat, ['Hello', '\u200B'], layers(0), 0);
+    geos.forEach((g, i) => expect(g.attributes.position.count).toBe(rowsLayers(montserrat, ['Hello'], layers(0), 0)[i].attributes.position.count));
+    rowsLayers(montserrat, ['\u200B'], layers(0), 0).forEach((g) => expect(g.attributes.position.count).toBe(0));
+  });
+});

@@ -52,6 +52,11 @@ function shine(v: unknown): Shine | null {
   return { height, slant, width, softness, color, strength };
 }
 
+function drop(v: unknown): Preset['drop'] | null {
+  const x = num(get(v, 'x'), -1, 1), y = num(get(v, 'y'), -1, 1);
+  return x === null || y === null ? null : { x, y };
+}
+
 export function validatePreset(v: unknown, defaults?: { streakColor?: string }): Preset | null {
   if (!isObj(v)) return null;
   const font = get(v, 'font'), label = get(v, 'label'), text = get(v, 'text');
@@ -67,8 +72,11 @@ export function validatePreset(v: unknown, defaults?: { streakColor?: string }):
   const shineRaw = get(v, 'shine');
   const line = shineRaw === undefined ? undefined : shine(shineRaw);
   if (line === null) return null;
+  const dropRaw = get(v, 'drop');
+  const step = dropRaw === undefined ? undefined : drop(dropRaw);
+  if (step === null) return null;
   return {
     label: label.slice(0, 40), font: font as Preset['font'], skew, text: text.slice(0, 60), points: points as Preset['points'], pointColor, streakColor,
-    bg: { inner, outer, speckle }, simple, extreme, ...(line ? { shine: line } : {}),
+    bg: { inner, outer, speckle }, simple, extreme, ...(line ? { shine: line } : {}), ...(step ? { drop: step } : {}),
   };
 }

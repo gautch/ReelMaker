@@ -58,6 +58,8 @@ export interface Preset {
   simple: PresetParams;
   extreme: PresetParams;
   shine?: Shine;
+  /** Ems the extrusion steps right (x) and down (y) per em of depth, so the layers behind show from straight on. -1..1 each. */
+  drop?: { x: number; y: number };
 }
 
 /** The 3D shape (depth, bevel) is built for the nearest of these levels; colour, glow and the extras use the exact value. */

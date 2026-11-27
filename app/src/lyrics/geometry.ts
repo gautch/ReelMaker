@@ -78,10 +78,11 @@ function addShineUv(g: THREE.BufferGeometry, row: { cx: number; w: number }, cap
 
 /**
  * Several rows of text as one geometry per layer: each row centred on its own width, rows `lineGap` ems apart, the whole block centred on
- * the origin, then sheared by `skew` (x += skew * y). No rows (or only blank ones) gives empty geometry per layer.
+ * the origin, then sheared by `skew` (x += skew * y) and `drop` (deeper parts step right and down). No rows (or only blank ones) gives empty geometry per layer.
  */
-export function rowsLayers(font: Font, rows: string[], layers: Layer[], skew: number, lineGap = 1.15): THREE.BufferGeometry[] {
-  const shown = rows.filter((r) => r.trim() !== '');
+export function rowsLayers(font: Font, rows: string[], layers: Layer[], skew: number, lineGap = 1.15, drop = { x: 0, y: 0 }): THREE.BufferGeometry[] {
+  // Zero-width characters survive trim() but draw nothing in some faces, and an empty row cannot be merged with the others.
+  const shown = rows.filter((r) => r.trim() !== '' && measureRow(font, r).w > 0);
   if (!shown.length) return layers.map(() => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)));
   const m = shown.map((r) => measureRow(font, r));
   const base = shown.map((_, i) => ((shown.length - 1) / 2 - i) * lineGap);
@@ -93,7 +94,8 @@ export function rowsLayers(font: Font, rows: string[], layers: Layer[], skew: nu
   return layers.map((_, li) => {
     const g = mergeGeometries(perRow.map((row) => row[li]), false);
     perRow.forEach((row) => row[li].dispose());
-    if (skew) g.applyMatrix4(new THREE.Matrix4().set(1, skew, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1));
+    // z is zero at the face and negative behind it.
+    if (skew || drop.x || drop.y) g.applyMatrix4(new THREE.Matrix4().set(1, skew, -drop.x, 0, 0, 1, drop.y, 0, 0, 0, 1, 0, 0, 0, 0, 1));
     return g;
   });
 }

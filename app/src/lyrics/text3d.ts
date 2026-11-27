@@ -43,6 +43,7 @@ interface Uniforms {
   uShineSoft: { value: number };
   uShineColor: { value: THREE.Color };
   uShineAmt: { value: number };
+  uLift: { value: number };
 }
 
 type GradientMaterial = THREE.MeshPhysicalMaterial & { userData: { u: Uniforms } };
@@ -66,16 +67,18 @@ function makeMaterial(uTime: { value: number }, glint: Pick<Uniforms, 'uGlintPos
     uShineSoft: { value: 0 },
     uShineColor: { value: new THREE.Color() },
     uShineAmt: { value: 0 },
+    uLift: { value: 0 },
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP;\nattribute vec2 shineUv; varying vec2 vShine;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;\nvShine = shineUv;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vP;\nattribute vec2 shineUv; varying vec2 vShine; varying float vFront;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;\nvShine = shineUv;\nvFront = step(0.9, normal.z);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax; uniform float uFire; uniform float uTime; uniform float uGlintPos; uniform float uGlintAmt;
 varying vec2 vShine; uniform float uShineOn; uniform float uShineH; uniform float uShineSlant; uniform float uShineWidth; uniform float uShineSoft; uniform vec3 uShineColor; uniform float uShineAmt;
+varying float vFront; uniform float uLift;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
@@ -96,6 +99,7 @@ if (uShineOn > 0.5) {
 }`,
       )
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * uLift * (1. - vFront); // the stepped sides face away from the lights
 if (uFire > 0.001) {
   float s = 1. - clamp((vP.y - uYmin) / (uYmax - uYmin), 0., 1.);
   float n  = fbm(vP.xy * 2.4 + vec2(uTime * 0.12, -uTime * 0.7));
@@ -263,7 +267,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   const sigFor = (q: number) => {
     let s = shapeSig.get(q);
     if (s === undefined) {
-      s = blendPreset(preset, q).layers.map((l) => [l.off, l.zf, l.d, l.bevT, l.bevS].join(',')).join(';') + `|${preset.skew}`;
+      s = blendPreset(preset, q).layers.map((l) => [l.off, l.zf, l.d, l.bevT, l.bevS].join(',')).join(';') + `|${preset.skew}|${preset.drop?.x},${preset.drop?.y}`;
       shapeSig.set(q, s);
     }
     return s;
@@ -273,7 +277,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     const cacheKey = `${fontVersion}|${q}|${sigFor(q)}|${rows.join('\n')}`;
     let geos = geoCache.get(cacheKey);
     if (!geos) {
-      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew);
+      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew, undefined, preset.drop);
       geoCache.set(cacheKey, geos, [cacheKey, lastKey]); // the geometry on screen is never evicted
     }
     return { cacheKey, geos };
@@ -327,6 +331,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         m.clearcoat = l.mat.clear;
         m.clearcoatRoughness = 0.05;
         m.envMapIntensity = cfg.fx.env;
+        u.uLift.value = preset.drop ? 0.3 : 0;
         const line = shineFor(preset, i);
         u.uShineOn.value = line ? 1 : 0; // set for every material on every draw, so a switch of look leaves no line behind
         if (line) {

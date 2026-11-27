@@ -92,3 +92,18 @@ describe('the three lined looks', () => {
     for (const id of lined) expect([PRESETS[id].simple.fx.streak, PRESETS[id].simple.fx.points]).toEqual([0, 0]);
   });
 });
+
+describe('drop', () => {
+  const withDrop = (drop: unknown) => validatePreset({ ...clone(PRESETS.gold), drop });
+  it('is kept, clamped, and not invented', () => {
+    expect(withDrop({ x: 0.1, y: 0.4 })!.drop).toEqual({ x: 0.1, y: 0.4 });
+    expect(withDrop({ x: -9, y: 9 })!.drop).toEqual({ x: -1, y: 1 });
+    expect(validatePreset(clone(PRESETS.gold))).not.toHaveProperty('drop');
+  });
+  it('rejects the preset when it is off-shape', () => {
+    for (const bad of [5, { x: 0.1 }, { x: 'a', y: 0 }]) expect(withDrop(bad)).toBeNull();
+  });
+  it('is used by the three lined looks only', () => {
+    expect(PRESET_IDS.filter((id) => PRESETS[id].drop)).toEqual(['dash', 'violet', 'active']);
+  });
+});
