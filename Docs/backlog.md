@@ -41,3 +41,7 @@ Decided on 2026-10-09: bugs 1-4 of the list were done as "polish batch 1"; the e
 ## Known issue: Opera ignores the first click on some button text (2026-10-09)
 
 In Opera (Chromium 152) the Layout tab, the Restore prompt's Discard and Restore buttons do not react to a first click on their text; clicking the padding works. It works in Chrome, including a private window. The app shows no cause: real clicks in the same Chromium, with an event logger, reach the button, and no handler or overlay interferes. Treat it as an Opera feature or extension interfering. The fix list stays closed unless it shows up in other browsers; a diagnostic logger snippet is in the polish-1 investigation notes (not committed).
+
+## Reaction dial as a source for lyric intensity (2026-11-27)
+
+In the Lyrics PRD, not built. The intensity lane and drop markers drive intensity today.

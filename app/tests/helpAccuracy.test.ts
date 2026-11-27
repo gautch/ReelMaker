@@ -71,7 +71,7 @@ describe('keyboard shortcuts table', () => {
 
 describe('FAQ', () => {
   it('has the starter set from the spec, in order', () => {
-    expect(FAQ.map((f) => f.id)).toEqual(['export-time', 'slow-path', 'files-browsers', 'where-files', 'uploads', 'tempo-off', 'markers-ranges', 'undo', 'restore', 'moved-files']);
+    expect(FAQ.map((f) => f.id)).toEqual(['export-time', 'slow-path', 'files-browsers', 'where-files', 'uploads', 'tempo-off', 'markers-ranges', 'undo', 'restore', 'moved-files', 'lyrics-start', 'lyrics-timing', 'export-fails', 'lyrics-slow', 'green-screen', 'website-storage']);
   });
   it('quotes the export report and names the slow-path reasons', () => {
     expect(faqText('export-time')).toContain('Fast video decode: N of M clips');
@@ -83,6 +83,24 @@ describe('FAQ', () => {
     for (const w of ['Restore your last session?', 'Restore', 'Discard', '14 days']) expect(faqText('restore')).toContain(w);
     for (const w of ['Relink files', 'Locate folder', 'Pick file', 'Skip', 'Use a different track', 'Open project', 'Allow access']) expect(faqText('moved-files')).toContain(w);
   });
+});
+
+describe('release additions', () => {
+  const rows: [string, string[]][] = [
+    ['lyrics-start', ['Project type', 'Lyrics', 'Import LRC', 'Add line at playhead']],
+    ['lyrics-timing', ['Lyrics lane', 'Alt', 'Split', 'Merge']],
+    ['export-fails', ['Chrome', 'Edge', 'Opera', 'folder']],
+    ['lyrics-slow', ['keep', 'visible', '9:16', '16:9']],
+    ['green-screen', ['green', 'glow', 'black', 'Screen', 'Darken', 'Overlay darkness', 'Flash']],
+    ['website-storage', ['browser', 'Save', 'project file']],
+    ['files-browsers', ['Chrome or Edge on a desktop or laptop', 'Opera']],
+  ];
+  for (const [id, words] of rows) {
+    it(`FAQ ${id}`, () => {
+      for (const w of words) expect(faqText(id), `${id} names "${w}"`).toContain(w);
+    });
+  }
+  it('Motion pairs Lead-in with Overlap', () => mentionsAll('motion', ['Lead-in', 'pair it with Overlap']));
 });
 
 describe('first-use additions', () => {
