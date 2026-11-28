@@ -6,7 +6,7 @@ import { PRESETS, fontsFor } from '../src/lyrics/presets';
 import { setRoleColour } from '../src/lyrics/look';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from '../src/ui/panels/lyricsActions';
-import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
+import { resetLook, setCamera, setFont, setIntensity, setPlace, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
 
 const withStyle = (style: Partial<LyricsStyle> = {}): Project => ({
   ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, style: { ...defaultStyle, ...style } },
@@ -210,5 +210,20 @@ describe('a pad drag', () => {
     startLyricsGesture('Turned camera')((q) => setCamera(q, { x: 2, y: 0 }));
     expect(useStore.getState().history.past).toHaveLength(2);
     vi.useRealTimers();
+  });
+});
+
+describe('setPlace', () => {
+  it('merges, clamps, ignores no change and never stores the default', () => {
+    const p = withStyle();
+    expect(setPlace(p, { col: 0 })).toBe(p);
+    const moved = setPlace(p, { col: -1 });
+    expect(styleOf(moved).place).toEqual({ col: -1, row: 0, x: 0, y: 0, size: 100 });
+    expect(styleOf(setPlace(moved, { x: 99 })).place).toEqual({ col: -1, row: 0, x: 50, y: 0, size: 100 });
+    expect(styleOf(setPlace(moved, { col: 0 }))).not.toHaveProperty('place');
+  });
+  it('survives a change of look and Reset look', () => {
+    const p = setPlace(withStyle({ tweaks: { depth: 2 } }), { row: -1, size: 50 });
+    for (const q of [resetLook(p), setPreset(p, 'dash')]) expect(styleOf(q).place).toEqual(styleOf(p).place);
   });
 });

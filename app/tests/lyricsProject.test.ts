@@ -219,3 +219,14 @@ describe('a saved camera', () => {
     for (const bad of [undefined, 'x', 5, { x: NaN }, { x: -15, y: 0 }]) expect(load(bad)).not.toHaveProperty('camera');
   });
 });
+
+describe('a saved placement', () => {
+  const load = (place: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], style: { place } } }).lyrics.style;
+  it('round trips', () => {
+    const place = { col: -1, row: 1, x: 5, y: -5, size: 60 };
+    expect(load(place).place).toEqual(place);
+  });
+  it('is left out when missing, junk or at the default', () => {
+    for (const bad of [undefined, 'x', 7, [], { col: 0, row: 0, x: 0, y: 0, size: 100 }]) expect(load(bad)).not.toHaveProperty('place');
+  });
+});

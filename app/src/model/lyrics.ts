@@ -2,6 +2,7 @@ import type { FontId, Preset } from '../lyrics/blend';
 import type { PresetId } from '../lyrics/presets';
 import { defaultMotion, type MotionSettings } from '../lyrics/motion';
 import type { CameraAngle } from '../lyrics/camera';
+import type { Placement } from '../lyrics/place';
 
 export type WordSource = 'lrc' | 'enhanced' | 'estimated';
 export interface LyricWord { start: number; end: number; text: string; source: WordSource }
@@ -10,7 +11,7 @@ export interface LyricLine { id: string; start: number; end: number; text: strin
 export type TitlePlacement = 'bottom-left' | 'bottom-centre' | 'top' | 'none';
 export type TweakId = 'depth' | 'bevel' | 'glow' | 'light' | 'gloss';
 /** The look of the 3D text. `preset` is the edited copy of the shipped look (null until a colour is edited); `tweaks` are multipliers over it. */
-export interface LyricsStyle { presetId: PresetId; intensity: number; preset: Preset | null; tweaks: Partial<Record<TweakId, number>>; font: FontId | null; camera?: CameraAngle /* absent means DEFAULT_CAMERA */ }
+export interface LyricsStyle { presetId: PresetId; intensity: number; preset: Preset | null; tweaks: Partial<Record<TweakId, number>>; font: FontId | null; camera?: CameraAngle /* absent means DEFAULT_CAMERA */; place?: Placement /* absent means middle centre at full size */ }
 export type IntensityCurve = 'linear' | 'ease-in' | 'ease-out' | 's-curve' | 'hard';
 /** A stretch of the song that raises the intensity of the lyric lines in it: `level` 0 to 1, fades in seconds inside the range. */
 export interface IntensityRange { id: string; start: number; end: number; level: number; fadeIn: number; fadeOut: number; curve: IntensityCurve }

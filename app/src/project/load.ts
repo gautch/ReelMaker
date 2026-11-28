@@ -16,6 +16,7 @@ import { DIRECTIONS, EASINGS, MOTION_IDS, defaultMotion, type MotionSettings } f
 import { validatePreset } from '../lyrics/presetCheck';
 import { tweakRange } from '../lyrics/look';
 import { DEFAULT_CAMERA, clampCamera } from '../lyrics/camera';
+import { clampPlace, isDefaultPlace } from '../lyrics/place';
 import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
@@ -197,7 +198,9 @@ function lyricsStyle(v: unknown): LyricsStyle {
   const font = oneOf(get(v, 'font'), FONT_IDS, undefined) ?? null;
   const rawCamera = get(v, 'camera');
   const camera = clampCamera({ x: num(get(rawCamera, 'x'), -Infinity, Infinity, DEFAULT_CAMERA.x), y: num(get(rawCamera, 'y'), -Infinity, Infinity, DEFAULT_CAMERA.y) });
+  const place = clampPlace(get(v, 'place'));
   return {
+    ...(isDefaultPlace(place) ? {} : { place }),
     ...(camera.x !== DEFAULT_CAMERA.x || camera.y !== DEFAULT_CAMERA.y ? { camera } : {}),
     presetId,
     intensity: num(get(v, 'intensity'), 0, 1, defaultStyle.intensity),

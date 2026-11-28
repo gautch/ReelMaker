@@ -1,6 +1,7 @@
 import type { FontId } from '../../lyrics/blend';
 import { DEFAULT_CAMERA, clampCamera, type CameraAngle } from '../../lyrics/camera';
 import { ROLE_LAYERS, setRoleColour, tweakRange, type Role } from '../../lyrics/look';
+import { DEFAULT_PLACE, clampPlace, isDefaultPlace, type Placement } from '../../lyrics/place';
 import { BLOCKED_FONTS, PRESETS, type PresetId } from '../../lyrics/presets';
 import type { LyricsStyle, TweakId } from '../../model/lyrics';
 import { defaultStyle } from '../../model/lyrics';
@@ -64,9 +65,18 @@ export function setCamera(p: Project, c: CameraAngle): Project {
   return withStyle(p, next.x === DEFAULT_CAMERA.x && next.y === DEFAULT_CAMERA.y ? rest : { ...rest, camera: next });
 }
 
-/** Back to the shipped look of the chosen preset; the preset, the intensity and the camera stay. */
+/** Placement is a project setting like the camera; the default is not stored. */
+export function setPlace(p: Project, patch: Partial<Placement>): Project {
+  const { place: now, ...rest } = p.lyrics.style;
+  const was = now ?? DEFAULT_PLACE;
+  const next = clampPlace({ ...was, ...patch });
+  if ((Object.keys(next) as (keyof Placement)[]).every((k) => next[k] === was[k])) return p;
+  return withStyle(p, isDefaultPlace(next) ? rest : { ...rest, place: next });
+}
+
+/** Back to the shipped look of the chosen preset; the preset, the intensity, the camera and the placement stay. */
 export function resetLook(p: Project): Project {
   const s = p.lyrics.style;
   if (s.preset === null && s.font === null && Object.keys(s.tweaks).length === 0) return p;
-  return withStyle(p, { ...defaultStyle, presetId: s.presetId, intensity: s.intensity, ...(s.camera ? { camera: s.camera } : {}) });
+  return withStyle(p, { ...defaultStyle, presetId: s.presetId, intensity: s.intensity, ...(s.camera ? { camera: s.camera } : {}), ...(s.place ? { place: s.place } : {}) });
 }
