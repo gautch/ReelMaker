@@ -2,14 +2,14 @@ import { clampCamera, type CameraAngle } from '../../lyrics/camera';
 
 const SWEEP = 60; // degrees for a drag across the whole pad
 
-/** Drag down to see more of the underside (lower x), left to see more of the left side (lower y). Whole degrees. */
+/** The cube follows the pointer, as if grabbed: down shows more of the top (higher x), left more of the right side (higher y). Whole degrees. */
 export function dragCamera(start: CameraAngle, dx: number, dy: number, padWidth: number): CameraAngle {
   if (!(padWidth > 0)) return start;
   const k = SWEEP / padWidth;
-  return clampCamera({ x: Math.round(start.x - dy * k), y: Math.round(start.y + dx * k) });
+  return clampCamera({ x: Math.round(start.x + dy * k), y: Math.round(start.y - dx * k) });
 }
 
-const KEYS: Record<string, [number, number]> = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+const KEYS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, 1], ArrowRight: [0, -1] };
 export function keyCamera(c: CameraAngle, key: string): CameraAngle | null {
   const d = KEYS[key];
   return d ? clampCamera({ x: c.x + d[0], y: c.y + d[1] }) : null;

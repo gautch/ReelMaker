@@ -15,7 +15,7 @@ import { FONT_IDS } from '../lyrics/fontIds';
 import { DIRECTIONS, EASINGS, MOTION_IDS, defaultMotion, type MotionSettings } from '../lyrics/motion';
 import { validatePreset } from '../lyrics/presetCheck';
 import { tweakRange } from '../lyrics/look';
-import { clampCamera } from '../lyrics/camera';
+import { DEFAULT_CAMERA, clampCamera } from '../lyrics/camera';
 import { BLOCKED_FONTS, PRESETS, PRESET_IDS } from '../lyrics/presets';
 import { MAX_MARKERS, SECTION_LABEL_MAX, reseedMarkerIds, sortMarkers, type Marker, type MarkerDraft } from '../model/markers';
 
@@ -196,9 +196,9 @@ function lyricsStyle(v: unknown): LyricsStyle {
   const presetId = oneOf(get(v, 'presetId'), PRESET_IDS, defaultStyle.presetId);
   const font = oneOf(get(v, 'font'), FONT_IDS, undefined) ?? null;
   const rawCamera = get(v, 'camera');
-  const camera = clampCamera({ x: num(get(rawCamera, 'x'), -Infinity, Infinity, 0), y: num(get(rawCamera, 'y'), -Infinity, Infinity, 0) });
+  const camera = clampCamera({ x: num(get(rawCamera, 'x'), -Infinity, Infinity, DEFAULT_CAMERA.x), y: num(get(rawCamera, 'y'), -Infinity, Infinity, DEFAULT_CAMERA.y) });
   return {
-    ...(camera.x || camera.y ? { camera } : {}),
+    ...(camera.x !== DEFAULT_CAMERA.x || camera.y !== DEFAULT_CAMERA.y ? { camera } : {}),
     presetId,
     intensity: num(get(v, 'intensity'), 0, 1, defaultStyle.intensity),
     preset: validatePreset(get(v, 'preset'), { streakColor: PRESETS[presetId].streakColor }),

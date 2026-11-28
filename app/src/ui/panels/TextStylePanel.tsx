@@ -6,6 +6,7 @@ import { PRESETS, PRESET_IDS, fontsFor } from '../../lyrics/presets';
 import type { TweakId } from '../../model/lyrics';
 import { useStore } from '../../state/store';
 import { CameraPad } from '../controls/CameraPad';
+import { DEFAULT_CAMERA } from '../../lyrics/camera';
 import { RailSlider } from '../controls/RailSlider';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from './lyricsActions';
 import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
@@ -44,7 +45,7 @@ export function TextStylePanel() {
       </div>
       <div className="group">
         <h4>Camera</h4>
-        <CameraPad value={style.camera ?? { x: 0, y: 0 }}
+        <CameraPad value={style.camera ?? DEFAULT_CAMERA}
           onDragStart={() => { padDrag.current = startLyricsGesture('Turned camera'); }}
           onDrag={(c) => padDrag.current((p) => setCamera(p, c))}
           onKey={(c) => runLyricsDrag((p) => setCamera(p, c), 'Turned camera')}

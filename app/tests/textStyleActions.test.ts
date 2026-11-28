@@ -180,11 +180,12 @@ describe('setRole on an edited look with a shine', () => {
 });
 
 describe('setCamera', () => {
-  it('clamps, never stores a centred camera and ignores no change', () => {
+  it('clamps, never stores the default angle and ignores no change', () => {
     expect(styleOf(setCamera(withStyle(), { x: 99, y: -4 })).camera).toEqual({ x: 30, y: -4 });
-    expect(styleOf(setCamera(withStyle({ camera: { x: 5, y: 5 } }), { x: 0, y: 0 }))).not.toHaveProperty('camera');
-    const centred = withStyle(), turned = withStyle({ camera: { x: 5, y: -5 } });
-    expect(setCamera(centred, { x: 0, y: 0 })).toBe(centred);
+    expect(styleOf(setCamera(withStyle({ camera: { x: 5, y: 5 } }), { x: -15, y: 0 }))).not.toHaveProperty('camera');
+    expect(styleOf(setCamera(withStyle(), { x: 0, y: 0 })).camera).toEqual({ x: 0, y: 0 });
+    const untouched = withStyle(), turned = withStyle({ camera: { x: 5, y: -5 } });
+    expect(setCamera(untouched, { x: -15, y: 0 })).toBe(untouched);
     expect(setCamera(turned, { x: 5, y: -5 })).toBe(turned);
   });
   it('survives a change of look and Reset look, which return extrusion to 100%', () => {

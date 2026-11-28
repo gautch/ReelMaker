@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadFont } from '../lyrics/fonts';
 import { PRESETS, PRESET_IDS, type PresetId } from '../lyrics/presets';
 import { REST } from '../lyrics/motion';
+import { DEFAULT_CAMERA, withCamera } from '../lyrics/camera';
 import { createTextRenderer, type TextRenderer } from '../lyrics/text3d';
 
 const W = 640, H = 360;
@@ -26,7 +27,7 @@ function Row({ id, t }: { id: PresetId; t: number }) {
         return ctx;
       });
       // the line, then the sparkles and streak, each laid over every background
-      r.drawLine([PRESETS[id].text], q, timeRef.current, REST, 1);
+      r.drawLine([PRESETS[id].text], q, timeRef.current, withCamera(REST, DEFAULT_CAMERA), 1);
       ctxs.forEach((ctx) => ctx?.drawImage(r.canvas, 0, 0));
       r.drawExtras(q, timeRef.current);
       ctxs.forEach((ctx) => ctx?.drawImage(r.canvas, 0, 0));

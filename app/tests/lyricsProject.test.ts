@@ -212,7 +212,10 @@ describe('a saved camera', () => {
     expect(load({ x: -12, y: 7 }).camera).toEqual({ x: -12, y: 7 });
     expect(load({ x: 500, y: 0 }).camera).toEqual({ x: 30, y: 0 });
   });
-  it('is left out when missing, broken or centred', () => {
-    for (const bad of [undefined, 'x', 5, { x: NaN }, { x: 0, y: 0 }]) expect(load(bad)).not.toHaveProperty('camera');
+  it('keeps a straight-on camera', () => {
+    expect(load({ x: 0, y: 0 }).camera).toEqual({ x: 0, y: 0 });
+  });
+  it('is left out when missing, broken or at the default', () => {
+    for (const bad of [undefined, 'x', 5, { x: NaN }, { x: -15, y: 0 }]) expect(load(bad)).not.toHaveProperty('camera');
   });
 });

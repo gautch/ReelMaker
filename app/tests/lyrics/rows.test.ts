@@ -86,17 +86,17 @@ describe('rowsLayers shineUv', () => {
 });
 
 describe('rowsLayers drop', () => {
-  const body = (drop?: { x: number; y: number }) => rowsLayers(font, ['AB'], layers(1), 0, 1.15, drop)[3];
-  it('moves the back of a layer down and right, in step with depth', () => {
-    const flat = body(), dropped = body({ x: 0.2, y: 0.5 });
+  const body = (dropX?: number) => rowsLayers(font, ['AB'], layers(1), 0, 1.15, dropX)[3];
+  it('moves the back of a layer sideways in step with depth; the up and down lean is the camera\'s', () => {
+    const flat = body(), dropped = body(0.2);
     const a = flat.attributes.position, b = dropped.attributes.position;
     expect(b.count).toBe(a.count);
     for (let i = 0; i < a.count; i++) {
       expect(b.getZ(i)).toBeCloseTo(a.getZ(i), 5);
-      expect(b.getY(i)).toBeCloseTo(a.getY(i) + 0.5 * a.getZ(i), 5);
+      expect(b.getY(i)).toBeCloseTo(a.getY(i), 5);
       expect(b.getX(i)).toBeCloseTo(a.getX(i) - 0.2 * a.getZ(i), 5);
     }
-    expect(box(dropped).min.y).toBeLessThan(box(flat).min.y);
+    expect(box(dropped).max.x).toBeGreaterThan(box(flat).max.x);
   });
 });
 

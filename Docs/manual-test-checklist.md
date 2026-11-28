@@ -332,8 +332,9 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 
 ## Camera and Base extrusion
 
-- [ ] Drag the camera cube: the lyrics turn with it. Drag down shows more of the underside. One Undo reverses the whole drag.
+- [ ] Drag the camera cube: the lyrics turn with it. The cube follows the pointer; drag up shows more of the underside. One Undo reverses the whole drag.
 - [ ] Type -20 into X and press Enter; clear the field and click away (the angle stays). Type 99: it becomes 30. Arrow keys on the cube move 1 degree.
 - [ ] The round arrow centres the camera. Change look and Reset look keep the camera.
 - [ ] Base extrusion at 50%, 100% and 250% on Dash, Active and Gold, at Simple and Extreme. At 250% nothing tears or flickers.
 - [ ] Export 15 s with a turned camera: it matches the preview.
+- [ ] A new project starts at X -15, Y 0. X -30 and +30 show the same depth, below and above, on every look; X 0 shows none up or down. No white slivers at either end with Base extrusion 250%.

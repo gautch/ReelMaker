@@ -8,7 +8,7 @@ import { blendPreset, quantizeIntensity, type Preset } from './blend';
 import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, pointSize } from './extras';
 import { containScale, fitScale } from './fit';
 import { GLINT_HALF, GLINT_SLANT, glintCentre, type Glint } from './glint';
-import type { TurnedTransform } from './camera';
+import { leanFor, type TurnedTransform } from './camera';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 import { shineFor } from './shine';
@@ -44,6 +44,7 @@ interface Uniforms {
   uShineColor: { value: THREE.Color };
   uShineAmt: { value: number };
   uLift: { value: number };
+  uLean: { value: number };
 }
 
 type GradientMaterial = THREE.MeshPhysicalMaterial & { userData: { u: Uniforms } };
@@ -68,13 +69,14 @@ function makeMaterial(uTime: { value: number }, glint: Pick<Uniforms, 'uGlintPos
     uShineColor: { value: new THREE.Color() },
     uShineAmt: { value: 0 },
     uLift: { value: 0 },
+    uLean: { value: 0 },
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP;\nattribute vec2 shineUv; varying vec2 vShine; varying float vFront;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;\nvShine = shineUv;\nvFront = step(0.9, normal.z);');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vP;\nattribute vec2 shineUv; varying vec2 vShine; varying float vFront; uniform float uLean;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec3(position.x, position.y + uLean * position.z, position.z);\nvShine = shineUv;\nvFront = step(0.9, normal.z);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; uniform float uYmin; uniform float uYmax; uniform float uFire; uniform float uTime; uniform float uGlintPos; uniform float uGlintAmt;
 varying vec2 vShine; uniform float uShineOn; uniform float uShineH; uniform float uShineSlant; uniform float uShineWidth; uniform float uShineSoft; uniform vec3 uShineColor; uniform float uShineAmt;
@@ -231,6 +233,10 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   scene.add(rim);
   const group = new THREE.Group();
   scene.add(group);
+  // The up and down lean is a shear applied at draw time, so turning the camera never rebuilds geometry.
+  const leaning = new THREE.Group();
+  leaning.matrixAutoUpdate = false;
+  group.add(leaning);
 
   const composer = new EffectComposer(renderer);
   composer.setPixelRatio(1);
@@ -271,7 +277,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
   const sigFor = (q: number) => {
     let s = shapeSig.get(q);
     if (s === undefined) {
-      s = blendPreset(preset, q).layers.map((l) => [l.off, l.zf, l.d, l.bevT, l.bevS].join(',')).join(';') + `|${preset.skew}|${preset.drop?.x},${preset.drop?.y}`;
+      s = blendPreset(preset, q).layers.map((l) => [l.off, l.zf, l.d, l.bevT, l.bevS].join(',')).join(';') + `|${preset.skew}|${preset.drop?.x}`;
       shapeSig.set(q, s);
     }
     return s;
@@ -281,7 +287,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     const cacheKey = `${fontVersion}|${q}|${sigFor(q)}|${rows.join('\n')}`;
     let geos = geoCache.get(cacheKey);
     if (!geos) {
-      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew, undefined, preset.drop);
+      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew, undefined, preset.drop?.x);
       geoCache.set(cacheKey, geos, [cacheKey, lastKey]); // the geometry on screen is never evicted
     }
     return { cacheKey, geos };
@@ -291,11 +297,11 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     const { cacheKey, geos } = geometryFor(rows, q);
     if (cacheKey !== lastKey) {
       lastKey = cacheKey;
-      meshes.forEach((m) => group.remove(m));
+      meshes.forEach((m) => leaning.remove(m));
       meshes.length = 0;
       geos.forEach((g, i) => {
         const m = new THREE.Mesh(g, materials[i]);
-        group.add(m);
+        leaning.add(m);
         meshes.push(m);
       });
     }
@@ -322,6 +328,10 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       rebuild(rows, quantizeIntensity(intensity));
       const cfg = blendPreset(preset, intensity);
       const hh = block.h / 2 + 0.1;
+      const lean = transform.cam ? leanFor(preset.drop?.y, transform.cam.x) : 0;
+      leaning.matrix.set(1, 0, 0, 0, 0, 1, lean, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+      leaning.matrixWorldNeedsUpdate = true;
+      bounds.applyMatrix4(leaning.matrix); // rebuild() measured them unsheared
       cfg.layers.forEach((l, i) => {
         const m = materials[i];
         const u = m.userData.u;
@@ -338,6 +348,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         m.clearcoatRoughness = 0.05;
         m.envMapIntensity = cfg.fx.env;
         u.uLift.value = preset.drop ? 0.3 : 0;
+        u.uLean.value = lean;
         const line = shineFor(preset, i);
         u.uShineOn.value = line ? 1 : 0; // set for every material on every draw, so a switch of look leaves no line behind
         if (line) {
@@ -358,7 +369,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       // Where the line is: fitted to the box, moved by the motion, with the wobble (a pure function of t so the same frame always renders the same).
       const wobble = Number.isFinite(sway) ? Math.min(1, Math.max(0, sway)) : 1;
       const fit = fitScale({ w: block.w, h: block.h, view });
-      // Only a turned camera can swing the deep layers out of the frame; without one the line is sized exactly as before.
+      // A turned camera can swing the deep layers out of the frame.
       const keep = transform.cam ? containScale({ box: bounds, scale: fit, rot: transform.cam, sway: { x: wobble * 0.05, y: wobble * 0.2 }, dist: camera.position.z, view }) : 1;
       group.scale.setScalar(Math.max(1e-4, fit * keep * transform.scale));
       group.position.set(transform.x * view.w, transform.y * view.h, transform.z * view.h);

@@ -7,6 +7,7 @@ import { defaultStyle, type IntensityData, type IntensityRange, type LyricLine, 
 import type { Marker } from '../src/model/markers';
 import { ROW_CHARS } from '../src/lyrics/wrap';
 import { REST, defaultMotion, type MotionSettings } from '../src/lyrics/motion';
+import { DEFAULT_CAMERA, withCamera } from '../src/lyrics/camera';
 import { activeLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
@@ -100,7 +101,7 @@ describe('createLyricsLayer', () => {
     await s.layer.prepare();
     s.draw();
     expect(s.f.renderers).toHaveLength(1);
-    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, REST, 1, null);
+    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, withCamera(REST, DEFAULT_CAMERA), 1, null);
     expect(s.ctx.drawImage).toHaveBeenCalledTimes(2); // the line, then the extras
     expect(s.ctx.drawImage.mock.calls[0].slice(-2)).toEqual([720, 1280]);
   });
@@ -340,7 +341,7 @@ describe('createLyricsLayer: motion', () => {
       if (want) expect((s.f.renderers[0].drawLine.mock.calls.at(-1)![0] as string[]).join(' ')).toBe(want.text);
     }
     const last = s.f.renderers[0].drawLine.mock.calls.at(-1)!;
-    expect(last[3]).toEqual(REST);
+    expect(last[3]).toEqual(withCamera(REST, DEFAULT_CAMERA));
     expect(last[4]).toBe(1);
   });
 
@@ -460,6 +461,7 @@ describe('camera', () => {
     const s = setup(project(lines));
     await s.layer.prepare();
     s.draw();
+    expect(s.f.renderers[0].drawLine.mock.calls.at(-1)![3].rotX).toBeCloseTo((-15 * Math.PI) / 180); // the default angle
     s.setProject(project(lines, { camera: { x: 10, y: -5 } }));
     s.draw();
     await s.layer.prepare();

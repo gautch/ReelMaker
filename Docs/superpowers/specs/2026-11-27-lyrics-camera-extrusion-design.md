@@ -35,7 +35,7 @@ Extrusion:
 ## Design (decided by the designer unless noted)
 
 - Camera is a project setting: it survives a change of look and Reset look. Missing or bad values in a saved file load as 0.
-- Down shows more of the underside, so more of the stepped layers.
+- The cube follows the pointer (changed after user testing): dragging up shows more of the underside, so more of the stepped layers. Arrow keys match.
 - Base extrusion keeps today's saved Depth value, and like Depth it returns to 100% on a change of look or Reset look.
 - It scales each layer's depth **and** its position behind the face, so coloured steps widen with it. A saved project with Depth away from 100% will look slightly different.
 - Layer depth and position limits are raised as far as needed for 250% to have a visible effect at Extreme.
@@ -48,3 +48,11 @@ Loader and slider actions clamp and round-trip; Reset look and a look change kee
 ## Left to the builder
 
 Where the camera values are stored, limits, labels' exact wording.
+
+## Change after testing: the lean follows X
+
+The built-in downward lean made 0 look tilted and -30 look much further than +30.
+
+- **Chosen (user):** the lean follows the X control on every look. Full lean at -30, none at 0, mirrored at +30. Looks without a lean of their own get 0.35.
+- The default is X -15, Y 0 and is not stored; 0, 0 is stored. The round arrow still goes to 0, 0.
+- Not chosen: shifting the zero point by 25 degrees (it would lose the depth at -30).

@@ -1,5 +1,5 @@
 import type { FontId } from '../../lyrics/blend';
-import { clampCamera, type CameraAngle } from '../../lyrics/camera';
+import { DEFAULT_CAMERA, clampCamera, type CameraAngle } from '../../lyrics/camera';
 import { ROLE_LAYERS, setRoleColour, tweakRange, type Role } from '../../lyrics/look';
 import { BLOCKED_FONTS, PRESETS, type PresetId } from '../../lyrics/presets';
 import type { LyricsStyle, TweakId } from '../../model/lyrics';
@@ -55,12 +55,13 @@ export function setTweak(p: Project, id: TweakId, v: number): Project {
   return withStyle(p, { ...s, tweaks });
 }
 
-/** The camera is a project setting: a change of look and Reset look keep it. A centred camera is not stored. */
+/** The camera is a project setting: a change of look and Reset look keep it. The default angle is not stored. */
 export function setCamera(p: Project, c: CameraAngle): Project {
   const { camera: now, ...rest } = p.lyrics.style;
   const next = clampCamera(c);
-  if (next.x === (now?.x ?? 0) && next.y === (now?.y ?? 0)) return p;
-  return withStyle(p, next.x || next.y ? { ...rest, camera: next } : rest);
+  const was = now ?? DEFAULT_CAMERA;
+  if (next.x === was.x && next.y === was.y) return p;
+  return withStyle(p, next.x === DEFAULT_CAMERA.x && next.y === DEFAULT_CAMERA.y ? rest : { ...rest, camera: next });
 }
 
 /** Back to the shipped look of the chosen preset; the preset, the intensity and the camera stay. */
