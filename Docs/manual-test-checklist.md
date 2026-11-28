@@ -347,3 +347,14 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] With a slide transition at a corner spot, nothing is cut off at a hard edge inside the frame.
 - [ ] 9:16 and 16:9 both keep the text on screen. Export 15 s at a corner spot: it matches the preview.
 - [ ] At each corner spot with the camera at X and Y 30 and -30, no front letter is cut off. With Base extrusion 250% the back layers may run past the edge; nudge to bring them in.
+
+## 2D lyric style
+
+- [ ] Choose 2D: white text with a thin black outline. Camera, Base extrusion and Advanced are hidden; choosing a 3D look brings them back with their values.
+- [ ] Each font draws; small captions at the bottom of a 9:16 video are easy to read in preview and export.
+- [ ] Box on: one box per row, aligned as Position says. It fades together with the text.
+- [ ] Glow, Light, Gloss and Outline width change the preview while dragging; one Undo reverses each drag.
+- [ ] Raise the Intensity lane: the letters thicken and slant smoothly, with no filled-in notches or counters.
+- [ ] A glint line sweeps in the Glow colour. Transitions and sway work.
+- [ ] Switch between 2D and 3D several times during playback: no blank or frozen preview. Save and reopen keeps the 2D settings.
+- [ ] Export 15 s in 2D with a box and glow: it matches the preview.

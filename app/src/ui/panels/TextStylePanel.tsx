@@ -9,8 +9,9 @@ import { CameraPad } from '../controls/CameraPad';
 import { DEFAULT_CAMERA } from '../../lyrics/camera';
 import { RailSlider } from '../controls/RailSlider';
 import { PositionGroup } from './PositionGroup';
+import { FlatGroup } from './FlatGroup';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from './lyricsActions';
-import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
+import { resetLook, setCamera, setFlatLook, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
 
 const ROLES: { id: Role; label: string }[] = [{ id: 'face', label: 'Face' }, { id: 'rim', label: 'Rim' }, { id: 'body', label: 'Body' }, { id: 'glow', label: 'Glow' }];
 const TWEAKS: { id: TweakId; label: string }[] = [
@@ -29,8 +30,9 @@ export function TextStylePanel() {
         <h4>Look</h4>
         <div className="chips">
           {PRESET_IDS.map((id) => (
-            <button key={id} className="chip" aria-pressed={style.presetId === id} onClick={() => runLyricsEdit((p) => setPreset(p, id), 'Changed look')}>{PRESETS[id].label}</button>
+            <button key={id} className="chip" aria-pressed={!style.flat && style.presetId === id} onClick={() => runLyricsEdit((p) => setPreset(p, id), 'Changed look')}>{PRESETS[id].label}</button>
           ))}
+          <button className="chip" aria-pressed={!!style.flat} onClick={() => runLyricsEdit((p) => setFlatLook(p), 'Changed look')}>2D</button>
         </div>
       </div>
       <div className="group">
@@ -39,12 +41,16 @@ export function TextStylePanel() {
           onChange={(v) => runLyricsDrag((p) => setIntensity(p, v / 100), 'Changed intensity')} />
         <p className="kv">0% is the Simple look, 100% is Extreme. Ranges on the Intensity lane of the timeline raise it for the lines they cover.</p>
       </div>
-      <div className="group">
+      {!style.flat && (
+        <div className="group">
         <h4>Base extrusion</h4>
         <RailSlider label="Base extrusion" value={Math.round((style.tweaks.depth ?? 1) * 100)} min={tweakRange('depth').min * 100} max={tweakRange('depth').max * 100} step={5} format={(v) => `${v}%`}
           onChange={(v) => runLyricsDrag((p) => setTweak(p, 'depth', v / 100), 'Changed extrusion')} />
       </div>
+      )}
       <PositionGroup />
+      {style.flat ? <FlatGroup /> : (
+        <>
       <div className="group">
         <h4>Camera</h4>
         <CameraPad value={style.camera ?? DEFAULT_CAMERA}
@@ -83,6 +89,8 @@ export function TextStylePanel() {
             onChange={(v) => runLyricsDrag((p) => setTweak(p, t.id, v / 100), `Changed ${t.label.toLowerCase()}`)} />
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -86,8 +86,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'textstyle', tab: 'textstyle', title: 'Text style tab',
     blocks: [
-      { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how the lyrics look: 3D text in one of seven looks, with a Simple state and an Extreme state.' },
+      { kind: 'p', text: 'This tab only appears in a Lyrics project. It sets how the lyrics look: 3D text in one of seven looks, or flat 2D text, each with a Simple state and an Extreme state.' },
       { kind: 'bullets', items: [
+        '2D is flat text for captions or as the main event. Choose its font (Inter, Oswald, Montserrat Black, Anton or Lobster) and the Text, Outline, Box and Glow colours. Outline width sets the edge; Box behind text puts a rounded box behind each row, with its own opacity. Glow puts a halo around the lyrics, Light shades the letters from top to bottom and Gloss adds a reflection line. From Simple to Extreme the letters thicken and slant; the heavy fonts mostly slant. The glint of a line sweeps in the Glow colour. Position, Base intensity, transitions and sway work as for 3D. Base extrusion, Camera and Advanced belong to the 3D looks and are hidden, and keep their values. Picking a 3D look drops the 2D settings. There are no sparkles or light streak.',
         'Look picks Gold Award, Candy, Fire, Chrome, Dash, Violet or Active. Changing the look starts that look fresh and drops your colour and Advanced changes.',
         'Base intensity blends from the Simple look (0%) to the Extreme look (100%) and is the level every lyric line starts from. Towards Extreme the looks also add sparkles, a light streak (Gold, Chrome and Violet) and a stronger flame (Fire). Dash and Active add depth and glow instead of sparkles. Dash, Violet and Active also have a reflection line across the front of the letters, which follows the Face colour. The Intensity lane on the timeline raises it for the lines it covers.',
         'Base extrusion sets how deep the letters are, from 50% to 250%. It stretches the whole stack of layers, and the Intensity lane still adds depth on top. A new look or Reset look returns it to 100%.',

@@ -16,7 +16,7 @@ Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a l
 - 10 layouts, 5 waveform styles (or none), 6 typefaces, an accent colour and a text colour.
 - Exports 15 s, 30 s, 60 s or the full song as MP4 in 9:16 (1080 x 1920) and 16:9 (1920 x 1080) at 30 or 60 fps, with fast decoding of H.264 MP4 video backgrounds.
 - Save and reopen projects, an automatic session draft, and undo and redo for project edits.
-- Lyrics mode: 3D lyric videos. Import an LRC file or type the lines, retime them on the timeline, pick one of seven looks, set how lines enter and leave, raise the intensity on chosen passages and add a glint to chosen lines.
+- Lyrics mode: 3D lyric videos. Import an LRC file or type the lines, retime them on the timeline, pick one of seven 3D looks or flat 2D captions, place and size the text, set how lines enter and leave, raise the intensity on chosen passages and add a glint to chosen lines.
 - Local only: your audio, video, projects and exports never leave your machine.
 
 ## Quick start
