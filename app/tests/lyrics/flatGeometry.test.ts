@@ -70,3 +70,12 @@ describe('flatLayers', () => {
     for (const v of flatLayers(font, ['hi \u{1F600} \u6F22'], plain).face.attributes.position.array) expect(Number.isFinite(v)).toBe(true);
   });
 });
+
+describe('flatLayers size', () => {
+  it('stays light enough to build while playing', () => {
+    const long = ['the quick brown fox jumps over the', 'lazy dog and keeps on running home'];
+    const f = flatLayers(loadNodeFont('montserrat'), long, { ...plain, grow: 0.03 });
+    expect(f.face.attributes.position.count).toBeLessThan(120000);
+    expect(f.outline!.attributes.position.count).toBeLessThan(120000);
+  });
+});

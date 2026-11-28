@@ -13,6 +13,7 @@ const withStyle = (p: Project, style: LyricsStyle): Project => ({ ...p, lyrics: 
 /** A new preset starts clean: the colour copy, tweaks and font of the old one do not carry over. */
 export function setPreset(p: Project, id: PresetId): Project {
   const { flat, ...s } = p.lyrics.style;
+  if (flat && s.presetId === id) return withStyle(p, s); // back from 2D to the look underneath, as it was left
   if (!flat && s.presetId === id && s.preset === null && s.font === null && Object.keys(s.tweaks).length === 0) return p;
   return withStyle(p, { ...s, presetId: id, preset: null, tweaks: {}, font: null });
 }

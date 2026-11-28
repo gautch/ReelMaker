@@ -238,9 +238,13 @@ describe('the 2D look', () => {
     expect(styleOf(p).tweaks).toEqual({ depth: 2 });
     expect(setFlatLook(p)).toBe(p);
   });
-  it('is dropped by picking a 3D look, even the one underneath', () => {
-    const p = setFlatLook(withStyle());
-    expect(styleOf(setPreset(p, styleOf(p).presetId))).not.toHaveProperty('flat');
+  it('gives back the 3D look underneath as it was left, and starts any other fresh', () => {
+    const before = withStyle({ camera: { x: 5, y: 5 }, tweaks: { depth: 2, bevel: 1.2 }, font: 'lilita' });
+    const p = setFlatLook(before);
+    expect(styleOf(setPreset(p, styleOf(p).presetId))).toEqual(styleOf(before));
+    const other = styleOf(setPreset(p, 'dash'));
+    expect(other).not.toHaveProperty('flat');
+    expect([other.tweaks, other.font, other.camera]).toEqual([{}, null, { x: 5, y: 5 }]);
   });
   it('takes changes only while chosen, ignoring none', () => {
     const off = start();

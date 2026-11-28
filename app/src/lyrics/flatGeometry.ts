@@ -9,8 +9,8 @@ const OUTLINE_MAX = 0.12; // at 100%
 const GROW = 0.03; // how much thicker the letters are at Extreme; more closes up the small letters
 const GROW_HEAVY = 0.01; // the already heavy faces close up sooner
 const SKEW = 0.2;
-const CURVE = 10;
-const DISC = 12; // corners of the round joint
+const CURVE = 6;
+const ARC = Math.PI / 6; // the largest step round a joint
 const PAD_X = 0.3, PAD_Y = 0.16, RADIUS = 0.16, ROW_GAP = 0.08;
 
 export function flatShape(s: FlatStyle, intensity: number): { grow: number; outline: number; skew: number } {
@@ -33,16 +33,22 @@ function grown(shapes: THREE.Shape[], r: number): THREE.BufferGeometry {
   filled.dispose();
   fill.dispose();
   if (r > 0) for (const s of shapes) for (const path of [s, ...s.holes]) {
-    const p = path.getPoints(CURVE);
+    // Repeated points (segment ends, the closing point) have no direction, so they are dropped.
+    const p = path.getPoints(CURVE).filter((v, i, all) => v.distanceTo(all[(i + all.length - 1) % all.length]) > 1e-4);
     for (let i = 0; i < p.length; i++) {
-      const a = p[i], b = p[(i + 1) % p.length];
+      const before = p[(i + p.length - 1) % p.length], a = p[i], b = p[(i + 1) % p.length];
       const len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len < 1e-6) continue;
       const nx = (-(b.y - a.y) / len) * r, ny = ((b.x - a.x) / len) * r;
       tri(a.x - nx, a.y - ny, b.x - nx, b.y - ny, b.x + nx, b.y + ny);
       tri(a.x - nx, a.y - ny, b.x + nx, b.y + ny, a.x + nx, a.y + ny);
-      for (let k = 0; k < DISC; k++) {
-        const u = (k / DISC) * Math.PI * 2, v = ((k + 1) / DISC) * Math.PI * 2;
+      // A round joint only where the two strips leave a gap: a fan across the turn, on its outer side.
+      const ix = a.x - before.x, iy = a.y - before.y;
+      const turn = Math.atan2(ix * (b.y - a.y) - iy * (b.x - a.x), ix * (b.x - a.x) + iy * (b.y - a.y));
+      const side = turn > 0 ? -r : r;
+      const from = Math.atan2((ix / Math.hypot(ix, iy)) * side, (-iy / Math.hypot(ix, iy)) * side);
+      const steps = Math.ceil(Math.abs(turn) / ARC);
+      for (let k = 0; k < steps; k++) {
+        const u = from + (turn * k) / steps, v = from + (turn * (k + 1)) / steps;
         tri(a.x, a.y, a.x + Math.cos(u) * r, a.y + Math.sin(u) * r, a.x + Math.cos(v) * r, a.y + Math.sin(v) * r);
       }
     }

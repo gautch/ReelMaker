@@ -350,7 +350,7 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 
 ## 2D lyric style
 
-- [ ] Choose 2D: white text with a thin black outline. Camera, Base extrusion and Advanced are hidden; choosing a 3D look brings them back with their values.
+- [ ] Choose 2D: white text with a thin black outline. Camera, Base extrusion and Advanced are hidden; choosing the 3D look you came from brings it back as you left it.
 - [ ] Each font draws; small captions at the bottom of a 9:16 video are easy to read in preview and export.
 - [ ] Box on: one box per row, aligned as Position says. It fades together with the text.
 - [ ] Glow, Light, Gloss and Outline width change the preview while dragging; one Undo reverses each drag.
