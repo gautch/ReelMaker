@@ -338,3 +338,11 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Base extrusion at 50%, 100% and 250% on Dash, Active and Gold, at Simple and Extreme. At 250% nothing tears or flickers.
 - [ ] Export 15 s with a turned camera: it matches the preview.
 - [ ] A new project starts at X -15, Y 0. X -30 and +30 show the same depth, below and above, on every look; X 0 shows none up or down. No white slivers at either end with Base extrusion 250%.
+
+## Lyric position
+
+- [ ] Each of the nine spots moves the lyrics there; the front of the letters stays inside the margin and wrapped rows line up on the chosen side.
+- [ ] Size and both nudges move the preview while dragging, and one Undo reverses each drag. Reset position returns to middle centre at 100%.
+- [ ] Change look and Reset look keep the position. Save and reopen the project keeps it.
+- [ ] With a slide transition at a corner spot, nothing is cut off at a hard edge inside the frame.
+- [ ] 9:16 and 16:9 both keep the text on screen. Export 15 s at a corner spot: it matches the preview.

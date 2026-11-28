@@ -8,6 +8,7 @@ import { useStore } from '../../state/store';
 import { CameraPad } from '../controls/CameraPad';
 import { DEFAULT_CAMERA } from '../../lyrics/camera';
 import { RailSlider } from '../controls/RailSlider';
+import { PositionGroup } from './PositionGroup';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from './lyricsActions';
 import { resetLook, setCamera, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
 
@@ -43,6 +44,7 @@ export function TextStylePanel() {
         <RailSlider label="Base extrusion" value={Math.round((style.tweaks.depth ?? 1) * 100)} min={tweakRange('depth').min * 100} max={tweakRange('depth').max * 100} step={5} format={(v) => `${v}%`}
           onChange={(v) => runLyricsDrag((p) => setTweak(p, 'depth', v / 100), 'Changed extrusion')} />
       </div>
+      <PositionGroup />
       <div className="group">
         <h4>Camera</h4>
         <CameraPad value={style.camera ?? DEFAULT_CAMERA}
