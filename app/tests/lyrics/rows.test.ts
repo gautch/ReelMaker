@@ -108,3 +108,27 @@ describe('a row with no outlines', () => {
     rowsLayers(montserrat, ['\u200B'], layers(0), 0).forEach((g) => expect(g.attributes.position.count).toBe(0));
   });
 });
+
+describe('rowsLayers align', () => {
+  const rows = ['I', 'WWWWWW'];
+  // the left and right edge of each row: the I is the upper row, so split the vertices at y = 0
+  const edges = (align: -1 | 0 | 1) => {
+    const p = rowsLayers(font, rows, layers(0), 0, 1.15, 0, align)[0].attributes.position;
+    const out = [[Infinity, -Infinity], [Infinity, -Infinity]];
+    for (let i = 0; i < p.count; i++) {
+      const row = out[p.getY(i) > 0 ? 0 : 1];
+      row[0] = Math.min(row[0], p.getX(i));
+      row[1] = Math.max(row[1], p.getX(i));
+    }
+    return out;
+  };
+  it('lines the rows up on the chosen side and keeps the block centred', () => {
+    const [li, lw] = edges(-1);
+    expect(li[0]).toBeCloseTo(lw[0], 1);
+    expect(lw[0]).toBeCloseTo(-lw[1], 1);
+    const [ri, rw] = edges(1);
+    expect(ri[1]).toBeCloseTo(rw[1], 1);
+    const [ci] = edges(0);
+    expect((ci[0] + ci[1]) / 2).toBeCloseTo(0, 1);
+  });
+});

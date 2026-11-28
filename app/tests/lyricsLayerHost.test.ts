@@ -8,6 +8,7 @@ import type { Marker } from '../src/model/markers';
 import { ROW_CHARS } from '../src/lyrics/wrap';
 import { REST, defaultMotion, type MotionSettings } from '../src/lyrics/motion';
 import { DEFAULT_CAMERA, withCamera } from '../src/lyrics/camera';
+import { DEFAULT_PLACE } from '../src/lyrics/place';
 import { activeLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
@@ -101,7 +102,7 @@ describe('createLyricsLayer', () => {
     await s.layer.prepare();
     s.draw();
     expect(s.f.renderers).toHaveLength(1);
-    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, withCamera(REST, DEFAULT_CAMERA), 1, null);
+    expect(s.f.renderers[0].drawLine).toHaveBeenCalledWith(['Hello world'], 0.4, 3, withCamera(REST, DEFAULT_CAMERA), 1, null, DEFAULT_PLACE);
     expect(s.ctx.drawImage).toHaveBeenCalledTimes(2); // the line, then the extras
     expect(s.ctx.drawImage.mock.calls[0].slice(-2)).toEqual([720, 1280]);
   });
@@ -201,12 +202,12 @@ describe('createLyricsLayer: building ahead and failures', () => {
     s.draw();
     const pre = s.f.renderers[0].prebuild;
     expect(pre).toHaveBeenCalledTimes(1);
-    expect(pre).toHaveBeenLastCalledWith(['Hello world'], 0.4);
+    expect(pre).toHaveBeenLastCalledWith(['Hello world'], 0.4, DEFAULT_PLACE);
     s.setTime(3); // window 3..7: line b joins, line a is done
     s.draw();
     s.draw();
     expect(pre).toHaveBeenCalledTimes(2);
-    expect(pre).toHaveBeenLastCalledWith(['Next line here'], 0.4);
+    expect(pre).toHaveBeenLastCalledWith(['Next line here'], 0.4, DEFAULT_PLACE);
     expect(pre.mock.calls.some((c) => c[0][0] === 'Far away')).toBe(false);
   });
 
@@ -469,6 +470,24 @@ describe('camera', () => {
     const turned = r.drawLine.mock.calls.at(-1)![3];
     expect(turned.rotX).toBeCloseTo((10 * Math.PI) / 180);
     expect(turned.rotY).toBeCloseTo((5 * Math.PI) / 180);
+    expect(r.configure).not.toHaveBeenCalled();
+  });
+});
+
+describe('placement', () => {
+  it('goes to every draw call and never configures the renderer again', async () => {
+    const s = setup(project(lines));
+    await s.layer.prepare();
+    s.draw();
+    const r = s.f.renderers[0];
+    expect(r.drawExtras.mock.calls.at(-1)!.slice(2)).toEqual([DEFAULT_PLACE, ['Hello world']]);
+    const place = { col: -1, row: 1, x: 3, y: -2, size: 50 } as const;
+    s.setProject(project(lines, { place }));
+    s.draw();
+    await s.layer.prepare();
+    expect(r.drawLine.mock.calls.at(-1)![6]).toEqual(place);
+    expect(r.drawExtras.mock.calls.at(-1)![2]).toEqual(place);
+    expect(r.prebuild.mock.calls.at(-1)![2]).toEqual(place);
     expect(r.configure).not.toHaveBeenCalled();
   });
 });

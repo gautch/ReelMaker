@@ -11,6 +11,7 @@ import { intensityAt, upcomingLevels } from './intensity';
 import { effectivePreset } from './look';
 import { DEFAULT_CAMERA, withCamera } from './camera';
 import { intensityTime, visibleLines } from './motion';
+import { DEFAULT_PLACE } from './place';
 import { createTextRenderer, type TextRenderer } from './text3d';
 import { ROW_CHARS, wrapRows } from './wrap';
 
@@ -50,12 +51,13 @@ export function createLyricsLayer(opts: {
   let plan: { bucket: number; lines: unknown; intensity: unknown; markers: unknown; base: number; list: ReturnType<typeof upcomingLevels> } | null = null;
   const asked = new Set<string>();
   const nextToBuild = (p: Project, t: number) => {
+    const column = p.lyrics.style.place?.col ?? 0; // rows are lined up by it, so it shapes the geometry
     const bucket = Math.floor(t * 2), base = p.lyrics.style.intensity;
     if (!plan || plan.bucket !== bucket || plan.lines !== p.lyrics.lines || plan.intensity !== p.lyrics.intensity || plan.markers !== p.markers || plan.base !== base) {
       plan = { bucket, lines: p.lyrics.lines, intensity: p.lyrics.intensity, markers: p.markers, base, list: upcomingLevels(p.lyrics.lines, bucket / 2, PREBUILD_AHEAD, base, p.lyrics.intensity, p.markers) };
     }
     for (const item of plan.list) {
-      const key = `${item.line.id}|${looks}|${item.level}`;
+      const key = `${item.line.id}|${looks}|${item.level}|${column}`;
       if (!asked.has(key)) return { item, key };
     }
     return null;
@@ -107,13 +109,14 @@ export function createLyricsLayer(opts: {
       sync(p);
       if (!renderer) return;
       const t = opts.getTime();
+      const place = p.lyrics.style.place ?? DEFAULT_PLACE;
       // Build one level of the geometry the lyrics will need in the next seconds, so it is ready when it is reached and a fade does not freeze the preview.
       const todo = nextToBuild(p, t);
       if (todo) {
         asked.add(todo.key);
         if (asked.size > 5000) asked.clear();
         const ahead = wrapRows(todo.item.line.text, ROW_CHARS[opts.ratio]);
-        if (ahead.length) renderer.prebuild(ahead, todo.item.level);
+        if (ahead.length) renderer.prebuild(ahead, todo.item.level, place);
       }
       // Every line on screen at this moment (a leaving and an entering line cross over), oldest first, each in its own pass laid over the
       // frame at its own opacity. Each reads the Intensity lane at its own time held inside its span, so neither jumps to the other's level.
@@ -123,11 +126,12 @@ export function createLyricsLayer(opts: {
         .filter((v) => v.rows.length);
       if (!shown.length) return;
       // The sparkles and streak go down first, behind the words. They follow the lane now and are as strong as the most visible line.
-      renderer.drawExtras(intensityAt(t, base, p.lyrics.intensity, p.markers), t);
-      drawTextLayer(ctx, renderer.canvas, w, h, Math.max(...shown.map((v) => v.transform.opacity)));
+      const lead = shown.reduce((a, b) => (b.transform.opacity > a.transform.opacity ? b : a));
+      renderer.drawExtras(intensityAt(t, base, p.lyrics.intensity, p.markers), t, place, lead.rows);
+      drawTextLayer(ctx, renderer.canvas, w, h, lead.transform.opacity);
       for (const { line, transform, rows } of shown) {
         const level = intensityAt(intensityTime(line, t), base, p.lyrics.intensity, p.markers);
-        renderer.drawLine(rows, level, t, withCamera(transform, p.lyrics.style.camera ?? DEFAULT_CAMERA), motion.sway, glintAt(line, t, motion, level));
+        renderer.drawLine(rows, level, t, withCamera(transform, p.lyrics.style.camera ?? DEFAULT_CAMERA), motion.sway, glintAt(line, t, motion, level), place);
         drawTextLayer(ctx, renderer.canvas, w, h, transform.opacity);
       }
     },

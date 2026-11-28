@@ -9,18 +9,19 @@ import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, po
 import { containScale, fitScale } from './fit';
 import { GLINT_HALF, GLINT_SLANT, glintCentre, type Glint } from './glint';
 import { leanFor, type TurnedTransform } from './camera';
+import { DEFAULT_PLACE, placeShift, type Placement } from './place';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 import { shineFor } from './shine';
 
 export interface TextRenderer {
   canvas: OffscreenCanvas;
-  /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble, and with the glint band if given. No rows clears the canvas. */
-  drawLine(rows: string[], intensity: number, t: number, transform: TurnedTransform, sway: number, glint?: Glint | null): void;
-  /** Draws only the sparkles and the streak of the look on a cleared canvas (the canvas is left clear when the look has none). */
-  drawExtras(intensity: number, t: number): void;
+  /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble, with the glint band if given, at `place`. No rows clears the canvas. */
+  drawLine(rows: string[], intensity: number, t: number, transform: TurnedTransform, sway: number, glint?: Glint | null, place?: Placement): void;
+  /** Draws only the sparkles and the streak of the look on a cleared canvas (the canvas is left clear when the look has none). The streak follows the line `rows` at `place`; the sparkles stay put. */
+  drawExtras(intensity: number, t: number, place?: Placement, rows?: string[]): void;
   /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
-  prebuild(rows: string[], intensity: number): void;
+  prebuild(rows: string[], intensity: number, place?: Placement): void;
   /** Switches the font and look without creating a new WebGL context. */
   configure(font: Font, preset: Preset): void;
   dispose(): void;
@@ -283,18 +284,25 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     return s;
   };
 
-  function geometryFor(rows: string[], q: number): { cacheKey: string; geos: THREE.BufferGeometry[] } {
-    const cacheKey = `${fontVersion}|${q}|${sigFor(q)}|${rows.join('\n')}`;
+  function geometryFor(rows: string[], q: number, align: Placement['col']): { cacheKey: string; geos: THREE.BufferGeometry[] } {
+    const cacheKey = `${fontVersion}|${q}|${align}|${sigFor(q)}|${rows.join('\n')}`;
     let geos = geoCache.get(cacheKey);
     if (!geos) {
-      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew, undefined, preset.drop?.x);
+      geos = rowsLayers(font, rows, blendPreset(preset, q).layers, preset.skew, undefined, preset.drop?.x, align);
       geoCache.set(cacheKey, geos, [cacheKey, lastKey]); // the geometry on screen is never evicted
     }
     return { cacheKey, geos };
   }
 
-  function rebuild(rows: string[], q: number) {
-    const { cacheKey, geos } = geometryFor(rows, q);
+  /** The size of the face, which the fit and the placement are measured on. */
+  function faceSize(face: THREE.BufferGeometry): { w: number; h: number } {
+    face.computeBoundingBox();
+    const b = face.boundingBox!;
+    return isFinite(b.min.x) ? { w: b.max.x - b.min.x, h: b.max.y - b.min.y } : { w: 0, h: 0 };
+  }
+
+  function rebuild(rows: string[], q: number, align: Placement['col']) {
+    const { cacheKey, geos } = geometryFor(rows, q, align);
     if (cacheKey !== lastKey) {
       lastKey = cacheKey;
       meshes.forEach((m) => leaning.remove(m));
@@ -307,25 +315,22 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
     }
     bounds.makeEmpty();
     for (const g of geos) { g.computeBoundingBox(); bounds.union(g.boundingBox!); }
-    const face = geos[0];
-    face.computeBoundingBox();
-    const b = face.boundingBox!;
-    block = isFinite(b.min.x) ? { w: b.max.x - b.min.x, h: b.max.y - b.min.y } : { w: 0, h: 0 };
+    block = faceSize(geos[0]);
   }
 
   return {
     canvas,
-    prebuild(rows, intensity) {
-      if (rows.length) geometryFor(rows, quantizeIntensity(intensity));
+    prebuild(rows, intensity, place = DEFAULT_PLACE) {
+      if (rows.length) geometryFor(rows, quantizeIntensity(intensity), place.col);
     },
     configure(f, p) {
       if (f !== font) { font = f; fontVersion++; }
       preset = p;
       shapeSig.clear();
     },
-    drawLine(rows, intensity, t, transform, sway, glint) {
+    drawLine(rows, intensity, t, transform, sway, glint, place = DEFAULT_PLACE) {
       if (!rows.length) { renderer.clear(); return; }
-      rebuild(rows, quantizeIntensity(intensity));
+      rebuild(rows, quantizeIntensity(intensity), place.col);
       const cfg = blendPreset(preset, intensity);
       const hh = block.h / 2 + 0.1;
       const lean = transform.cam ? leanFor(preset.drop?.y, transform.cam.x) : 0;
@@ -368,7 +373,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       group.visible = true;
       // Where the line is: fitted to the box, moved by the motion, with the wobble (a pure function of t so the same frame always renders the same).
       const wobble = Number.isFinite(sway) ? Math.min(1, Math.max(0, sway)) : 1;
-      const fit = fitScale({ w: block.w, h: block.h, view });
+      const fit = fitScale({ w: block.w, h: block.h, view }) * (place.size / 100);
       // A turned camera can swing the deep layers out of the frame.
       const keep = transform.cam ? containScale({ box: bounds, scale: fit, rot: transform.cam, sway: { x: wobble * 0.05, y: wobble * 0.2 }, dist: camera.position.z, view }) : 1;
       group.scale.setScalar(Math.max(1e-4, fit * keep * transform.scale));
@@ -379,10 +384,14 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       const a = THREE.MathUtils.degToRad(35);
       scene.environmentRotation.y = a;
       key.position.set(Math.cos(a) * 5, 3.5, Math.sin(a) * 5 + 4);
+      // The camera's window onto the scene is slid instead of the text: the letters look the same in a corner, and nothing is cut off on the way in.
+      const shift = placeShift(place, block, fit * keep, view);
+      if (shift.x || shift.y) camera.setViewOffset(width, height, -shift.x * width, shift.y * height, width, height);
       if (cfg.fx.bloom > 0) composer.render();
       else renderer.render(scene, camera);
+      camera.clearViewOffset();
     },
-    drawExtras(intensity, t) {
+    drawExtras(intensity, t, place = DEFAULT_PLACE, rows = []) {
       const cfg = blendPreset(preset, intensity);
       group.visible = false;
       // The extras follow the camera's view of the text plane, which never changes, so they stay put whatever the lines do.
@@ -400,7 +409,11 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       streak.visible = cfg.fx.streak > 0.001;
       if (streak.visible) {
         streak.scale.set(layout.streak.w, layout.streak.h, 1);
-        streak.position.z = layout.streak.z;
+        // The streak goes where the words go. It is behind them, so the same move on screen is a little more in the world.
+        const face = rows.length && (place.col || place.row) ? faceSize(geometryFor(rows, quantizeIntensity(intensity), place.col).geos[0]) : { w: 0, h: 0 };
+        const shift = placeShift(place, face, fitScale({ w: face.w, h: face.h, view }) * (place.size / 100), view);
+        const deeper = (camera.position.z - layout.streak.z) / camera.position.z;
+        streak.position.set(shift.x * view.w * deeper, shift.y * view.h * deeper, layout.streak.z);
         streakMat.opacity = Math.min(1, cfg.fx.streak);
         streakMat.color.set(preset.streakColor);
       }
