@@ -14,7 +14,8 @@ import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 import { shineFor } from './shine';
 
-export interface TextRenderer {
+/** `Look` is what configure takes: a Preset for the 3D text, a FlatStyle for the 2D look. */
+export interface TextRenderer<Look = Preset> {
   canvas: OffscreenCanvas;
   /** Draws one line (its rows, see wrapRows) alone on a cleared canvas at an intensity from 0 to 1, moved by `transform` (its opacity is for the caller to composite) with `sway` (0 to 1) of the text wobble, with the glint band if given, at `place`. No rows clears the canvas. */
   drawLine(rows: string[], intensity: number, t: number, transform: TurnedTransform, sway: number, glint?: Glint | null, place?: Placement): void;
@@ -23,7 +24,7 @@ export interface TextRenderer {
   /** Builds the geometry for rows ahead of drawing them (it only fills the cache). */
   prebuild(rows: string[], intensity: number, place?: Placement): void;
   /** Switches the font and look without creating a new WebGL context. */
-  configure(font: Font, preset: Preset): void;
+  configure(font: Font, look: Look): void;
   dispose(): void;
 }
 

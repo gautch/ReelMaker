@@ -43,3 +43,21 @@ describe('drawTextLayer opacity', () => {
     expect(draws[0].args).toEqual([0, 0]);
   });
 });
+
+describe('drawTextLayer glow', () => {
+  it('lays a halo of the colour twice and the picture itself once, without moving it', () => {
+    const { ctx, draws } = fakeCtx(1);
+    const c = ctx as unknown as { shadowColor?: string; shadowBlur?: number; shadowOffsetX?: number };
+    const seen: [string | undefined, number | undefined][] = [];
+    const draw = ctx.drawImage;
+    ctx.drawImage = function (canvasArg: unknown, ...args: number[]) { seen.push([c.shadowColor, c.shadowOffsetX]); draw.call(this, canvasArg, ...args); };
+    drawTextLayer(ctx as never, canvas, 100, 50, 1, { color: '#ff0000', blur: 8 });
+    expect(draws.map((d) => d.args)).toEqual([[-100, 0, 100, 50], [-100, 0, 100, 50], [0, 0, 100, 50]]);
+    expect(seen.slice(0, 2)).toEqual([['#ff0000', 100], ['#ff0000', 100]]);
+  });
+  it('is not drawn with no blur', () => {
+    const { ctx, draws } = fakeCtx(1);
+    drawTextLayer(ctx as never, canvas, 100, 50, 1, { color: '#ff0000', blur: 0 });
+    expect(draws).toHaveLength(1);
+  });
+});

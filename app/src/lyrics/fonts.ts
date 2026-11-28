@@ -7,7 +7,10 @@ import bungeeUrl from '@fontsource/bungee/files/bungee-latin-400-normal.woff?url
 import lobsterUrl from '@fontsource/lobster/files/lobster-latin-400-normal.woff?url';
 import montserratUrl from '@fontsource/montserrat/files/montserrat-latin-900-normal.woff?url';
 import montserratItalicUrl from '@fontsource/montserrat/files/montserrat-latin-900-italic.woff?url';
+import interUrl from '@fontsource/inter/files/inter-latin-400-normal.woff?url';
+import oswaldUrl from '@fontsource/oswald/files/oswald-latin-400-normal.woff?url';
 import type { FontId } from './blend';
+import type { FlatFontId } from './flat';
 
 export { FONT_IDS } from './fontIds';
 
@@ -45,13 +48,13 @@ export function toTypeface(buf: ArrayBuffer) {
   };
 }
 
-const URLS: Record<FontId, string> = { bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl, lobster: lobsterUrl, montserrat: montserratUrl, 'montserrat-italic': montserratItalicUrl };
+const URLS: Record<FontId | FlatFontId, string> = { inter: interUrl, oswald: oswaldUrl, bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl, lobster: lobsterUrl, montserrat: montserratUrl, 'montserrat-italic': montserratItalicUrl };
 export type { FontId };
 export const FONT_LABELS: Record<FontId, string> = { bowlby: 'Bowlby One', lilita: 'Lilita One', anton: 'Anton', bungee: 'Bungee', lobster: 'Lobster', montserrat: 'Montserrat Black', 'montserrat-italic': 'Montserrat Black Italic' };
 
-const cache = new Map<FontId, Promise<Font>>();
+const cache = new Map<FontId | FlatFontId, Promise<Font>>();
 
-export function loadFont(id: FontId): Promise<Font> {
+export function loadFont(id: FontId | FlatFontId): Promise<Font> {
   let p = cache.get(id);
   if (!p) {
     p = fetch(URLS[id]).then(async (r) => new Font(toTypeface(await r.arrayBuffer()) as unknown as ConstructorParameters<typeof Font>[0]));

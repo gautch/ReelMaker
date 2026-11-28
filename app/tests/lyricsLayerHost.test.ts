@@ -9,6 +9,7 @@ import { ROW_CHARS } from '../src/lyrics/wrap';
 import { REST, defaultMotion, type MotionSettings } from '../src/lyrics/motion';
 import { DEFAULT_CAMERA, withCamera } from '../src/lyrics/camera';
 import { DEFAULT_PLACE } from '../src/lyrics/place';
+import { DEFAULT_FLAT, type FlatStyle } from '../src/lyrics/flat';
 import { activeLine } from '../src/model/lyrics';
 
 const ln = (id: string, start: number, end: number, text: string): LyricLine => ({ id, start, end, text });
@@ -51,6 +52,11 @@ function fakes() {
       if (gate) await gate;
       if (failNext) { failNext = false; throw new Error('boom'); }
       return { id } as unknown as Font;
+    },
+    createFlatRenderer: () => {
+      const r = { flat: true, drawLine: vi.fn(), drawExtras: vi.fn(), configure: vi.fn(), prebuild: vi.fn(), dispose: vi.fn(), canvas: { tag: 'flat' } };
+      renderers.push(r);
+      return r as unknown as TextRenderer<FlatStyle>;
     },
     createRenderer: () => {
       if (failCreate) throw new Error('no webgl');
@@ -489,5 +495,27 @@ describe('placement', () => {
     expect(r.drawExtras.mock.calls.at(-1)![2]).toEqual(place);
     expect(r.prebuild.mock.calls.at(-1)![2]).toEqual(place);
     expect(r.configure).not.toHaveBeenCalled();
+  });
+});
+
+describe('the 2D look', () => {
+  it('draws with its own renderer and font, without the camera, and swaps back leaving one alive', async () => {
+    const s = setup(project(lines, { flat: DEFAULT_FLAT, camera: { x: 20, y: 20 } }));
+    await s.layer.prepare();
+    s.draw();
+    const flat = s.f.renderers[0];
+    expect(s.f.loads).toEqual(['inter']);
+    expect(flat.drawLine.mock.calls.at(-1)![3]).toEqual(REST);
+    s.setProject(project(lines, { flat: { ...DEFAULT_FLAT, text: '#ff0000' } }));
+    await s.layer.prepare();
+    expect(flat.configure).toHaveBeenCalledTimes(1);
+    s.setProject(project(lines));
+    await s.layer.prepare();
+    expect(flat.dispose).toHaveBeenCalledTimes(1);
+    expect(s.f.renderers).toHaveLength(2);
+    s.setProject(project(lines, { flat: DEFAULT_FLAT }));
+    await s.layer.prepare();
+    expect(s.f.renderers[1].dispose).toHaveBeenCalledTimes(1);
+    expect(s.f.renderers).toHaveLength(3);
   });
 });

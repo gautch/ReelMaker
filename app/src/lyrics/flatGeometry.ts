@@ -1,0 +1,117 @@
+// Flat lyric geometry for the 2D look: filled letters, a rounded outline and a box per row. Pure three.js geometry, no WebGL.
+import * as THREE from 'three';
+import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { FlatStyle } from './flat';
+import { measureRow } from './geometry';
+
+const OUTLINE_MAX = 0.12; // at 100%
+const GROW = 0.03; // how much thicker the letters are at Extreme; more closes up the small letters
+const GROW_HEAVY = 0.01; // the already heavy faces close up sooner
+const SKEW = 0.2;
+const CURVE = 10;
+const DISC = 12; // corners of the round joint
+const PAD_X = 0.3, PAD_Y = 0.16, RADIUS = 0.16, ROW_GAP = 0.08;
+
+export function flatShape(s: FlatStyle, intensity: number): { grow: number; outline: number; skew: number } {
+  const q = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;
+  const heavy = s.font === 'montserrat' || s.font === 'anton' || s.font === 'lobster';
+  return { grow: q * (heavy ? GROW_HEAVY : GROW), outline: Number(((s.outlineWidth / 100) * OUTLINE_MAX).toFixed(4)), skew: q * SKEW };
+}
+
+/**
+ * The shapes filled, plus a round stroke of radius `r` along every contour. The pieces overlap, which does not show in one flat colour,
+ * and unlike an offset outline a stroke cannot fold into wedges at a sharp notch.
+ */
+function grown(shapes: THREE.Shape[], r: number): THREE.BufferGeometry {
+  const out: number[] = [];
+  const tri = (a: number, b: number, c: number, d: number, e: number, f: number) => out.push(a, b, 0, c, d, 0, e, f, 0);
+  const filled = new THREE.ShapeGeometry(shapes, CURVE);
+  const fill = filled.toNonIndexed();
+  const f = fill.attributes.position;
+  for (let i = 0; i < f.count; i++) out.push(f.getX(i), f.getY(i), 0);
+  filled.dispose();
+  fill.dispose();
+  if (r > 0) for (const s of shapes) for (const path of [s, ...s.holes]) {
+    const p = path.getPoints(CURVE);
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1e-6) continue;
+      const nx = (-(b.y - a.y) / len) * r, ny = ((b.x - a.x) / len) * r;
+      tri(a.x - nx, a.y - ny, b.x - nx, b.y - ny, b.x + nx, b.y + ny);
+      tri(a.x - nx, a.y - ny, b.x + nx, b.y + ny, a.x + nx, a.y + ny);
+      for (let k = 0; k < DISC; k++) {
+        const u = (k / DISC) * Math.PI * 2, v = ((k + 1) / DISC) * Math.PI * 2;
+        tri(a.x, a.y, a.x + Math.cos(u) * r, a.y + Math.sin(u) * r, a.x + Math.cos(v) * r, a.y + Math.sin(v) * r);
+      }
+    }
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+}
+
+function roundedBox(w: number, h: number, x: number, y: number): THREE.BufferGeometry {
+  const r = Math.min(RADIUS, w / 2, h / 2), l = x - w / 2, b = y - h / 2, s = new THREE.Shape();
+  s.moveTo(l + r, b);
+  s.lineTo(l + w - r, b); s.quadraticCurveTo(l + w, b, l + w, b + r);
+  s.lineTo(l + w, b + h - r); s.quadraticCurveTo(l + w, b + h, l + w - r, b + h);
+  s.lineTo(l + r, b + h); s.quadraticCurveTo(l, b + h, l, b + h - r);
+  s.lineTo(l, b + r); s.quadraticCurveTo(l, b, l + r, b);
+  const g = new THREE.ShapeGeometry(s, 6);
+  const flat = g.toNonIndexed();
+  g.dispose();
+  return flat;
+}
+
+export interface FlatLayers {
+  face: THREE.BufferGeometry;
+  outline: THREE.BufferGeometry | null;
+  box: THREE.BufferGeometry | null;
+  /** The whole drawn block, centred on the origin: what the text is fitted and placed by. */
+  size: { w: number; h: number };
+}
+
+const empty = () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const g = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+export function flatLayers(font: Font, rows: string[], o: { grow: number; outline: number; skew: number; box: boolean; align: -1 | 0 | 1 }): FlatLayers {
+  const shown = rows.filter((r) => r.trim() !== '' && measureRow(font, r).w > 0);
+  if (!shown.length) return { face: empty(), outline: null, box: null, size: { w: 0, h: 0 } };
+  // Rows are spaced by the font's own tall and low letters, not by each row's ink, so a line's baselines never jump about.
+  const tall = measureRow(font, 'l'), low = measureRow(font, 'p');
+  const asc = tall.cy + tall.h / 2, desc = Math.max(0, low.h / 2 - low.cy);
+  const capH = measureRow(font, 'H').h || 1;
+  const edge = o.grow + o.outline;
+  const padX = o.box ? PAD_X + edge : edge, padY = o.box ? PAD_Y + edge : edge;
+  const gap = asc + desc + 2 * (PAD_Y + edge) + ROW_GAP;
+  const m = shown.map((r) => measureRow(font, r));
+  const widest = Math.max(...m.map((r) => r.w));
+  const lean = (o.skew * (asc + desc)) / 2; // half of what the slant adds to a row's width
+  const faces: THREE.BufferGeometry[] = [], outlines: THREE.BufferGeometry[] = [], boxes: THREE.BufferGeometry[] = [];
+  shown.forEach((text, i) => {
+    const baseline = ((shown.length - 1) / 2 - i) * gap - (asc - desc) / 2;
+    const x = (o.align * (widest - m[i].w)) / 2;
+    // Slant about the middle of the row, then move it into place.
+    const place = (g: THREE.BufferGeometry) => g.applyMatrix4(new THREE.Matrix4().set(1, o.skew, 0, x - m[i].cx - (o.skew * (asc - desc)) / 2, 0, 1, 0, baseline, 0, 0, 1, 0, 0, 0, 0, 1));
+    const shapes = font.generateShapes(text, 1);
+    const face = grown(shapes, o.grow);
+    // Where each vertex sits for the light and the reflection line: x across the row, y in cap heights above the baseline.
+    const p = face.attributes.position;
+    const uv = new Float32Array(p.count * 2);
+    for (let k = 0; k < p.count; k++) { uv[k * 2] = (p.getX(k) - m[i].cx) / m[i].w; uv[k * 2 + 1] = p.getY(k) / capH; }
+    faces.push(place(face.setAttribute('shineUv', new THREE.BufferAttribute(uv, 2))));
+    if (o.outline > 0) outlines.push(place(grown(shapes, edge)));
+    if (o.box) boxes.push(roundedBox(m[i].w + 2 * (padX + lean), asc + desc + 2 * padY, x, baseline + (asc - desc) / 2));
+  });
+  return {
+    face: merge(faces),
+    outline: outlines.length ? merge(outlines) : null,
+    box: boxes.length ? merge(boxes) : null,
+    size: { w: widest + 2 * (padX + lean), h: (shown.length - 1) * gap + asc + desc + 2 * padY },
+  };
+}

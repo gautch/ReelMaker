@@ -4,6 +4,8 @@ import type { Project, Ratio } from '../model/types';
 import type { Ctx2D } from '../renderer/commands';
 import type { LyricLayer } from '../renderer/renderFrame';
 import type { FontId, Preset } from './blend';
+import type { FlatFontId, FlatStyle } from './flat';
+import { createFlatRenderer } from './flatText';
 import { drawTextLayer } from './composite';
 import { loadFont } from './fonts';
 import { glintAt } from './glint';
@@ -23,7 +25,8 @@ export function activeRows(project: Project, t: number, ratio: Ratio): string[] 
 }
 
 export interface LyricsLayerDeps {
-  loadFont: (id: FontId) => Promise<Font>;
+  loadFont: (id: FontId | FlatFontId) => Promise<Font>;
+  createFlatRenderer: (opts: { width: number; height: number; font: Font; style: FlatStyle }) => TextRenderer<FlatStyle>;
   createRenderer: (opts: { width: number; height: number; font: Font; preset: Preset }) => TextRenderer;
   onError?: (message: string) => void;
 }
@@ -37,7 +40,10 @@ export interface LyricsLayer extends LyricLayer {
 /** How far ahead the host builds the geometry the lyrics will need, so the builds happen while earlier frames are showing. */
 const PREBUILD_AHEAD = 4;
 
-const realDeps: LyricsLayerDeps = { loadFont, createRenderer: createTextRenderer };
+const realDeps: LyricsLayerDeps = { loadFont, createRenderer: createTextRenderer, createFlatRenderer };
+
+/** What the project wants drawn: a 3D look or the 2D one, and the key that says when it changed. */
+type Wanted = { key: string } & ({ preset: Preset; flat?: undefined } | { flat: FlatStyle; preset?: undefined });
 
 /**
  * The 3D lyric text as a `LyricLayer` for renderFrame, the same object in the preview and in export. It owns one renderer for its size
@@ -62,36 +68,46 @@ export function createLyricsLayer(opts: {
     }
     return null;
   };
-  let renderer: TextRenderer | null = null;
+  let renderer: TextRenderer | TextRenderer<FlatStyle> | null = null;
+  let applied: Wanted | null = null; // what the renderer on screen is set to, which lags the project while a font loads
   let appliedKey = '';
   let looks = 0; // counts applied looks, so a new look builds everything again
   let failedKey = '';
   let pending: Promise<void> | null = null;
   let disposed = false;
   let memoStyle: unknown = null;
-  let memo: { key: string; preset: Preset } = { key: '', preset: null as never };
+  let memo: Wanted = { key: '', preset: null as never };
 
   /** The look the project wants: the effective preset (its font included), recomputed only when the style object changes. */
   const wanted = (p: Project) => {
     if (p.lyrics.style !== memoStyle) {
       memoStyle = p.lyrics.style;
-      const preset = effectivePreset(p.lyrics.style);
-      memo = { key: JSON.stringify(preset), preset };
+      const { flat } = p.lyrics.style;
+      if (flat) memo = { key: `2d${JSON.stringify(flat)}`, flat };
+      else {
+        const preset = effectivePreset(p.lyrics.style);
+        memo = { key: JSON.stringify(preset), preset };
+      }
     }
     return memo;
   };
 
   const sync = (p: Project): void => {
     if (disposed || pending) return;
-    const { key, preset } = wanted(p);
+    const next = wanted(p);
+    const { key } = next;
     if (key === appliedKey || key === failedKey) return;
     const fail = (message: string) => { failedKey = key; deps.onError?.(message); };
-    pending = deps.loadFont(preset.font).then(
+    pending = deps.loadFont(next.flat ? next.flat.font : next.preset.font).then(
       (font) => {
         if (disposed) return;
         try {
-          if (renderer) renderer.configure(font, preset);
-          else renderer = deps.createRenderer({ width: opts.size.width, height: opts.size.height, font, preset });
+          // The two kinds have their own renderers; only one is kept, as each holds a WebGL context.
+          if (renderer && !applied?.flat !== !next.flat) { renderer.dispose(); renderer = null; appliedKey = ''; }
+          const size = { width: opts.size.width, height: opts.size.height };
+          if (renderer) (renderer as TextRenderer<unknown>).configure(font, next.flat ?? next.preset);
+          else renderer = next.flat ? deps.createFlatRenderer({ ...size, font, style: next.flat }) : deps.createRenderer({ ...size, font, preset: next.preset });
+          applied = next;
           appliedKey = key;
           looks++;
         } catch {
@@ -129,10 +145,13 @@ export function createLyricsLayer(opts: {
       const lead = shown.reduce((a, b) => (b.transform.opacity > a.transform.opacity ? b : a));
       renderer.drawExtras(intensityAt(t, base, p.lyrics.intensity, p.markers), t, place, lead.rows);
       drawTextLayer(ctx, renderer.canvas, w, h, lead.transform.opacity);
+      const flat = applied?.flat;
+      const glow = flat && flat.glowAmount > 0 ? { color: flat.glow, blur: (flat.glowAmount / 100) * 0.035 * h } : undefined;
       for (const { line, transform, rows } of shown) {
         const level = intensityAt(intensityTime(line, t), base, p.lyrics.intensity, p.markers);
-        renderer.drawLine(rows, level, t, withCamera(transform, p.lyrics.style.camera ?? DEFAULT_CAMERA), motion.sway, glintAt(line, t, motion, level), place);
-        drawTextLayer(ctx, renderer.canvas, w, h, transform.opacity);
+        const turned = flat ? transform : withCamera(transform, p.lyrics.style.camera ?? DEFAULT_CAMERA);
+        renderer.drawLine(rows, level, t, turned, motion.sway, glintAt(line, t, motion, level), place);
+        drawTextLayer(ctx, renderer.canvas, w, h, transform.opacity, glow);
       }
     },
     async prepare() {
