@@ -9,6 +9,7 @@ import montserratUrl from '@fontsource/montserrat/files/montserrat-latin-900-nor
 import montserratItalicUrl from '@fontsource/montserrat/files/montserrat-latin-900-italic.woff?url';
 import interUrl from '@fontsource/inter/files/inter-latin-400-normal.woff?url';
 import oswaldUrl from '@fontsource/oswald/files/oswald-latin-400-normal.woff?url';
+import merriweatherUrl from '@fontsource/merriweather/files/merriweather-latin-400-normal.woff?url';
 import type { FontId } from './blend';
 import type { FlatFontId } from './flat';
 
@@ -48,7 +49,7 @@ export function toTypeface(buf: ArrayBuffer) {
   };
 }
 
-const URLS: Record<FontId | FlatFontId, string> = { inter: interUrl, oswald: oswaldUrl, bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl, lobster: lobsterUrl, montserrat: montserratUrl, 'montserrat-italic': montserratItalicUrl };
+const URLS: Record<FontId | FlatFontId, string> = { inter: interUrl, oswald: oswaldUrl, merriweather: merriweatherUrl, bowlby: bowlbyUrl, lilita: lilitaUrl, anton: antonUrl, bungee: bungeeUrl, lobster: lobsterUrl, montserrat: montserratUrl, 'montserrat-italic': montserratItalicUrl };
 export type { FontId };
 export const FONT_LABELS: Record<FontId, string> = { bowlby: 'Bowlby One', lilita: 'Lilita One', anton: 'Anton', bungee: 'Bungee', lobster: 'Lobster', montserrat: 'Montserrat Black', 'montserrat-italic': 'Montserrat Black Italic' };
 

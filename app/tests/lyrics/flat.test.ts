@@ -12,6 +12,6 @@ describe('clampFlat', () => {
     expect(clampFlat({ font: 'oswald', boxOn: true })).toEqual({ ...DEFAULT_FLAT, font: 'oswald', boxOn: true });
   });
   it('offers each font once', () => {
-    expect(FLAT_FONTS.map((f) => f.id)).toEqual(['inter', 'oswald', 'montserrat', 'anton', 'lobster']);
+    expect(FLAT_FONTS.map((f) => f.id)).toEqual(['inter', 'oswald', 'merriweather', 'montserrat', 'anton', 'lobster']);
   });
 });

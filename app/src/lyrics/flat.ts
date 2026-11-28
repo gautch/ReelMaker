@@ -1,8 +1,8 @@
 // The settings of the 2D look. Pure: flatText draws them.
 
-export type FlatFontId = 'inter' | 'oswald' | 'montserrat' | 'anton' | 'lobster';
+export type FlatFontId = 'inter' | 'oswald' | 'merriweather' | 'montserrat' | 'anton' | 'lobster';
 export const FLAT_FONTS: readonly { id: FlatFontId; label: string }[] = [
-  { id: 'inter', label: 'Inter' }, { id: 'oswald', label: 'Oswald' }, { id: 'montserrat', label: 'Montserrat Black' }, { id: 'anton', label: 'Anton' }, { id: 'lobster', label: 'Lobster' },
+  { id: 'inter', label: 'Inter' }, { id: 'oswald', label: 'Oswald' }, { id: 'merriweather', label: 'Merriweather' }, { id: 'montserrat', label: 'Montserrat Black' }, { id: 'anton', label: 'Anton' }, { id: 'lobster', label: 'Lobster' },
 ];
 
 /** Colours are #rrggbb; the numbers are percentages. */
