@@ -346,3 +346,4 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] Change look and Reset look keep the position. Save and reopen the project keeps it.
 - [ ] With a slide transition at a corner spot, nothing is cut off at a hard edge inside the frame.
 - [ ] 9:16 and 16:9 both keep the text on screen. Export 15 s at a corner spot: it matches the preview.
+- [ ] At each corner spot with the camera at X and Y 30 and -30, no front letter is cut off. With Base extrusion 250% the back layers may run past the edge; nudge to bring them in.

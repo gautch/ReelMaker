@@ -21,11 +21,29 @@ export function clampPlace(p: unknown): Placement {
 
 export const isDefaultPlace = (p: Placement): boolean => (Object.keys(DEFAULT_PLACE) as (keyof Placement)[]).every((k) => p[k] === DEFAULT_PLACE[k]);
 
-/** How far the line's centre moves, as fractions of the frame (right and up). `block` is the face in world units before `scale`. */
-export function placeShift(p: Placement, block: { w: number; h: number }, scale: number, view: { w: number; h: number }): { x: number; y: number } {
-  const axis = (to: number, size: number, frame: number, nudge: number) => {
-    const half = (size * scale) / (2 * frame);
-    return to * (Number.isFinite(half) ? Math.max(0, 0.5 - MARGIN - half) : 0) + nudge / 100;
+/** Where the face reaches on screen when it sits in the middle, as fractions of the frame from its centre. */
+export interface Extent { left: number; right: number; bottom: number; top: number }
+
+/** `block` is the face in world units before `scale`; `rot` is the camera turn in radians, seen from `dist` away. */
+export function faceExtent(block: { w: number; h: number }, scale: number, view: { w: number; h: number }, rot = { x: 0, y: 0 }, dist = 1): Extent {
+  const cx = Math.cos(rot.x), sx = Math.sin(rot.x), cy = Math.cos(rot.y), sy = Math.sin(rot.y);
+  const out = { left: 0, right: 0, bottom: 0, top: 0 };
+  for (const i of [-0.5, 0.5]) for (const j of [-0.5, 0.5]) {
+    // three's XYZ order: y turns the point first, then x
+    const px = i * block.w * scale, py = j * block.h * scale, z1 = -px * sy;
+    const k = dist / (dist - (py * sx + z1 * cx));
+    const x = (px * cy * k) / view.w, y = ((py * cx - z1 * sx) * k) / view.h;
+    out.left = Math.min(out.left, x); out.right = Math.max(out.right, x);
+    out.bottom = Math.min(out.bottom, y); out.top = Math.max(out.top, y);
+  }
+  return out;
+}
+
+/** How far the line's centre moves, as fractions of the frame (right and up). A line too big for the margins stays where it is. */
+export function placeShift(p: Placement, e: Extent): { x: number; y: number } {
+  const axis = (to: number, reach: number, nudge: number) => {
+    const room = 0.5 - MARGIN - Math.abs(reach);
+    return to * (Number.isFinite(room) ? Math.max(0, room) : 0) + nudge / 100;
   };
-  return { x: axis(p.col, block.w, view.w, p.x), y: axis(p.row, block.h, view.h, p.y) };
+  return { x: axis(p.col, p.col < 0 ? e.left : e.right, p.x), y: axis(p.row, p.row < 0 ? e.bottom : e.top, p.y) };
 }

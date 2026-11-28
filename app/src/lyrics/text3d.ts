@@ -9,7 +9,7 @@ import { POINT_COUNT, extrasLayout, pointCount, pointOpacity, pointPositions, po
 import { containScale, fitScale } from './fit';
 import { GLINT_HALF, GLINT_SLANT, glintCentre, type Glint } from './glint';
 import { leanFor, type TurnedTransform } from './camera';
-import { DEFAULT_PLACE, placeShift, type Placement } from './place';
+import { DEFAULT_PLACE, faceExtent, placeShift, type Placement } from './place';
 import { GeoCache } from './geoCache';
 import { rowsLayers } from './geometry';
 import { shineFor } from './shine';
@@ -385,7 +385,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
       scene.environmentRotation.y = a;
       key.position.set(Math.cos(a) * 5, 3.5, Math.sin(a) * 5 + 4);
       // The camera's window onto the scene is slid instead of the text: the letters look the same in a corner, and nothing is cut off on the way in.
-      const shift = placeShift(place, block, fit * keep, view);
+      const shift = placeShift(place, faceExtent(block, fit * keep, view, transform.cam, camera.position.z));
       if (shift.x || shift.y) camera.setViewOffset(width, height, -shift.x * width, shift.y * height, width, height);
       if (cfg.fx.bloom > 0) composer.render();
       else renderer.render(scene, camera);
@@ -411,7 +411,7 @@ export function createTextRenderer(opts: { width: number; height: number; font: 
         streak.scale.set(layout.streak.w, layout.streak.h, 1);
         // The streak goes where the words go. It is behind them, so the same move on screen is a little more in the world.
         const face = rows.length && (place.col || place.row) ? faceSize(geometryFor(rows, quantizeIntensity(intensity), place.col).geos[0]) : { w: 0, h: 0 };
-        const shift = placeShift(place, face, fitScale({ w: face.w, h: face.h, view }) * (place.size / 100), view);
+        const shift = placeShift(place, faceExtent(face, fitScale({ w: face.w, h: face.h, view }) * (place.size / 100), view));
         const deeper = (camera.position.z - layout.streak.z) / camera.position.z;
         streak.position.set(shift.x * view.w * deeper, shift.y * view.h * deeper, layout.streak.z);
         streakMat.opacity = Math.min(1, cfg.fx.streak);
