@@ -234,7 +234,7 @@ describe('a saved placement', () => {
 describe('a saved 2D style', () => {
   const load = (flat: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], style: { flat } } }).lyrics.style;
   it('round trips', () => {
-    const flat = { font: 'anton', text: '#112233', outline: '#445566', box: '#778899', glow: '#aabbcc', outlineWidth: 10, boxOn: true, boxOpacity: 80, glowAmount: 20, light: 30, gloss: 40 };
+    const flat = { font: 'anton', text: '#112233', outline: '#445566', box: '#778899', glow: '#aabbcc', outlineWidth: 10, boxOn: true, boxOpacity: 80, glowAmount: 20, light: 30, gloss: 40, wear: 50, overspray: 60, flicker: false };
     expect(load(flat).flat).toEqual(flat);
   });
   it('is left out when there is none, and filled with defaults when broken', () => {

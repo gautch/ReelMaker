@@ -13,6 +13,7 @@ describe('flatShape', () => {
     expect(flatShape(DEFAULT_FLAT, 0)).toEqual({ grow: 0, outline: 0.036, skew: 0 });
     expect(flatShape(DEFAULT_FLAT, 1)).toEqual({ grow: 0.03, outline: 0.036, skew: 0.2 });
     expect(flatShape({ ...DEFAULT_FLAT, font: 'anton' }, 1).grow).toBeCloseTo(0.01);
+    expect(flatShape({ ...DEFAULT_FLAT, font: 'stardos' }, 1).grow).toBeCloseTo(0.01); // the stencil breaks must stay open
   });
 });
 
