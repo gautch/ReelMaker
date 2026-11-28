@@ -1,3 +1,4 @@
+import { DEFAULT_FLAT, sameFlat } from './flat';
 import type { Preset, PresetParams } from './blend';
 import { PRESETS } from './presets';
 import type { LyricsStyle, TweakId } from '../model/lyrics';
@@ -83,4 +84,4 @@ export function effectivePreset(s: LyricsStyle): Preset {
   return s.font ? { ...tweaked, font: s.font } : tweaked;
 }
 
-export const isDefaultLook = (s: LyricsStyle): boolean => s.preset === null && s.font === null && Object.keys(s.tweaks).length === 0;
+export const isDefaultLook = (s: LyricsStyle): boolean => (s.flat ? sameFlat(s.flat, DEFAULT_FLAT) : s.preset === null && s.font === null && Object.keys(s.tweaks).length === 0);

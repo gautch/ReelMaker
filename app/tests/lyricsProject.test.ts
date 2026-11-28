@@ -230,3 +230,15 @@ describe('a saved placement', () => {
     for (const bad of [undefined, 'x', 7, [], { col: 0, row: 0, x: 0, y: 0, size: 100 }]) expect(load(bad)).not.toHaveProperty('place');
   });
 });
+
+describe('a saved 2D style', () => {
+  const load = (flat: unknown) => sane({ kind: 'lyrics', lyrics: { lines: [], style: { flat } } }).lyrics.style;
+  it('round trips', () => {
+    const flat = { font: 'anton', text: '#112233', outline: '#445566', box: '#778899', glow: '#aabbcc', outlineWidth: 10, boxOn: true, boxOpacity: 80, glowAmount: 20, light: 30, gloss: 40 };
+    expect(load(flat).flat).toEqual(flat);
+  });
+  it('is left out when there is none, and filled with defaults when broken', () => {
+    for (const none of [undefined, null, 'x', 5, []]) expect(load(none)).not.toHaveProperty('flat');
+    expect(load({}).flat?.font).toBe('inter');
+  });
+});

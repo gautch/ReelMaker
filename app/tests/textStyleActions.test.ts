@@ -3,10 +3,11 @@ import { useStore } from '../src/state/store';
 import { defaultProject, type Project } from '../src/model/types';
 import { defaultStyle, type LyricsStyle } from '../src/model/lyrics';
 import { PRESETS, fontsFor } from '../src/lyrics/presets';
-import { setRoleColour } from '../src/lyrics/look';
+import { isDefaultLook, setRoleColour } from '../src/lyrics/look';
+import { DEFAULT_FLAT } from '../src/lyrics/flat';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from '../src/ui/panels/lyricsActions';
-import { resetLook, setCamera, setFont, setIntensity, setPlace, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
+import { resetLook, setCamera, setFlat, setFlatLook, setFont, setIntensity, setPlace, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
 
 const withStyle = (style: Partial<LyricsStyle> = {}): Project => ({
   ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, style: { ...defaultStyle, ...style } },
@@ -225,5 +226,35 @@ describe('setPlace', () => {
   it('survives a change of look and Reset look', () => {
     const p = setPlace(withStyle({ tweaks: { depth: 2 } }), { row: -1, size: 50 });
     for (const q of [resetLook(p), setPreset(p, 'dash')]) expect(styleOf(q).place).toEqual(styleOf(p).place);
+  });
+});
+
+describe('the 2D look', () => {
+  const start = () => withStyle({ camera: { x: 5, y: 5 }, tweaks: { depth: 2 } });
+  it('is chosen over the 3D look, which keeps its camera and extrusion', () => {
+    const p = setFlatLook(start());
+    expect(styleOf(p).flat).toEqual(DEFAULT_FLAT);
+    expect(styleOf(p).camera).toEqual({ x: 5, y: 5 });
+    expect(styleOf(p).tweaks).toEqual({ depth: 2 });
+    expect(setFlatLook(p)).toBe(p);
+  });
+  it('is dropped by picking a 3D look, even the one underneath', () => {
+    const p = setFlatLook(withStyle());
+    expect(styleOf(setPreset(p, styleOf(p).presetId))).not.toHaveProperty('flat');
+  });
+  it('takes changes only while chosen, ignoring none', () => {
+    const off = start();
+    expect(setFlat(off, { light: 5 })).toBe(off);
+    const p = setFlatLook(off);
+    expect(setFlat(p, { light: 0 })).toBe(p);
+    expect(styleOf(setFlat(p, { light: 200, boxOn: true })).flat).toEqual({ ...DEFAULT_FLAT, light: 100, boxOn: true });
+  });
+  it('is returned to its defaults by Reset look, which leaves the 3D settings alone', () => {
+    const clean = setFlatLook(start());
+    expect(isDefaultLook(styleOf(clean))).toBe(true);
+    expect(resetLook(clean)).toBe(clean);
+    const edited = setFlat(clean, { text: '#ff0000' });
+    expect(isDefaultLook(styleOf(edited))).toBe(false);
+    expect(styleOf(resetLook(edited))).toEqual(styleOf(clean));
   });
 });
