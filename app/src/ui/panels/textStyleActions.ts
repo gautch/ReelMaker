@@ -2,7 +2,7 @@ import type { FontId } from '../../lyrics/blend';
 import { DEFAULT_CAMERA, clampCamera, type CameraAngle } from '../../lyrics/camera';
 import { ROLE_LAYERS, setRoleColour, tweakRange, type Role } from '../../lyrics/look';
 import { DEFAULT_PLACE, clampPlace, isDefaultPlace, type Placement } from '../../lyrics/place';
-import { DEFAULT_FLAT, clampFlat, sameFlat, type FlatStyle } from '../../lyrics/flat';
+import { DEFAULT_FLAT, STAMP_FLAT, clampFlat, sameFlat, startOf, type FlatStyle } from '../../lyrics/flat';
 import { BLOCKED_FONTS, PRESETS, type PresetId } from '../../lyrics/presets';
 import type { LyricsStyle, TweakId } from '../../model/lyrics';
 import { defaultStyle } from '../../model/lyrics';
@@ -20,7 +20,13 @@ export function setPreset(p: Project, id: PresetId): Project {
 
 /** The 2D look sits over the 3D settings, which stay for when a 3D look is picked again. */
 export function setFlatLook(p: Project): Project {
-  return p.lyrics.style.flat ? p : withStyle(p, { ...p.lyrics.style, flat: DEFAULT_FLAT });
+  const { flat } = p.lyrics.style;
+  return flat && !flat.stamp ? p : withStyle(p, { ...p.lyrics.style, flat: DEFAULT_FLAT });
+}
+
+/** Stamp is the 2D look with a worn starting point. */
+export function setStampLook(p: Project): Project {
+  return p.lyrics.style.flat?.stamp ? p : withStyle(p, { ...p.lyrics.style, flat: STAMP_FLAT });
 }
 
 export function setFlat(p: Project, patch: Partial<FlatStyle>): Project {
@@ -91,7 +97,7 @@ export function setPlace(p: Project, patch: Partial<Placement>): Project {
 /** Back to the shipped look of the chosen preset; the preset, the intensity, the camera and the placement stay. */
 export function resetLook(p: Project): Project {
   const s = p.lyrics.style;
-  if (s.flat) return setFlat(p, DEFAULT_FLAT);
+  if (s.flat) return setFlat(p, startOf(s.flat));
   if (s.preset === null && s.font === null && Object.keys(s.tweaks).length === 0) return p;
   return withStyle(p, { ...defaultStyle, presetId: s.presetId, intensity: s.intensity, ...(s.camera ? { camera: s.camera } : {}), ...(s.place ? { place: s.place } : {}) });
 }

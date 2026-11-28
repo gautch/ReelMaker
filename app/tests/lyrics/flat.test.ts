@@ -3,7 +3,7 @@ import { DEFAULT_FLAT, FLAT_FONTS, STAMP_FLAT, clampFlat, wearAt } from '../../s
 
 describe('clampFlat', () => {
   it('starts as white Inter with a thin black outline and no box', () => {
-    expect(DEFAULT_FLAT).toEqual({ font: 'inter', text: '#ffffff', outline: '#000000', box: '#000000', glow: '#ffd54a', outlineWidth: 30, boxOn: false, boxOpacity: 60, glowAmount: 0, light: 0, gloss: 0, wear: 0, overspray: 0, flicker: true });
+    expect(DEFAULT_FLAT).toEqual({ font: 'inter', text: '#ffffff', outline: '#000000', box: '#000000', glow: '#ffd54a', outlineWidth: 30, boxOn: false, boxOpacity: 60, glowAmount: 0, light: 0, gloss: 0, wear: 0, overspray: 0, flicker: true, stamp: false });
   });
   it('turns junk into the defaults and keeps good fields', () => {
     for (const bad of [undefined, null, 'x', 5, []]) expect(clampFlat(bad)).toEqual(DEFAULT_FLAT);
@@ -12,7 +12,7 @@ describe('clampFlat', () => {
     expect(clampFlat({ font: 'oswald', boxOn: true })).toEqual({ ...DEFAULT_FLAT, font: 'oswald', boxOn: true });
   });
   it('offers each font once', () => {
-    expect(FLAT_FONTS.map((f) => f.id)).toEqual(['inter', 'oswald', 'merriweather', 'montserrat', 'anton', 'lobster', 'stardos', 'saira-stencil', 'special-elite']);
+    expect(FLAT_FONTS.map((f) => f.id)).toEqual(['inter', 'oswald', 'merriweather', 'montserrat', 'anton', 'lobster', 'stardos', 'saira-stencil']);
   });
 });
 
@@ -38,7 +38,7 @@ describe('wearAt', () => {
   });
   it('has a Stamp starting point: stencil, black ink, no outline or box, worn and flickering', () => {
     expect(clampFlat(STAMP_FLAT)).toEqual(STAMP_FLAT);
-    expect(STAMP_FLAT).toMatchObject({ font: 'stardos', outlineWidth: 0, boxOn: false, flicker: true });
+    expect(STAMP_FLAT).toMatchObject({ font: 'stardos', outlineWidth: 0, boxOn: false, flicker: true, stamp: true });
     expect(STAMP_FLAT.wear).toBeGreaterThan(0);
     expect(STAMP_FLAT.overspray).toBeGreaterThan(0);
   });

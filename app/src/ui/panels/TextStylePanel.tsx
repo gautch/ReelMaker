@@ -11,7 +11,7 @@ import { RailSlider } from '../controls/RailSlider';
 import { PositionGroup } from './PositionGroup';
 import { FlatGroup } from './FlatGroup';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from './lyricsActions';
-import { resetLook, setCamera, setFlatLook, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
+import { resetLook, setCamera, setFlatLook, setStampLook, setFont, setIntensity, setPreset, setRole, setTweak } from './textStyleActions';
 
 const ROLES: { id: Role; label: string }[] = [{ id: 'face', label: 'Face' }, { id: 'rim', label: 'Rim' }, { id: 'body', label: 'Body' }, { id: 'glow', label: 'Glow' }];
 const TWEAKS: { id: TweakId; label: string }[] = [
@@ -32,7 +32,8 @@ export function TextStylePanel() {
           {PRESET_IDS.map((id) => (
             <button key={id} className="chip" aria-pressed={!style.flat && style.presetId === id} onClick={() => runLyricsEdit((p) => setPreset(p, id), 'Changed look')}>{PRESETS[id].label}</button>
           ))}
-          <button className="chip" aria-pressed={!!style.flat} onClick={() => runLyricsEdit((p) => setFlatLook(p), 'Changed look')}>2D</button>
+          <button className="chip" aria-pressed={!!style.flat && !style.flat.stamp} onClick={() => runLyricsEdit((p) => setFlatLook(p), 'Changed look')}>2D</button>
+          <button className="chip" aria-pressed={!!style.flat?.stamp} onClick={() => runLyricsEdit((p) => setStampLook(p), 'Changed look')}>Stamp</button>
         </div>
       </div>
       <div className="group">

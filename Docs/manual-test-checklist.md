@@ -358,3 +358,12 @@ Use Chrome or Edge with a real track and the dev server (npm run dev). Help is t
 - [ ] A glint line sweeps in the Glow colour. Transitions and sway work.
 - [ ] Switch between 2D and 3D several times during playback: no blank or frozen preview. Save and reopen keeps the 2D settings.
 - [ ] Export 15 s in 2D with a box and glow: it matches the preview.
+
+## Stamp
+
+- [ ] Choose Stamp: black stencil ink, worn and sprayed, over your video or still. Change the Text colour: ink and overspray follow.
+- [ ] Play: the pattern jumps like stop-motion without the brightness flashing. Switch Flicker off: it holds still and differs from line to line.
+- [ ] Wear and Overspray at 0 and 100, on Stamp and on plain 2D. Raise the Intensity lane: more wear and spray.
+- [ ] Both stencil fonts keep their breaks open at Extreme. Playback stays smooth through a whole verse.
+- [ ] 2D and Stamp switch back and forth; Reset look returns each to its own start. Save and reopen keeps Stamp.
+- [ ] Export 15 s with Stamp: the pattern matches the preview.

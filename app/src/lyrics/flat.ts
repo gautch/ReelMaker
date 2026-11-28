@@ -1,8 +1,8 @@
 // The settings of the 2D look. Pure: flatText draws them.
 
-export type FlatFontId = 'inter' | 'oswald' | 'merriweather' | 'montserrat' | 'anton' | 'lobster' | 'stardos' | 'saira-stencil' | 'special-elite';
+export type FlatFontId = 'inter' | 'oswald' | 'merriweather' | 'montserrat' | 'anton' | 'lobster' | 'stardos' | 'saira-stencil';
 export const FLAT_FONTS: readonly { id: FlatFontId; label: string }[] = [
-  { id: 'inter', label: 'Inter' }, { id: 'oswald', label: 'Oswald' }, { id: 'merriweather', label: 'Merriweather' }, { id: 'montserrat', label: 'Montserrat Black' }, { id: 'anton', label: 'Anton' }, { id: 'lobster', label: 'Lobster' }, { id: 'stardos', label: 'Stardos Stencil' }, { id: 'saira-stencil', label: 'Saira Stencil One' }, { id: 'special-elite', label: 'Special Elite' },
+  { id: 'inter', label: 'Inter' }, { id: 'oswald', label: 'Oswald' }, { id: 'merriweather', label: 'Merriweather' }, { id: 'montserrat', label: 'Montserrat Black' }, { id: 'anton', label: 'Anton' }, { id: 'lobster', label: 'Lobster' }, { id: 'stardos', label: 'Stardos Stencil' }, { id: 'saira-stencil', label: 'Saira Stencil One' },
 ];
 
 /** Colours are #rrggbb; the numbers are percentages. */
@@ -10,13 +10,17 @@ export interface FlatStyle {
   font: FlatFontId; text: string; outline: string; box: string; glow: string;
   outlineWidth: number; boxOn: boolean; boxOpacity: number; glowAmount: number; light: number; gloss: number;
   wear: number; overspray: number; flicker: boolean;
+  stamp: boolean; // which choice it started from, so Reset look knows where to return
 }
 export const DEFAULT_FLAT: FlatStyle = {
   font: 'inter', text: '#ffffff', outline: '#000000', box: '#000000', glow: '#ffd54a', // a warm glow colour, so glint and glow show on white text
-  outlineWidth: 30, boxOn: false, boxOpacity: 60, glowAmount: 0, light: 0, gloss: 0, wear: 0, overspray: 0, flicker: true,
+  outlineWidth: 30, boxOn: false, boxOpacity: 60, glowAmount: 0, light: 0, gloss: 0, wear: 0, overspray: 0, flicker: true, stamp: false,
 };
 /** Where the Stamp choice starts: worn black stencil ink. */
-export const STAMP_FLAT: FlatStyle = { ...DEFAULT_FLAT, font: 'stardos', text: '#141210', outlineWidth: 0, wear: 60, overspray: 50 };
+export const STAMP_FLAT: FlatStyle = { ...DEFAULT_FLAT, font: 'stardos', text: '#141210', outlineWidth: 0, wear: 60, overspray: 50, stamp: true };
+
+/** The settings the chosen start (2D or Stamp) gives. */
+export const startOf = (s: FlatStyle): FlatStyle => (s.stamp ? STAMP_FLAT : DEFAULT_FLAT);
 
 export function clampFlat(v: unknown): FlatStyle {
   const o = (typeof v === 'object' && v ? v : {}) as Record<string, unknown>;
@@ -29,7 +33,7 @@ export function clampFlat(v: unknown): FlatStyle {
     font: FLAT_FONTS.find((f) => f.id === o.font)?.id ?? DEFAULT_FLAT.font,
     text: hex('text'), outline: hex('outline'), box: hex('box'), glow: hex('glow'),
     outlineWidth: pct('outlineWidth'), boxOn: o.boxOn === true, boxOpacity: pct('boxOpacity'), glowAmount: pct('glowAmount'), light: pct('light'), gloss: pct('gloss'),
-    wear: pct('wear'), overspray: pct('overspray'), flicker: o.flicker !== false,
+    wear: pct('wear'), overspray: pct('overspray'), flicker: o.flicker !== false, stamp: o.stamp === true,
   };
 }
 

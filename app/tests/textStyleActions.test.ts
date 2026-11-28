@@ -4,10 +4,10 @@ import { defaultProject, type Project } from '../src/model/types';
 import { defaultStyle, type LyricsStyle } from '../src/model/lyrics';
 import { PRESETS, fontsFor } from '../src/lyrics/presets';
 import { isDefaultLook, setRoleColour } from '../src/lyrics/look';
-import { DEFAULT_FLAT } from '../src/lyrics/flat';
+import { DEFAULT_FLAT, STAMP_FLAT } from '../src/lyrics/flat';
 import { EMPTY_HISTORY } from '../src/state/history';
 import { runLyricsDrag, runLyricsEdit, startLyricsGesture } from '../src/ui/panels/lyricsActions';
-import { resetLook, setCamera, setFlat, setFlatLook, setFont, setIntensity, setPlace, setPreset, setRole, setTweak } from '../src/ui/panels/textStyleActions';
+import { resetLook, setCamera, setFlat, setFlatLook, setFont, setIntensity, setPlace, setPreset, setStampLook, setRole, setTweak } from '../src/ui/panels/textStyleActions';
 
 const withStyle = (style: Partial<LyricsStyle> = {}): Project => ({
   ...defaultProject, kind: 'lyrics', layoutId: 'lyrics-plain', lyrics: { ...defaultProject.lyrics, style: { ...defaultStyle, ...style } },
@@ -260,5 +260,26 @@ describe('the 2D look', () => {
     const edited = setFlat(clean, { text: '#ff0000' });
     expect(isDefaultLook(styleOf(edited))).toBe(false);
     expect(styleOf(resetLook(edited))).toEqual(styleOf(clean));
+  });
+});
+
+describe('the Stamp look', () => {
+  it('starts from worn stencil ink, and 2D goes back to plain', () => {
+    const p = setStampLook(withStyle({ camera: { x: 5, y: 5 } }));
+    expect(styleOf(p).flat).toEqual(STAMP_FLAT);
+    expect(styleOf(p).camera).toEqual({ x: 5, y: 5 });
+    expect(setStampLook(p)).toBe(p);
+    expect(styleOf(setFlatLook(p)).flat).toEqual(DEFAULT_FLAT);
+    expect(styleOf(setStampLook(setFlatLook(p))).flat).toEqual(STAMP_FLAT);
+    expect(styleOf(setPreset(p, 'gold'))).not.toHaveProperty('flat');
+  });
+  it('keeps its changes when its own choice is clicked again, and Reset look returns to Stamp', () => {
+    const edited = setFlat(setStampLook(withStyle()), { wear: 10, text: '#ff0000' });
+    expect(setStampLook(edited)).toBe(edited);
+    expect(isDefaultLook(styleOf(edited))).toBe(false);
+    const back = resetLook(edited);
+    expect(styleOf(back).flat).toEqual(STAMP_FLAT);
+    expect(isDefaultLook(styleOf(back))).toBe(true);
+    expect(resetLook(back)).toBe(back);
   });
 });

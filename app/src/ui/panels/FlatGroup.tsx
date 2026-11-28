@@ -7,7 +7,7 @@ import { runLyricsDrag, runLyricsEdit } from './lyricsActions';
 import { resetLook, setFlat } from './textStyleActions';
 
 type Colour = 'text' | 'outline' | 'box' | 'glow';
-type Amount = 'outlineWidth' | 'boxOpacity' | 'glowAmount' | 'light' | 'gloss';
+type Amount = 'outlineWidth' | 'boxOpacity' | 'glowAmount' | 'light' | 'gloss' | 'wear' | 'overspray';
 const COLOURS: { id: Colour; label: string }[] = [{ id: 'text', label: 'Text' }, { id: 'outline', label: 'Outline' }, { id: 'box', label: 'Box' }, { id: 'glow', label: 'Glow' }];
 const EFFECTS: { id: Amount; label: string }[] = [{ id: 'glowAmount', label: 'Glow' }, { id: 'light', label: 'Light' }, { id: 'gloss', label: 'Gloss' }];
 
@@ -47,6 +47,15 @@ export function FlatGroup() {
           <button className="chip" aria-pressed={flat.boxOn} onClick={() => runLyricsEdit((p) => setFlat(p, { boxOn: !flat.boxOn }), flat.boxOn ? 'Removed box' : 'Added box')}>Box behind text</button>
         </div>
         {flat.boxOn && slider('boxOpacity', 'Box opacity')}
+      </div>
+      <div className="group">
+        <h4>Wear</h4>
+        {slider('wear', 'Wear')}
+        {slider('overspray', 'Overspray')}
+        <div className="chips">
+          <button className="chip" aria-pressed={flat.flicker} disabled={!flat.wear && !flat.overspray}
+            onClick={() => runLyricsEdit((p) => setFlat(p, { flicker: !flat.flicker }), flat.flicker ? 'Stopped flicker' : 'Added flicker')}>Flicker</button>
+        </div>
       </div>
       <div className="group">
         <h4>Effects</h4>
