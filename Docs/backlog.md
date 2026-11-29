@@ -45,3 +45,27 @@ In Opera (Chromium 152) the Layout tab, the Restore prompt's Discard and Restore
 ## Reaction dial as a source for lyric intensity (2026-11-27)
 
 In the Lyrics PRD, not built. The intensity lane and drop markers drive intensity today.
+
+## After the lyric styling work (2026-11-29)
+
+New 3D looks, camera, placement, 2D and Stamp are on `master`.
+
+- **Wipe-away transition (user's idea, 2026-11-28).** A new lyric transition, "like a wipe away". Pinned until the user raises it; not designed.
+- **Grunge font.** The user wanted a stencil and a grunge font; the stencils shipped, Special Elite was tried and dropped. Ask before adding another.
+- **Export and playback not yet checked** for the camera lean, placement, 2D and Stamp (`Docs/manual-test-checklist.md`). The new Stamp flicker was measured frame to frame but not watched in motion.
+- **No remote copy of the repository.** The work exists only on one computer.
+
+### Stamp and 2D: left as they are after review
+
+How the layers combine, to change only if it looks wrong in use:
+
+- Overspray also covers the letters, so in Stamp it partly fills the worn holes.
+- With an outline on, worn spots in the face show the outline colour.
+- Glow also wraps around the overspray.
+- Spray grain is fixed to the screen, so it may appear to slide during sway or transitions.
+
+Smaller points:
+
+- Overspray is an extra full-frame pass (24 samples) for every visible line, and may hitch the first time it appears.
+- The outline speed-up (`MIN_STEP` in `app/src/lyrics/flatGeometry.ts`) shifts plain 2D outlines by up to about 2 px; it was added for Special Elite, which is gone.
+- `renderer.clearStencil()` in `app/src/lyrics/flatText.ts` is redundant.
