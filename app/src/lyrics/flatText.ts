@@ -15,13 +15,15 @@ const MIN_CACHED = 16;
 
 const NOISE = `
 float wh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float wc(vec2 i){ return wh(mod(i, 289.)); } // large cell numbers would use up the float's precision
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }`;
+  return mix(mix(wc(i), wc(i + vec2(1, 0)), f.x), mix(wc(i + vec2(0, 1)), wc(i + vec2(1, 1)), f.x), f.y); }`;
 // How much ink is left at a place on the letters: patches where it took badly, specks and fine scratches where it is gone.
 const WEAR = `
 if (uWear > 0.) {
   vec2 q = vP.xy + vec2(wh(vec2(uSeed, 1.)), wh(vec2(uSeed, 2.))) * 40.;
-  float patchy = wn(q * 3.) * 0.65 + wn(q * 9.) * 0.35;
+  vec2 held = vP.xy + vec2(wh(vec2(uStill, 3.)), wh(vec2(uStill, 4.))) * 40.; // the big patches do not flicker
+  float patchy = wn(held * 3.) * 0.65 + wn(held * 9.) * 0.35;
   float speck = wn(q * 34.) * 0.7 + wn(q * 80.) * 0.3;
   float scratch = wn(vec2(q.x * 2.5, q.y * 38.)) * 0.75 + wn(q * 21.) * 0.25;
   float ink = 1. - uWear * 0.65 * smoothstep(0.52, 0.78, patchy);
@@ -31,7 +33,7 @@ if (uWear > 0.) {
 }`;
 // Spray that got past the stencil: the letters' silhouette sampled at jittered points, which gives the grain of paint.
 const SPRAY = `
-uniform sampler2D uMask; uniform vec2 uSize; uniform float uRadius; uniform float uAmount; uniform float uSeed; uniform vec3 uColor;
+uniform sampler2D uMask; uniform vec2 uSize; uniform float uRadius; uniform float uAmount; uniform float uSeed; uniform float uStill; uniform vec3 uColor;
 ${NOISE}
 void main() {
   vec2 px = gl_FragCoord.xy;
@@ -40,7 +42,7 @@ void main() {
     float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + far) / 24.) * uRadius;
     sum += texture2D(uMask, (px + vec2(cos(a), sin(a)) * r) / uSize).r;
   }
-  float blot = 0.45 + 1.1 * wn(px / uRadius * 0.9 + uSeed * 3.);
+  float blot = 0.45 + 1.1 * wn(px / uRadius * 0.9 + uStill * 3.);
   float alpha = clamp(sum / 24. * 1.5 * blot, 0., 1.) * uAmount * (0.7 + 0.6 * wh(floor(px / 2.) + uSeed));
   gl_FragColor = vec4(uColor, 1.);
   #include <colorspace_fragment>
@@ -69,14 +71,14 @@ export function createFlatRenderer(opts: { width: number; height: number; font: 
   const material = () => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const boxMat = material(), outlineMat = material(), faceMat = material();
   const u = { uLight: { value: 0 }, uGloss: { value: 0 }, uGlintPos: { value: 0 }, uGlintAmt: { value: 0 }, uGlintColor: { value: new THREE.Color() } };
-  const worn = { uWear: { value: 0 }, uSeed: { value: 0 } };
+  const worn = { uWear: { value: 0 }, uSeed: { value: 0 }, uStill: { value: 0 } };
   // Worn ink is translucent, and the letter pieces overlap: the stencil buffer lets each layer paint a pixel only once.
   [outlineMat, faceMat].forEach((m, i) => { m.stencilRef = i + 1; m.stencilFunc = THREE.NotEqualStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; });
   outlineMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, worn);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vP; uniform float uWear; uniform float uSeed;${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vP; uniform float uWear; uniform float uSeed; uniform float uStill;${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${WEAR}`);
   };
   faceMat.onBeforeCompile = (sh) => {
@@ -85,7 +87,7 @@ export function createFlatRenderer(opts: { width: number; height: number; font: 
       .replace('#include <common>', '#include <common>\nattribute vec2 shineUv; varying vec2 vShine; varying vec3 vP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shineUv; vP = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vShine; varying vec3 vP; uniform float uLight; uniform float uGloss; uniform float uGlintPos; uniform float uGlintAmt; uniform vec3 uGlintColor; uniform float uWear; uniform float uSeed;${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vShine; varying vec3 vP; uniform float uLight; uniform float uGloss; uniform float uGlintPos; uniform float uGlintAmt; uniform vec3 uGlintColor; uniform float uWear; uniform float uSeed; uniform float uStill;${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= 1. - uLight * 0.7 * (1. - smoothstep(0., 1.1, vShine.y));
 float d = vShine.y - (0.55 + 0.08 * vShine.x);
@@ -108,7 +110,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uGlintColor, max(0., 1. - band * band) 
   const mask = new THREE.WebGLRenderTarget(Math.ceil(width / 2), Math.ceil(height / 2));
   const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false });
   const sprayMat = new THREE.ShaderMaterial({
-    uniforms: { uMask: { value: mask.texture }, uSize: { value: new THREE.Vector2(width, height) }, uRadius: { value: 1 }, uAmount: { value: 0 }, uSeed: worn.uSeed, uColor: { value: new THREE.Color() } },
+    uniforms: { uMask: { value: mask.texture }, uSize: { value: new THREE.Vector2(width, height) }, uRadius: { value: 1 }, uAmount: { value: 0 }, uSeed: worn.uSeed, uStill: worn.uStill, uColor: { value: new THREE.Color() } },
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: SPRAY, blending: THREE.NoBlending, depthTest: false, depthWrite: false,
   });
@@ -186,6 +188,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uGlintColor, max(0., 1. - band * band) 
       const ink = wearAt(style, intensity, t, rows.join(' '));
       worn.uWear.value = ink.wear;
       worn.uSeed.value = ink.seed;
+      worn.uStill.value = ink.still;
       outlineMat.stencilWrite = faceMat.stencilWrite = ink.wear > 0;
       if (ink.spray > 0) {
         sprayMat.uniforms.uColor.value.set(style.text);

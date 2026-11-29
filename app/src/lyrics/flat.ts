@@ -41,12 +41,15 @@ export const sameFlat = (a: FlatStyle, b: FlatStyle): boolean => (Object.keys(DE
 
 const FLICKER_PER_SEC = 8;
 
-/** The worn ink at a moment, from 0 to 1, with the seed of its pattern. A pure function of the time and the words, so export matches the preview. */
-export function wearAt(s: FlatStyle, intensity: number, t: number, text: string): { wear: number; spray: number; seed: number } {
+/**
+ * The worn ink at a moment, from 0 to 1. `seed` places the fine specks, scratches and grain and moves with the flicker; `still` places the
+ * big patches and stays for the whole line. A pure function of the time and the words, so export matches the preview.
+ */
+export function wearAt(s: FlatStyle, intensity: number, t: number, text: string): { wear: number; spray: number; seed: number; still: number } {
   const more = 1 + 0.5 * (Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0);
   let hash = 0;
   for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) % 9973;
-  // The pattern only moves; nothing about the brightness changes with the step, so it does not strobe.
+  // Only fine detail may flicker: patches that big jumping several times a second are a flash hazard.
   const step = s.flicker && Number.isFinite(t) ? Math.floor(t * FLICKER_PER_SEC) : 0;
-  return { wear: Math.min(1, (s.wear / 100) * more), spray: Math.min(1, (s.overspray / 100) * more), seed: (hash + step * 127) % 997 / 10 };
+  return { wear: Math.min(1, (s.wear / 100) * more), spray: Math.min(1, (s.overspray / 100) * more), seed: ((hash + step * 127) % 997) / 10, still: hash / 100 };
 }

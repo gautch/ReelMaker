@@ -43,3 +43,12 @@ describe('wearAt', () => {
     expect(STAMP_FLAT.overspray).toBeGreaterThan(0);
   });
 });
+
+describe('wearAt big patches', () => {
+  it('keeps them where they are while the fine grain flickers, so large areas do not flash', () => {
+    const at = (t: number, text = 'hello') => wearAt({ ...DEFAULT_FLAT, wear: 40 }, 0, t, text);
+    expect(at(1).still).toBe(at(9).still);
+    expect(at(1).seed).not.toBe(at(9).seed);
+    expect(at(1).still).not.toBe(at(1, 'world').still);
+  });
+});
