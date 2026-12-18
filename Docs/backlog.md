@@ -37,6 +37,8 @@ Decided on 2026-10-09: bugs 1-4 of the list were done as "polish batch 1"; the e
 - **Security checks.**
 - **Outside the app:** GitHub readme, a home page explaining the product, help docs, FAQ.
 - **Player time vs marker time.** The transport readout counts from the clip start, marker times count from the song start; consider one time base or showing both.
+- **New layout designs.** Replace the layout presets with new custom designs.
+- **UI redesign** in the NASA Punk x Braun look (`Docs/Design`).
 
 ## Known issue: Opera ignores the first click on some button text (2026-10-09)
 

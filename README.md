@@ -128,3 +128,7 @@ Pure modules are unit tested with vitest in a node environment (`app/tests/**/*.
 - `Docs/backlog.md`: ideas kept for later.
 - `Docs/manual-test-checklist.md`: the browser checks, phase by phase.
 - `Docs/images`: the screenshots in this README.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled fonts and libraries keep their own licences, listed in `app/public/licenses.txt`.

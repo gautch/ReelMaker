@@ -1,7 +1,7 @@
 {
   "name": "app",
   "version": "1.1.0",
-  "description": "",
+  "description": "Turn a finished track into a beat-reactive promo video, in the browser",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +13,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@fontsource/anton": "^5.3.0",
     "@fontsource/barlow": "^5.3.0",
@@ -50,5 +50,6 @@
     "vite": "^5.4.21",
     "vitest": "^2.1.9"
   },
-  "type": "module"
+  "type": "module",
+  "private": true
 }
