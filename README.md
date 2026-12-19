@@ -1,10 +1,16 @@
 # Reel Maker
 
 Turn a finished track into a beat-reactive promo video for social media, in 9:16 and 16:9, right in your browser.
+_Never uploading, always local._
 
-![Reel Maker with a synthetic demo track loaded: the Direct tab, the preview and the timeline with markers](Docs/images/reel-maker.png)
+Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a layout, text and your own images and video clips, and makes the picture react to the music. It runs as a web page with nothing to install, and the work happens on your own computer: **nothing is uploaded**.
 
-Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a layout, text and your own images and video clips, and makes the picture react to the music. It runs as a web page with nothing to install, and the work happens on your own computer: nothing is uploaded.
+|  9:16  |  16:9  |
+|---|---|
+|  ![Snap Of exported video](Docs/images/get-weird_9x16_30s.gif) |  ![Snap Of exported video](Docs/images/reel-maker-demo.gif) |
+
+
+![Reel Maker with a synthetic demo track loaded: the Direct tab, the preview and the timeline with markers](Docs/images/reel-maker-2.png)
 
 ## What it does
 
@@ -23,17 +29,24 @@ Reel Maker reads your mix (tempo, drum hits, song sections), lets you choose a l
 
 1. Open the app (see "Running the app" below) in Chrome or Edge on a desktop or laptop.
 2. Audio tab: click "Choose audio file" and pick your final mix. The analysis takes a few seconds.
+    1. If you have stems load the drums.
+    2. Vocal stems help when doing lyric videos.
 3. Above the preview, pick 9:16 or 16:9 and a clip length. Drag the CLIP bar on the timeline to choose the part of the song.
 4. Layout and Text tabs: pick a layout and a waveform, type the title and the artist.
 5. Background tab: add images or video clips. Turn on "Cut with clips" to cut between them on the beat.
 6. Direct tab: choose a reaction preset.
 7. Export tab: choose the shapes and the frame rate, click Export and pick a folder. The MP4 files are written to that folder.
 
-For a lyric video, click Lyrics next to the project name, then use the Lyrics, Text style and Motion tabs. Credits for the fonts and libraries are in `app/public/licenses.txt`, linked at the bottom of Help; run `npm run notices` after changing dependencies.
+For a lyric video, click Lyrics next to the project name, then use the Lyrics, Text style and Motion tabs.
+Tip: Use a tool like https://www.lacuna.fm/lrc-generator to generare a .lrc file for your lyrics. Import that into Reel Maker for easy lyric entry.
+
+![3d Text Style](Docs/images/Text-Styles.png)
+
+Credits for the fonts and libraries are in `app/public/licenses.txt`, linked at the bottom of Help; run `npm run notices` after changing dependencies.
 
 In the app, press `?` or click Help in the header for the full guide, the keyboard shortcuts and the FAQ. The Help and FAQ text lives in `app/src/help/content.ts`.
 
-![The Help drawer open at "Timeline and markers", over the 16:9 preview](Docs/images/help-drawer.png)
+![The Help drawer open at "Timeline and markers", over the 16:9 preview](Docs/images/help-drawer-2.png)
 
 ### Running the app
 
